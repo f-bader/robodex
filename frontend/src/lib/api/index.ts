@@ -1,0 +1,83 @@
+import apiClient from '../api-client';
+import type {
+  DashboardResponse,
+  RecycledContact,
+  Settings,
+  UpdateSettingsRequest,
+  Backup,
+} from '@robodex/shared';
+
+// Dashboard API
+export const dashboardApi = {
+  get: async (): Promise<DashboardResponse> => {
+    const { data } = await apiClient.get('/dashboard');
+    return data;
+  },
+};
+
+// Recycle Bin API
+export const recycleBinApi = {
+  getAll: async (): Promise<RecycledContact[]> => {
+    const { data } = await apiClient.get('/recycle-bin');
+    return data;
+  },
+
+  restore: async (id: string): Promise<void> => {
+    await apiClient.post(`/recycle-bin/${id}/restore`);
+  },
+
+  permanentDelete: async (id: string): Promise<void> => {
+    await apiClient.delete(`/recycle-bin/${id}`);
+  },
+};
+
+// Settings API
+export const settingsApi = {
+  get: async (): Promise<Settings> => {
+    const { data } = await apiClient.get('/settings');
+    return data;
+  },
+
+  update: async (settings: UpdateSettingsRequest): Promise<Settings> => {
+    const { data } = await apiClient.put('/settings', settings);
+    return data;
+  },
+};
+
+// Backups API
+export const backupApi = {
+  getAll: async (): Promise<Backup[]> => {
+    const { data } = await apiClient.get('/backups');
+    return data;
+  },
+
+  create: async (): Promise<Backup> => {
+    const { data } = await apiClient.post('/backups');
+    return data;
+  },
+
+  download: async (filename: string): Promise<void> => {
+    const response = await apiClient.get(`/backups/${filename}`, {
+      responseType: 'blob',
+    });
+    
+    // Create download link
+    const url = window.URL.createObjectURL(new Blob([response.data]));
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', filename);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+  },
+
+  delete: async (filename: string): Promise<void> => {
+    await apiClient.delete(`/backups/${filename}`);
+  },
+};
+
+// Export all APIs
+export * from './auth';
+export * from './contacts';
+export * from './features';

@@ -1,0 +1,180 @@
+import { getDatabase } from '../models/database';
+
+export class TagService {
+  static getTags(userId: number) {
+    const db = getDatabase();
+    return db
+      .prepare(
+        `SELECT t.*, COUNT(ct.contact_id) as usage_count 
+         FROM tags t
+         LEFT JOIN contact_tags ct ON ct.tag_id = t.id
+         WHERE t.user_id = ?
+         GROUP BY t.id
+         ORDER BY t.name ASC`
+      )
+      .all(userId);
+  }
+
+  static createTag(userId: number, name: string, color?: string) {
+    const db = getDatabase();
+    const result = db
+      .prepare('INSERT INTO tags (user_id, name, color) VALUES (?, ?, ?)')
+      .run(userId, name, color || null);
+    return result.lastInsertRowid as number;
+  }
+
+  static updateTag(userId: number, tagId: number, name?: string, color?: string) {
+    const db = getDatabase();
+    const fields: string[] = [];
+    const values: any[] = [];
+
+    if (name !== undefined) {
+      fields.push('name = ?');
+      values.push(name);
+    }
+    if (color !== undefined) {
+      fields.push('color = ?');
+      values.push(color);
+    }
+
+    if (fields.length === 0) return false;
+
+    values.push(tagId, userId);
+    const result = db
+      .prepare(`UPDATE tags SET ${fields.join(', ')} WHERE id = ? AND user_id = ?`)
+      .run(...values);
+    return result.changes > 0;
+  }
+
+  static deleteTag(userId: number, tagId: number) {
+    const db = getDatabase();
+    const result = db.prepare('DELETE FROM tags WHERE id = ? AND user_id = ?').run(tagId, userId);
+    return result.changes > 0;
+  }
+
+  static addTagToContact(contactId: number, tagId: number) {
+    const db = getDatabase();
+    try {
+      db.prepare('INSERT INTO contact_tags (contact_id, tag_id) VALUES (?, ?)').run(contactId, tagId);
+      return true;
+    } catch (error) {
+      return false; // Already exists or constraint violation
+    }
+  }
+
+  static removeTagFromContact(contactId: number, tagId: number) {
+    const db = getDatabase();
+    const result = db
+      .prepare('DELETE FROM contact_tags WHERE contact_id = ? AND tag_id = ?')
+      .run(contactId, tagId);
+    return result.changes > 0;
+  }
+}
+
+export class AttributeService {
+  static getAttributes(userId: number) {
+    const db = getDatabase();
+    return db
+      .prepare(
+        `SELECT a.*, COUNT(ca.contact_id) as usage_count 
+         FROM personal_attributes a
+         LEFT JOIN contact_attributes ca ON ca.attribute_id = a.id
+         WHERE a.user_id = ?
+         GROUP BY a.id
+         ORDER BY a.name ASC`
+      )
+      .all(userId);
+  }
+
+  static createAttribute(userId: number, name: string) {
+    const db = getDatabase();
+    const result = db
+      .prepare('INSERT INTO personal_attributes (user_id, name) VALUES (?, ?)')
+      .run(userId, name);
+    return result.lastInsertRowid as number;
+  }
+
+  static updateAttribute(userId: number, attributeId: number, name: string) {
+    const db = getDatabase();
+    const result = db
+      .prepare('UPDATE personal_attributes SET name = ? WHERE id = ? AND user_id = ?')
+      .run(name, attributeId, userId);
+    return result.changes > 0;
+  }
+
+  static deleteAttribute(userId: number, attributeId: number) {
+    const db = getDatabase();
+    const result = db
+      .prepare('DELETE FROM personal_attributes WHERE id = ? AND user_id = ?')
+      .run(attributeId, userId);
+    return result.changes > 0;
+  }
+
+  static addAttributeToContact(contactId: number, attributeId: number) {
+    const db = getDatabase();
+    try {
+      db.prepare('INSERT INTO contact_attributes (contact_id, attribute_id) VALUES (?, ?)').run(
+        contactId,
+        attributeId
+      );
+      return true;
+    } catch (error) {
+      return false;
+    }
+  }
+
+  static removeAttributeFromContact(contactId: number, attributeId: number) {
+    const db = getDatabase();
+    const result = db
+      .prepare('DELETE FROM contact_attributes WHERE contact_id = ? AND attribute_id = ?')
+      .run(contactId, attributeId);
+    return result.changes > 0;
+  }
+}
+
+export class NoteService {
+  static getNotes(contactId: number) {
+    const db = getDatabase();
+    return db
+      .prepare('SELECT * FROM notes WHERE contact_id = ? ORDER BY note_date DESC, created_at DESC')
+      .all(contactId);
+  }
+
+  static createNote(contactId: number, content: string, noteDate?: string) {
+    const db = getDatabase();
+    const date = noteDate || new Date().toISOString().split('T')[0];
+    const result = db
+      .prepare('INSERT INTO notes (contact_id, content, note_date) VALUES (?, ?, ?)')
+      .run(contactId, content, date);
+    return result.lastInsertRowid as number;
+  }
+
+  static updateNote(noteId: number, content?: string, noteDate?: string) {
+    const db = getDatabase();
+    const fields: string[] = [];
+    const values: any[] = [];
+
+    if (content !== undefined) {
+      fields.push('content = ?');
+      values.push(content);
+    }
+    if (noteDate !== undefined) {
+      fields.push('note_date = ?');
+      values.push(noteDate);
+    }
+
+    if (fields.length === 0) return false;
+
+    fields.push('updated_at = CURRENT_TIMESTAMP');
+    values.push(noteId);
+
+    const result = db.prepare(`UPDATE notes SET ${fields.join(', ')} WHERE id = ?`).run(...values);
+    return result.changes > 0;
+  }
+
+  static deleteNote(noteId: number) {
+    const db = getDatabase();
+    const result = db.prepare('DELETE FROM notes WHERE id = ?').run(noteId);
+    return result.changes > 0;
+  }
+}

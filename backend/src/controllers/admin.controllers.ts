@@ -1,0 +1,139 @@
+import { Request, Response } from 'express';
+import { BackupService } from '../services/cron.service';
+import { getDatabase } from '../models/database';
+import logger from '../utils/logger';
+
+export class BackupController {
+  static async getBackups(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const backups = BackupService.getBackups();
+      res.json({ backups });
+    } catch (error) {
+      logger.error('Get backups error:', error);
+      res.status(500).json({ error: 'Failed to get backups' });
+    }
+  }
+
+  static async createBackup(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const backup = BackupService.createBackup();
+      res.json({ success: true, backup });
+    } catch (error) {
+      logger.error('Create backup error:', error);
+      res.status(500).json({ error: 'Failed to create backup' });
+    }
+  }
+
+  static async downloadBackup(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const backupId = parseInt(req.params.id);
+      const backupPath = BackupService.getBackupPath(backupId);
+
+      if (!backupPath) {
+        return res.status(404).json({ error: 'Backup not found' });
+      }
+
+      res.download(backupPath);
+    } catch (error) {
+      logger.error('Download backup error:', error);
+      res.status(500).json({ error: 'Failed to download backup' });
+    }
+  }
+
+  static async deleteBackup(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const backupId = parseInt(req.params.id);
+      const success = BackupService.deleteBackup(backupId);
+
+      if (!success) {
+        return res.status(404).json({ error: 'Backup not found' });
+      }
+
+      res.json({ success: true });
+    } catch (error) {
+      logger.error('Delete backup error:', error);
+      res.status(500).json({ error: 'Failed to delete backup' });
+    }
+  }
+}
+
+export class SettingsController {
+  static async getSettings(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const db = getDatabase();
+      const settings = db.prepare('SELECT * FROM settings WHERE user_id = ?').get(req.user.userId);
+      res.json({ settings });
+    } catch (error) {
+      logger.error('Get settings error:', error);
+      res.status(500).json({ error: 'Failed to get settings' });
+    }
+  }
+
+  static async updateSettings(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const db = getDatabase();
+
+      const fields: string[] = [];
+      const values: any[] = [];
+
+      // Accept both camelCase (from frontend) and snake_case (from types)
+      const emailEnabled = req.body.emailEnabled ?? req.body.email_notifications_enabled;
+      const dailyReminderTime = req.body.dailyReminderTime ?? req.body.daily_reminder_time;
+      const timezone = req.body.timezone;
+      const smtpHost = req.body.smtpHost ?? req.body.smtp_host;
+      const smtpPort = req.body.smtpPort ?? req.body.smtp_port;
+      const smtpUser = req.body.smtpUser ?? req.body.smtp_user;
+      const smtpPassword = req.body.smtpPassword ?? req.body.smtp_password;
+      const smtpFrom = req.body.emailFrom ?? req.body.smtp_from;
+
+      if (emailEnabled !== undefined) {
+        fields.push('email_notifications_enabled = ?');
+        values.push(emailEnabled ? 1 : 0);
+      }
+      if (dailyReminderTime !== undefined) {
+        fields.push('daily_reminder_time = ?');
+        values.push(dailyReminderTime);
+      }
+      if (timezone !== undefined) {
+        fields.push('timezone = ?');
+        values.push(timezone);
+      }
+      if (smtpHost !== undefined) {
+        fields.push('smtp_host = ?');
+        values.push(smtpHost);
+      }
+      if (smtpPort !== undefined) {
+        fields.push('smtp_port = ?');
+        values.push(smtpPort);
+      }
+      if (smtpUser !== undefined) {
+        fields.push('smtp_user = ?');
+        values.push(smtpUser);
+      }
+      if (smtpPassword !== undefined) {
+        fields.push('smtp_password = ?');
+        values.push(smtpPassword);
+      }
+      if (smtpFrom !== undefined) {
+        fields.push('smtp_from = ?');
+        values.push(smtpFrom);
+      }
+
+      if (fields.length > 0) {
+        values.push(req.user.userId);
+        db.prepare(`UPDATE settings SET ${fields.join(', ')} WHERE user_id = ?`).run(...values);
+      }
+
+      res.json({ success: true });
+    } catch (error) {
+      logger.error('Update settings error:', error);
+      res.status(500).json({ error: 'Failed to update settings' });
+    }
+  }
+}

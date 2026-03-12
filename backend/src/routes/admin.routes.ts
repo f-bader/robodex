@@ -1,0 +1,15 @@
+import { Router } from 'express';
+import { BackupController, SettingsController } from '../controllers/admin.controllers';
+import { authenticateRequest } from '../middleware/auth';
+
+export const backupRoutes = Router();
+backupRoutes.use(authenticateRequest);
+backupRoutes.get('/', BackupController.getBackups);
+backupRoutes.post('/create', BackupController.createBackup);
+backupRoutes.get('/:id/download', BackupController.downloadBackup);
+backupRoutes.delete('/:id', BackupController.deleteBackup);
+
+export const settingsRoutes = Router();
+settingsRoutes.use(authenticateRequest);
+settingsRoutes.get('/', SettingsController.getSettings);
+settingsRoutes.put('/', SettingsController.updateSettings);

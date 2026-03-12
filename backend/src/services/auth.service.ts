@@ -1,0 +1,409 @@
+import bcrypt from 'bcrypt';
+import jwt from 'jsonwebtoken';
+import { Request } from 'express';
+import {
+  generateRegistrationOptions,
+  verifyRegistrationResponse,
+  generateAuthenticationOptions,
+  verifyAuthenticationResponse,
+} from '@simplewebauthn/server';
+import type {
+  RegistrationResponseJSON,
+  AuthenticationResponseJSON,
+} from '@simplewebauthn/server/script/types';
+import { getDatabase } from '../models/database';
+import config from '../config';
+import { getClientIP, hashIP, hashToken } from '../utils/ip';
+import logger from '../utils/logger';
+
+const RP_NAME = 'Robodex';
+const RP_ID = process.env.RP_ID || 'localhost';
+const ORIGIN = process.env.ORIGIN || `http://localhost:${config.port}`;
+
+// In-memory challenge storage (use Redis in production)
+const challengeStore = new Map<string, string>();
+
+export class AuthService {
+  /**
+   * Check if setup is complete
+   */
+  static isSetupComplete(): boolean {
+    const db = getDatabase();
+    const user = db.prepare('SELECT id FROM users LIMIT 1').get() as { id: number } | undefined;
+    
+    if (!user) {
+      return false;
+    }
+    
+    // Setup is only complete if user has at least one passkey
+    const passkey = db.prepare('SELECT id FROM passkeys WHERE user_id = ? LIMIT 1').get(user.id);
+    return !!passkey;
+  }
+
+  /**
+   * Check if a user exists
+   */
+  static hasUser(): boolean {
+    const db = getDatabase();
+    const user = db.prepare('SELECT id FROM users LIMIT 1').get();
+    return !!user;
+  }
+
+  /**
+   * Create initial user with password
+   */
+  static async createUser(username: string, password: string): Promise<number> {
+    const db = getDatabase();
+    const passwordHash = await bcrypt.hash(password, 12);
+
+    const result = db
+      .prepare(
+        `INSERT INTO users (username, password_hash, password_disabled) 
+         VALUES (?, ?, 0)`
+      )
+      .run(username, passwordHash);
+
+    // Create default settings
+    db.prepare(
+      `INSERT INTO settings (user_id) VALUES (?)`
+    ).run(result.lastInsertRowid);
+
+    logger.info(`User created: ${username} (ID: ${result.lastInsertRowid})`);
+    return result.lastInsertRowid as number;
+  }
+
+  /**
+   * Generate WebAuthn registration options
+   */
+  static async generatePasskeyRegistrationOptions(userId: number) {
+    const db = getDatabase();
+    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId) as any;
+
+    if (!user) {
+      throw new Error('User not found');
+    }
+
+    // Get existing passkeys for this user
+    const passkeys = db
+      .prepare('SELECT credential_id FROM passkeys WHERE user_id = ?')
+      .all(userId);
+
+    // Convert userId to Uint8Array for v13 API
+    const userIdBuffer = new TextEncoder().encode(String(userId));
+
+    try {
+      const options = await generateRegistrationOptions({
+        rpName: RP_NAME,
+        rpID: RP_ID,
+        userID: userIdBuffer,
+        userName: user.username,
+        attestationType: 'none',
+        excludeCredentials: passkeys.map((pk: any) => ({
+          id: pk.credential_id, // Already base64url-encoded in database
+        })),
+        authenticatorSelection: {
+          residentKey: 'preferred',
+          userVerification: 'preferred',
+        },
+      });
+
+      // Store challenge for verification
+      const challengeKey = `reg_${userId}`;
+      logger.info(`Generated options, challenge type: ${typeof options.challenge}, value: ${JSON.stringify(options.challenge)}`);
+      challengeStore.set(challengeKey, options.challenge);
+      logger.info(`Stored challenge with key: ${challengeKey}`);
+
+      return options;
+    } catch (error) {
+      logger.error('Error generating registration options:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Verify and save passkey registration
+   */
+  static async verifyPasskeyRegistration(
+    userId: number,
+    credential: RegistrationResponseJSON,
+    deviceName?: string
+  ): Promise<number> {
+    const db = getDatabase();
+
+    // Get stored challenge
+    const expectedChallenge = challengeStore.get(`reg_${userId}`);
+    logger.info(`Looking for challenge with key: reg_${userId}, found: ${!!expectedChallenge}`);
+    logger.info(`Challenge store keys: ${Array.from(challengeStore.keys()).join(', ')}`);
+    
+    if (!expectedChallenge) {
+      throw new Error(`Challenge not found or expired for user ${userId}`);
+    }
+
+    const verification = await verifyRegistrationResponse({
+      response: credential,
+      expectedChallenge: expectedChallenge,
+      expectedOrigin: ORIGIN,
+      expectedRPID: RP_ID,
+    });
+
+    if (!verification.verified || !verification.registrationInfo) {
+      throw new Error('Passkey verification failed');
+    }
+
+    // Clear the challenge after successful verification
+    challengeStore.delete(`reg_${userId}`);
+
+    const { credential: registeredCredential } = verification.registrationInfo;
+
+    // Save passkey
+    const result = db
+      .prepare(
+        `INSERT INTO passkeys 
+         (user_id, credential_id, public_key, counter, device_name) 
+         VALUES (?, ?, ?, ?, ?)`
+      )
+      .run(
+        userId,
+        registeredCredential.id, // Already base64url-encoded in v13
+        Buffer.from(registeredCredential.publicKey).toString('base64'),
+        registeredCredential.counter,
+        deviceName || null
+      );
+
+    // Disable password auth after first passkey
+    db.prepare('UPDATE users SET password_disabled = 1 WHERE id = ?').run(userId);
+
+    logger.info(`Passkey registered for user ${userId}`);
+    return result.lastInsertRowid as number;
+  }
+
+  /**
+   * Generate WebAuthn authentication options
+   */
+  static async generatePasskeyAuthenticationOptions() {
+    const options = await generateAuthenticationOptions({
+      rpID: RP_ID,
+      userVerification: 'preferred',
+    });
+
+    // Store challenge with special key for login
+    challengeStore.set('auth_login', options.challenge);
+
+    return options;
+  }
+
+  /**
+   * Verify passkey authentication and create session
+   */
+  static async verifyPasskeyAuthentication(
+    credential: AuthenticationResponseJSON,
+    req: Request
+  ): Promise<{ token: string; user: any }> {
+    const db = getDatabase();
+
+    // Get stored challenge
+    const expectedChallenge = challengeStore.get('auth_login');
+    if (!expectedChallenge) {
+      throw new Error('Challenge not found or expired');
+    }
+
+    // Find passkey by credential ID
+    const credentialId = Buffer.from(credential.id, 'base64url').toString('base64');
+    const passkey = db
+      .prepare('SELECT * FROM passkeys WHERE credential_id = ?')
+      .get(credentialId) as any;
+
+    if (!passkey) {
+      throw new Error('Passkey not found');
+    }
+
+    // Verify authentication
+    const verification = await verifyAuthenticationResponse({
+      response: credential,
+      expectedChallenge: expectedChallenge,
+      expectedOrigin: ORIGIN,
+      expectedRPID: RP_ID,
+      credential: {
+        id: passkey.credential_id, // Already base64url-encoded
+        publicKey: Buffer.from(passkey.public_key, 'base64'),
+        counter: passkey.counter,
+      },
+    });
+
+    if (!verification.verified) {
+      throw new Error('Authentication failed');
+    }
+
+    // Clear challenge after successful verification
+    challengeStore.delete('auth_login');
+
+    // Update counter
+    db.prepare(
+      `UPDATE passkeys SET counter = ?, last_used_at = datetime('now') WHERE id = ?`
+    ).run(verification.authenticationInfo.newCounter, passkey.id);
+
+    // Create session
+    const token = await this.createSession(passkey.user_id, req);
+
+    // Get user info
+    const user = db.prepare('SELECT id, username FROM users WHERE id = ?').get(passkey.user_id);
+
+    logger.info(`User ${user.username} authenticated via passkey`);
+
+    return { token, user };
+  }
+
+  /**
+   * Create session with IP binding
+   */
+  static async createSession(userId: number, req: Request): Promise<string> {
+    const db = getDatabase();
+    const ipAddress = getClientIP(req);
+    const ipHash = hashIP(ipAddress);
+    const userAgent = req.headers['user-agent'] || 'Unknown';
+
+    // Create session record
+    const expiresAt = new Date();
+    expiresAt.setDate(expiresAt.getDate() + 7); // 7 days
+
+    const sessionResult = db
+      .prepare(
+        `INSERT INTO sessions (user_id, ip_address_hash, user_agent, expires_at, token_hash)
+         VALUES (?, ?, ?, ?, '')`
+      )
+      .run(userId, ipHash, userAgent, expiresAt.toISOString());
+
+    const sessionId = sessionResult.lastInsertRowid as number;
+
+    // Get username
+    const user = db.prepare('SELECT username FROM users WHERE id = ?').get(userId);
+
+    // Generate JWT with session ID
+    const token = jwt.sign(
+      {
+        userId,
+        username: user.username,
+        sessionId,
+      },
+      config.jwtSecret,
+      { expiresIn: '7d' }
+    );
+
+    // Store token hash in session
+    const tokenHash = hashToken(token);
+    db.prepare('UPDATE sessions SET token_hash = ? WHERE id = ?').run(tokenHash, sessionId);
+
+    logger.info(`Session created for user ${userId} (session ${sessionId})`);
+
+    return token;
+  }
+
+  /**
+   * Get user sessions
+   */
+  static getSessions(userId: number, currentSessionId: number) {
+    const db = getDatabase();
+    const sessions = db
+      .prepare(
+        `SELECT id, user_agent, last_activity, created_at 
+         FROM sessions 
+         WHERE user_id = ? AND expires_at > datetime('now')
+         ORDER BY last_activity DESC`
+      )
+      .all(userId);
+
+    return sessions.map((session: any) => ({
+      id: session.id,
+      device_info: session.user_agent || 'Unknown Device',
+      last_activity: session.last_activity,
+      created_at: session.created_at,
+      current: session.id === currentSessionId,
+    }));
+  }
+
+  /**
+   * Revoke session
+   */
+  static revokeSession(userId: number, sessionId: number): boolean {
+    const db = getDatabase();
+    const result = db
+      .prepare('DELETE FROM sessions WHERE id = ? AND user_id = ?')
+      .run(sessionId, userId);
+    return result.changes > 0;
+  }
+
+  /**
+   * Revoke all other sessions except current
+   */
+  static revokeOtherSessions(userId: number, currentSessionId: number): number {
+    const db = getDatabase();
+    const result = db
+      .prepare('DELETE FROM sessions WHERE user_id = ? AND id != ?')
+      .run(userId, currentSessionId);
+    return result.changes;
+  }
+
+  /**
+   * Logout (revoke current session)
+   */
+  static logout(sessionId: number): void {
+    const db = getDatabase();
+    db.prepare('DELETE FROM sessions WHERE id = ?').run(sessionId);
+  }
+
+  /**
+   * Get passkeys for user
+   */
+  static getPasskeys(userId: number) {
+    const db = getDatabase();
+    return db
+      .prepare(
+        `SELECT id, device_name, created_at, last_used_at 
+         FROM passkeys 
+         WHERE user_id = ?
+         ORDER BY created_at DESC`
+      )
+      .all(userId);
+  }
+
+  /**
+   * Delete passkey
+   */
+  static deletePasskey(userId: number, passkeyId: number): boolean {
+    const db = getDatabase();
+    const result = db
+      .prepare('DELETE FROM passkeys WHERE id = ? AND user_id = ?')
+      .run(passkeyId, userId);
+    return result.changes > 0;
+  }
+
+  /**
+   * Update email settings
+   */
+  static updateEmailSettings(userId: number, settings: any): void {
+    const db = getDatabase();
+    
+    // Accept both camelCase and snake_case
+    const smtpHost = settings.smtpHost ?? settings.smtp_host;
+    const smtpPort = settings.smtpPort ?? settings.smtp_port;
+    const smtpUser = settings.smtpUser ?? settings.smtp_user;
+    const smtpPassword = settings.smtpPassword ?? settings.smtp_password;
+    const smtpFrom = settings.emailFrom ?? settings.smtp_from;
+    const emailEnabled = settings.emailEnabled ?? settings.email_notifications_enabled;
+    
+    db.prepare(
+      `UPDATE settings 
+       SET smtp_host = ?, smtp_port = ?, smtp_user = ?, 
+           smtp_password = ?, smtp_from = ?, email_notifications_enabled = ?
+       WHERE user_id = ?`
+    ).run(
+      smtpHost || null,
+      smtpPort || null,
+      smtpUser || null,
+      smtpPassword || null,
+      smtpFrom || null,
+      emailEnabled ? 1 : 0,
+      userId
+    );
+  }
+}

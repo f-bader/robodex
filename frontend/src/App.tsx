@@ -1,0 +1,134 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { AuthProvider, useAuth } from '@/contexts/AuthContext';
+import { type ReactNode, useEffect, useState } from 'react';
+import { authApi } from '@/lib/api';
+import SetupPage from '@/pages/SetupPage';
+import LoginPage from '@/pages/LoginPage';
+import DashboardPage from '@/pages/DashboardPage';
+import ContactsPage from '@/pages/ContactsPage';
+import ContactDetailPage from '@/pages/ContactDetailPage';
+import SettingsPage from '@/pages/SettingsPage';
+import RecycleBinPage from '@/pages/RecycleBinPage';
+
+// Create a client
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: 1,
+      refetchOnWindowFocus: false,
+    },
+  },
+});
+
+// Protected route wrapper
+function ProtectedRoute({ children }: { children: ReactNode }) {
+  const { isAuthenticated, isLoading } = useAuth();
+
+  if (isLoading) {
+    return <div className="flex items-center justify-center min-h-screen">Loading...</div>;
+  }
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+
+  return <>{children}</>;
+}
+
+// Setup check wrapper
+function SetupCheckWrapper({ children }: { children: ReactNode }) {
+  const [isChecking, setIsChecking] = useState(true);
+  const [needsSetup, setNeedsSetup] = useState(false);
+
+  useEffect(() => {
+    const checkSetup = async () => {
+      try {
+        const status = await authApi.getSetupStatus();
+        setNeedsSetup(!status.setup_complete);
+      } catch (error) {
+        console.error('Setup check error:', error);
+      } finally {
+        setIsChecking(false);
+      }
+    };
+    checkSetup();
+  }, []);
+
+  if (isChecking) {
+    return <div className="flex items-center justify-center min-h-screen">Checking setup...</div>;
+  }
+
+  if (needsSetup) {
+    return <Navigate to="/setup" replace />;
+  }
+
+  return <>{children}</>;
+}
+
+function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <BrowserRouter>
+        <AuthProvider>
+          <Routes>
+            <Route path="/setup" element={<SetupPage />} />
+            <Route
+              path="/login"
+              element={
+                <SetupCheckWrapper>
+                  <LoginPage />
+                </SetupCheckWrapper>
+              }
+            />
+            <Route
+              path="/"
+              element={
+                <SetupCheckWrapper>
+                  <ProtectedRoute>
+                    <DashboardPage />
+                  </ProtectedRoute>
+                </SetupCheckWrapper>
+              }
+            />
+            <Route
+              path="/contacts"
+              element={
+                <ProtectedRoute>
+                  <ContactsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/contacts/:id"
+              element={
+                <ProtectedRoute>
+                  <ContactDetailPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/settings"
+              element={
+                <ProtectedRoute>
+                  <SettingsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/recycle-bin"
+              element={
+                <ProtectedRoute>
+                  <RecycleBinPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </AuthProvider>
+      </BrowserRouter>
+    </QueryClientProvider>
+  );
+}
+
+export default App;

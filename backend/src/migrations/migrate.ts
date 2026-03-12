@@ -1,0 +1,229 @@
+import { getDatabase } from '../models/database';
+import logger from '../utils/logger';
+
+export interface Migration {
+  id: number;
+  name: string;
+  executed_at: string;
+}
+
+export function runMigrations(): void {
+  const db = getDatabase();
+
+  // Create migrations table if it doesn't exist
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS migrations (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL UNIQUE,
+      executed_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+
+  const migrations = [
+    { name: '001_initial_schema', up: migration_001_initial_schema },
+  ];
+
+  for (const migration of migrations) {
+    const existing = db
+      .prepare('SELECT * FROM migrations WHERE name = ?')
+      .get(migration.name);
+
+    if (!existing) {
+      logger.info(`Running migration: ${migration.name}`);
+      migration.up(db);
+      db.prepare('INSERT INTO migrations (name) VALUES (?)').run(migration.name);
+      logger.info(`Migration completed: ${migration.name}`);
+    }
+  }
+
+  logger.info('All migrations completed');
+}
+
+// Migration 001: Initial Schema
+function migration_001_initial_schema(db: any): void {
+  db.exec(`
+    -- Users table
+    CREATE TABLE IF NOT EXISTS users (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      username TEXT NOT NULL UNIQUE,
+      password_hash TEXT,
+      password_disabled INTEGER DEFAULT 0,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+
+    -- Passkeys table
+    CREATE TABLE IF NOT EXISTS passkeys (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      credential_id TEXT NOT NULL UNIQUE,
+      public_key TEXT NOT NULL,
+      counter INTEGER DEFAULT 0,
+      device_name TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      last_used_at DATETIME,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+    CREATE INDEX IF NOT EXISTS idx_passkeys_user ON passkeys(user_id);
+    CREATE INDEX IF NOT EXISTS idx_passkeys_credential ON passkeys(credential_id);
+
+    -- Sessions table
+    CREATE TABLE IF NOT EXISTS sessions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      token_hash TEXT NOT NULL UNIQUE,
+      ip_address_hash TEXT NOT NULL,
+      user_agent TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      last_activity DATETIME DEFAULT CURRENT_TIMESTAMP,
+      expires_at DATETIME NOT NULL,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+    CREATE INDEX IF NOT EXISTS idx_sessions_token ON sessions(token_hash);
+    CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
+    CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at);
+
+    -- Contacts table
+    CREATE TABLE IF NOT EXISTS contacts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      firstname TEXT NOT NULL,
+      lastname TEXT,
+      company TEXT,
+      email TEXT,
+      twitter TEXT,
+      linkedin TEXT,
+      bsky TEXT,
+      mastodon TEXT,
+      last_contact DATE,
+      contact_frequency INTEGER,
+      birthday DATE,
+      photo_path TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      deleted_at DATETIME,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+    CREATE INDEX IF NOT EXISTS idx_contacts_user ON contacts(user_id);
+    CREATE INDEX IF NOT EXISTS idx_contacts_deleted ON contacts(deleted_at);
+    CREATE INDEX IF NOT EXISTS idx_contacts_last_contact ON contacts(last_contact);
+    CREATE INDEX IF NOT EXISTS idx_contacts_firstname ON contacts(firstname);
+
+    -- Tags table
+    CREATE TABLE IF NOT EXISTS tags (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      name TEXT NOT NULL,
+      color TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+      UNIQUE(user_id, name)
+    );
+    CREATE INDEX IF NOT EXISTS idx_tags_user ON tags(user_id);
+
+    -- Contact-Tags junction table
+    CREATE TABLE IF NOT EXISTS contact_tags (
+      contact_id INTEGER NOT NULL,
+      tag_id INTEGER NOT NULL,
+      PRIMARY KEY (contact_id, tag_id),
+      FOREIGN KEY (contact_id) REFERENCES contacts(id) ON DELETE CASCADE,
+      FOREIGN KEY (tag_id) REFERENCES tags(id) ON DELETE CASCADE
+    );
+
+    -- Personal Attributes table
+    CREATE TABLE IF NOT EXISTS personal_attributes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      name TEXT NOT NULL,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+      UNIQUE(user_id, name)
+    );
+    CREATE INDEX IF NOT EXISTS idx_attributes_user ON personal_attributes(user_id);
+
+    -- Contact-Attributes junction table
+    CREATE TABLE IF NOT EXISTS contact_attributes (
+      contact_id INTEGER NOT NULL,
+      attribute_id INTEGER NOT NULL,
+      PRIMARY KEY (contact_id, attribute_id),
+      FOREIGN KEY (contact_id) REFERENCES contacts(id) ON DELETE CASCADE,
+      FOREIGN KEY (attribute_id) REFERENCES personal_attributes(id) ON DELETE CASCADE
+    );
+
+    -- Notes table
+    CREATE TABLE IF NOT EXISTS notes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      contact_id INTEGER NOT NULL,
+      content TEXT NOT NULL,
+      note_date DATE NOT NULL,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (contact_id) REFERENCES contacts(id) ON DELETE CASCADE
+    );
+    CREATE INDEX IF NOT EXISTS idx_notes_contact ON notes(contact_id);
+    CREATE INDEX IF NOT EXISTS idx_notes_date ON notes(note_date DESC);
+
+    -- Events table
+    CREATE TABLE IF NOT EXISTS events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      name TEXT NOT NULL,
+      event_date DATE,
+      description TEXT,
+      location TEXT,
+      city TEXT,
+      country TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+    CREATE INDEX IF NOT EXISTS idx_events_user ON events(user_id);
+    CREATE INDEX IF NOT EXISTS idx_events_date ON events(event_date DESC);
+
+    -- Contact-Events junction table
+    CREATE TABLE IF NOT EXISTS contact_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      contact_id INTEGER NOT NULL,
+      event_id INTEGER NOT NULL,
+      role TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (contact_id) REFERENCES contacts(id) ON DELETE CASCADE,
+      FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE,
+      UNIQUE(contact_id, event_id)
+    );
+
+    -- Notification Queue table
+    CREATE TABLE IF NOT EXISTS notification_queue (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      contact_id INTEGER,
+      notification_type TEXT NOT NULL,
+      scheduled_for DATETIME NOT NULL,
+      sent_at DATETIME,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (contact_id) REFERENCES contacts(id) ON DELETE CASCADE
+    );
+    CREATE INDEX IF NOT EXISTS idx_notifications_scheduled ON notification_queue(scheduled_for);
+
+    -- Settings table
+    CREATE TABLE IF NOT EXISTS settings (
+      user_id INTEGER PRIMARY KEY,
+      email_notifications_enabled INTEGER DEFAULT 1,
+      daily_reminder_time TEXT DEFAULT '08:00',
+      timezone TEXT DEFAULT 'UTC',
+      smtp_host TEXT,
+      smtp_port INTEGER,
+      smtp_user TEXT,
+      smtp_password TEXT,
+      smtp_from TEXT,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    -- Backups table
+    CREATE TABLE IF NOT EXISTS backups (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      filename TEXT NOT NULL,
+      size_bytes INTEGER,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+  `);
+}

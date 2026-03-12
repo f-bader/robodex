@@ -1,0 +1,6 @@
+@import "tailwindcss";
+
+@theme {
+  --color-primary: oklch(from hsl(271 91% 65%) l c h);
+  --color-primary-foreground: oklch(from hsl(0 0% 98%) l c h);
+}

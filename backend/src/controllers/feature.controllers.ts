@@ -1,0 +1,405 @@
+import { Request, Response } from 'express';
+import { TagService, AttributeService, NoteService } from '../services/common.service';
+import { EventService, DashboardService, RecycleBinService } from '../services/feature.service';
+import logger from '../utils/logger';
+
+// Tags Controller
+export class TagController {
+  static async getTags(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const tags = TagService.getTags(req.user.userId);
+      res.json({ tags });
+    } catch (error) {
+      logger.error('Get tags error:', error);
+      res.status(500).json({ error: 'Failed to get tags' });
+    }
+  }
+
+  static async createTag(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      if (!req.body.name) return res.status(400).json({ error: 'Name is required' });
+
+      const tagId = TagService.createTag(req.user.userId, req.body.name, req.body.color);
+      res.status(201).json({ id: tagId, name: req.body.name, color: req.body.color });
+    } catch (error) {
+      logger.error('Create tag error:', error);
+      res.status(500).json({ error: 'Failed to create tag' });
+    }
+  }
+
+  static async updateTag(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const tagId = parseInt(req.params.id);
+      const success = TagService.updateTag(req.user.userId, tagId, req.body.name, req.body.color);
+      if (!success) return res.status(404).json({ error: 'Tag not found' });
+      res.json({ success: true });
+    } catch (error) {
+      logger.error('Update tag error:', error);
+      res.status(500).json({ error: 'Failed to update tag' });
+    }
+  }
+
+  static async deleteTag(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const tagId = parseInt(req.params.id);
+      const success = TagService.deleteTag(req.user.userId, tagId);
+      if (!success) return res.status(404).json({ error: 'Tag not found' });
+      res.json({ success: true });
+    } catch (error) {
+      logger.error('Delete tag error:', error);
+      res.status(500).json({ error: 'Failed to delete tag' });
+    }
+  }
+
+  static async addTagToContact(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const contactId = parseInt(req.params.id);
+      const { tag_id } = req.body;
+      TagService.addTagToContact(contactId, tag_id);
+      res.json({ success: true });
+    } catch (error) {
+      logger.error('Add tag to contact error:', error);
+      res.status(500).json({ error: 'Failed to add tag' });
+    }
+  }
+
+  static async removeTagFromContact(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const contactId = parseInt(req.params.id);
+      const tagId = parseInt(req.params.tagId);
+      TagService.removeTagFromContact(contactId, tagId);
+      res.json({ success: true });
+    } catch (error) {
+      logger.error('Remove tag from contact error:', error);
+      res.status(500).json({ error: 'Failed to remove tag' });
+    }
+  }
+}
+
+// Attributes Controller
+export class AttributeController {
+  static async getAttributes(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const attributes = AttributeService.getAttributes(req.user.userId);
+      res.json({ attributes });
+    } catch (error) {
+      logger.error('Get attributes error:', error);
+      res.status(500).json({ error: 'Failed to get attributes' });
+    }
+  }
+
+  static async createAttribute(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      if (!req.body.name) return res.status(400).json({ error: 'Name is required' });
+      const attributeId = AttributeService.createAttribute(req.user.userId, req.body.name);
+      res.status(201).json({ id: attributeId, name: req.body.name });
+    } catch (error) {
+      logger.error('Create attribute error:', error);
+      res.status(500).json({ error: 'Failed to create attribute' });
+    }
+  }
+
+  static async updateAttribute(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const attributeId = parseInt(req.params.id);
+      const success = AttributeService.updateAttribute(req.user.userId, attributeId, req.body.name);
+      if (!success) return res.status(404).json({ error: 'Attribute not found' });
+      res.json({ success: true });
+    } catch (error) {
+      logger.error('Update attribute error:', error);
+      res.status(500).json({ error: 'Failed to update attribute' });
+    }
+  }
+
+  static async deleteAttribute(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const attributeId = parseInt(req.params.id);
+      const success = AttributeService.deleteAttribute(req.user.userId, attributeId);
+      if (!success) return res.status(404).json({ error: 'Attribute not found' });
+      res.json({ success: true });
+    } catch (error) {
+      logger.error('Delete attribute error:', error);
+      res.status(500).json({ error: 'Failed to delete attribute' });
+    }
+  }
+
+  static async addAttributeToContact(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const contactId = parseInt(req.params.id);
+      const { attribute_id } = req.body;
+      AttributeService.addAttributeToContact(contactId, attribute_id);
+      res.json({ success: true });
+    } catch (error) {
+      logger.error('Add attribute to contact error:', error);
+      res.status(500).json({ error: 'Failed to add attribute' });
+    }
+  }
+
+  static async removeAttributeFromContact(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const contactId = parseInt(req.params.id);
+      const attributeId = parseInt(req.params.attributeId);
+      AttributeService.removeAttributeFromContact(contactId, attributeId);
+      res.json({ success: true });
+    } catch (error) {
+      logger.error('Remove attribute from contact error:', error);
+      res.status(500).json({ error: 'Failed to remove attribute' });
+    }
+  }
+}
+
+// Notes Controller
+export class NoteController {
+  static async getNotes(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const contactId = parseInt(req.params.id);
+      const notes = NoteService.getNotes(contactId);
+      res.json({ notes });
+    } catch (error) {
+      logger.error('Get notes error:', error);
+      res.status(500).json({ error: 'Failed to get notes' });
+    }
+  }
+
+  static async createNote(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const contactId = parseInt(req.params.id);
+      if (!req.body.content) return res.status(400).json({ error: 'Content is required' });
+      const noteId = NoteService.createNote(contactId, req.body.content, req.body.note_date);
+      res.status(201).json({ id: noteId });
+    } catch (error) {
+      logger.error('Create note error:', error);
+      res.status(500).json({ error: 'Failed to create note' });
+    }
+  }
+
+  static async updateNote(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const noteId = parseInt(req.params.noteId);
+      const success = NoteService.updateNote(noteId, req.body.content, req.body.note_date);
+      if (!success) return res.status(404).json({ error: 'Note not found' });
+      res.json({ success: true });
+    } catch (error) {
+      logger.error('Update note error:', error);
+      res.status(500).json({ error: 'Failed to update note' });
+    }
+  }
+
+  static async deleteNote(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const noteId = parseInt(req.params.noteId);
+      const success = NoteService.deleteNote(noteId);
+      if (!success) return res.status(404).json({ error: 'Note not found' });
+      res.json({ success: true });
+    } catch (error) {
+      logger.error('Delete note error:', error);
+      res.status(500).json({ error: 'Failed to delete note' });
+    }
+  }
+}
+
+// Events Controller
+export class EventController {
+  static async getEvents(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const events = EventService.getEvents(req.user.userId);
+      res.json({ events });
+    } catch (error) {
+      logger.error('Get events error:', error);
+      res.status(500).json({ error: 'Failed to get events' });
+    }
+  }
+
+  static async getEvent(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const eventId = parseInt(req.params.id);
+      const event = EventService.getEvent(req.user.userId, eventId);
+      if (!event) return res.status(404).json({ error: 'Event not found' });
+      res.json({ event });
+    } catch (error) {
+      logger.error('Get event error:', error);
+      res.status(500).json({ error: 'Failed to get event' });
+    }
+  }
+
+  static async createEvent(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      if (!req.body.name) return res.status(400).json({ error: 'Name is required' });
+      const eventId = EventService.createEvent(req.user.userId, req.body);
+      const event = EventService.getEvent(req.user.userId, eventId);
+      res.status(201).json({ event });
+    } catch (error) {
+      logger.error('Create event error:', error);
+      res.status(500).json({ error: 'Failed to create event' });
+    }
+  }
+
+  static async updateEvent(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const eventId = parseInt(req.params.id);
+      const success = EventService.updateEvent(req.user.userId, eventId, req.body);
+      if (!success) return res.status(404).json({ error: 'Event not found' });
+      const event = EventService.getEvent(req.user.userId, eventId);
+      res.json({ event });
+    } catch (error) {
+      logger.error('Update event error:', error);
+      res.status(500).json({ error: 'Failed to update event' });
+    }
+  }
+
+  static async deleteEvent(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const eventId = parseInt(req.params.id);
+      const success = EventService.deleteEvent(req.user.userId, eventId);
+      if (!success) return res.status(404).json({ error: 'Event not found' });
+      res.json({ success: true });
+    } catch (error) {
+      logger.error('Delete event error:', error);
+      res.status(500).json({ error: 'Failed to delete event' });
+    }
+  }
+
+  static async linkContact(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const eventId = parseInt(req.params.id);
+      const { contact_id, role } = req.body;
+      const linkId = EventService.linkContactToEvent(eventId, contact_id, role);
+      res.json({ id: linkId });
+    } catch (error) {
+      logger.error('Link contact error:', error);
+      res.status(500).json({ error: 'Failed to link contact' });
+    }
+  }
+
+  static async updateContactRole(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const contactEventId = parseInt(req.params.contactEventId);
+      const { role } = req.body;
+      const success = EventService.updateContactEventRole(contactEventId, role);
+      if (!success) return res.status(404).json({ error: 'Link not found' });
+      res.json({ success: true });
+    } catch (error) {
+      logger.error('Update contact role error:', error);
+      res.status(500).json({ error: 'Failed to update role' });
+    }
+  }
+
+  static async unlinkContact(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const contactEventId = parseInt(req.params.contactEventId);
+      const success = EventService.unlinkContactFromEvent(contactEventId);
+      if (!success) return res.status(404).json({ error: 'Link not found' });
+      res.json({ success: true });
+    } catch (error) {
+      logger.error('Unlink contact error:', error);
+      res.status(500).json({ error: 'Failed to unlink contact' });
+    }
+  }
+
+  static async getContactEvents(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const contactId = parseInt(req.params.id);
+      const events = EventService.getContactEvents(contactId);
+      res.json({ events });
+    } catch (error) {
+      logger.error('Get contact events error:', error);
+      res.status(500).json({ error: 'Failed to get events' });
+    }
+  }
+}
+
+// Dashboard Controller
+export class DashboardController {
+  static async getDashboard(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      
+      const reconnectReminders = DashboardService.getReconnectReminders(req.user.userId);
+      const upcomingBirthdays = DashboardService.getUpcomingBirthdays(req.user.userId);
+      const stats = DashboardService.getStats(req.user.userId);
+      const recentContacts = DashboardService.getRecentContacts(req.user.userId);
+
+      res.json({
+        reconnectReminders,
+        upcomingBirthdays,
+        statistics: {
+          totalContacts: stats.total_contacts,
+          totalTags: stats.total_tags,
+          totalEvents: stats.total_events,
+          totalNotes: stats.total_notes,
+          contactsAddedThisMonth: stats.contacts_added_this_month,
+          deletedContacts: stats.deleted_contacts,
+        },
+        recentContacts,
+      });
+    } catch (error) {
+      logger.error('Get dashboard error:', error);
+      res.status(500).json({ error: 'Failed to get dashboard data' });
+    }
+  }
+}
+
+// Recycle Bin Controller
+export class RecycleBinController {
+  static async getDeletedContacts(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const contacts = RecycleBinService.getDeletedContacts(req.user.userId);
+      res.json({ contacts });
+    } catch (error) {
+      logger.error('Get deleted contacts error:', error);
+      res.status(500).json({ error: 'Failed to get deleted contacts' });
+    }
+  }
+
+  static async restoreContact(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const contactId = parseInt(req.params.id);
+      const success = RecycleBinService.restoreContact(req.user.userId, contactId);
+      if (!success) return res.status(404).json({ error: 'Contact not found' });
+      res.json({ success: true });
+    } catch (error) {
+      logger.error('Restore contact error:', error);
+      res.status(500).json({ error: 'Failed to restore contact' });
+    }
+  }
+
+  static async permanentlyDelete(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const contactId = parseInt(req.params.id);
+      const success = RecycleBinService.permanentlyDeleteContact(req.user.userId, contactId);
+      if (!success) return res.status(404).json({ error: 'Contact not found' });
+      res.json({ success: true });
+    } catch (error) {
+      logger.error('Permanently delete contact error:', error);
+      res.status(500).json({ error: 'Failed to delete contact' });
+    }
+  }
+}
