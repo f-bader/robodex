@@ -9,7 +9,7 @@ export class TagController {
     try {
       if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
       const tags = TagService.getTags(req.user.userId);
-      res.json({ tags });
+      res.json(tags);
     } catch (error) {
       logger.error('Get tags error:', error);
       res.status(500).json({ error: 'Failed to get tags' });
@@ -88,7 +88,7 @@ export class AttributeController {
     try {
       if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
       const attributes = AttributeService.getAttributes(req.user.userId);
-      res.json({ attributes });
+      res.json(attributes);
     } catch (error) {
       logger.error('Get attributes error:', error);
       res.status(500).json({ error: 'Failed to get attributes' });
@@ -167,7 +167,7 @@ export class NoteController {
       if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
       const contactId = parseInt(req.params.id);
       const notes = NoteService.getNotes(contactId);
-      res.json({ notes });
+      res.json(notes);
     } catch (error) {
       logger.error('Get notes error:', error);
       res.status(500).json({ error: 'Failed to get notes' });
@@ -220,7 +220,7 @@ export class EventController {
     try {
       if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
       const events = EventService.getEvents(req.user.userId);
-      res.json({ events });
+      res.json(events);
     } catch (error) {
       logger.error('Get events error:', error);
       res.status(500).json({ error: 'Failed to get events' });
@@ -325,7 +325,7 @@ export class EventController {
       if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
       const contactId = parseInt(req.params.id);
       const events = EventService.getContactEvents(contactId);
-      res.json({ events });
+      res.json(events);
     } catch (error) {
       logger.error('Get contact events error:', error);
       res.status(500).json({ error: 'Failed to get events' });
@@ -370,7 +370,7 @@ export class RecycleBinController {
     try {
       if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
       const contacts = RecycleBinService.getDeletedContacts(req.user.userId);
-      res.json({ contacts });
+      res.json(contacts);
     } catch (error) {
       logger.error('Get deleted contacts error:', error);
       res.status(500).json({ error: 'Failed to get deleted contacts' });

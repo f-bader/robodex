@@ -10,7 +10,7 @@ export const contactApi = {
   // Get all contacts
   getAll: async (): Promise<ContactWithRelations[]> => {
     const { data } = await apiClient.get('/contacts');
-    return data;
+    return data.contacts;
   },
 
   // Search contacts

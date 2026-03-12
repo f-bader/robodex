@@ -220,7 +220,7 @@ export class AuthController {
 
       const sessions = AuthService.getSessions(req.user.userId, req.user.sessionId);
 
-      res.json({ sessions });
+      res.json(sessions);
     } catch (error) {
       logger.error('Get sessions error:', error);
       res.status(500).json({ error: 'Failed to get sessions' });
@@ -284,7 +284,7 @@ export class AuthController {
       }
 
       const passkeys = AuthService.getPasskeys(req.user.userId);
-      res.json({ passkeys });
+      res.json(passkeys);
     } catch (error) {
       logger.error('Get passkeys error:', error);
       res.status(500).json({ error: 'Failed to get passkeys' });

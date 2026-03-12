@@ -207,11 +207,10 @@ export class AuthService {
       throw new Error('Challenge not found or expired');
     }
 
-    // Find passkey by credential ID
-    const credentialId = Buffer.from(credential.id, 'base64url').toString('base64');
+    // Find passkey by credential ID (stored as base64url in database)
     const passkey = db
       .prepare('SELECT * FROM passkeys WHERE credential_id = ?')
-      .get(credentialId) as any;
+      .get(credential.id) as any;
 
     if (!passkey) {
       throw new Error('Passkey not found');
@@ -314,7 +313,7 @@ export class AuthService {
 
     return sessions.map((session: any) => ({
       id: session.id,
-      device_info: session.user_agent || 'Unknown Device',
+      user_agent: session.user_agent || 'Unknown Device',
       last_activity: session.last_activity,
       created_at: session.created_at,
       current: session.id === currentSessionId,

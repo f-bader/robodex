@@ -36,7 +36,7 @@ export class ContactController {
         return res.status(404).json({ error: 'Contact not found' });
       }
 
-      res.json({ contact });
+      res.json(contact);
     } catch (error) {
       logger.error('Get contact error:', error);
       res.status(500).json({ error: 'Failed to get contact' });
@@ -59,7 +59,7 @@ export class ContactController {
       const contactId = ContactService.createContact(req.user.userId, req.body);
       const contact = ContactService.getContact(req.user.userId, contactId);
 
-      res.status(201).json({ contact });
+      res.status(201).json(contact);
     } catch (error) {
       logger.error('Create contact error:', error);
       res.status(500).json({ error: 'Failed to create contact' });
@@ -83,7 +83,7 @@ export class ContactController {
       }
 
       const contact = ContactService.getContact(req.user.userId, contactId);
-      res.json({ contact });
+      res.json(contact);
     } catch (error) {
       logger.error('Update contact error:', error);
       res.status(500).json({ error: 'Failed to update contact' });

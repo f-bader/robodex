@@ -8,7 +8,7 @@ export class BackupController {
     try {
       if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
       const backups = BackupService.getBackups();
-      res.json({ backups });
+      res.json(backups);
     } catch (error) {
       logger.error('Get backups error:', error);
       res.status(500).json({ error: 'Failed to get backups' });
@@ -19,7 +19,7 @@ export class BackupController {
     try {
       if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
       const backup = BackupService.createBackup();
-      res.json({ success: true, backup });
+      res.json(backup);
     } catch (error) {
       logger.error('Create backup error:', error);
       res.status(500).json({ error: 'Failed to create backup' });
