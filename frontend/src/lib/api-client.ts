@@ -24,8 +24,11 @@ apiClient.interceptors.request.use(
 
 // Response interceptor to handle IP changes and token refresh
 apiClient.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    return response;
+  },
   (error: AxiosError<{ error?: string; code?: string }>) => {
+    
     // Handle IP address change
     if (error.response?.data?.code === 'IP_CHANGED') {
       // Clear auth token and redirect to login

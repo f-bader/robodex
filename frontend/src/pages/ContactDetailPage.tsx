@@ -1,10 +1,12 @@
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
-import { contactApi, tagApi, attributeApi, noteApi } from '@/lib/api';
+import { contactApi, noteApi } from '@/lib/api';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import TagAutocomplete from '@/components/TagAutocomplete';
+import AttributeAutocomplete from '@/components/AttributeAutocomplete';
 import type { CreateContactRequest, UpdateContactRequest } from '@robodex/shared';
 
 const CONTACT_FREQUENCY_PRESETS = [
@@ -49,17 +51,6 @@ export default function ContactDetailPage() {
     queryKey: ['contact', id],
     queryFn: () => contactApi.getById(id!),
     enabled: !isNew,
-  });
-
-  // Fetch tags and attributes
-  const { data: allTags } = useQuery({
-    queryKey: ['tags'],
-    queryFn: () => tagApi.getAll(),
-  });
-
-  const { data: allAttributes } = useQuery({
-    queryKey: ['attributes'],
-    queryFn: () => attributeApi.getAll(),
   });
 
   // Fetch notes
@@ -121,6 +112,12 @@ export default function ContactDetailPage() {
   // Initialize form data from contact
   useEffect(() => {
     if (contact) {
+      console.log('[ContactDetailPage] Loading contact:', {
+        contactId: contact.id,
+        contactTags: contact.tags,
+        contactAttributes: contact.attributes,
+      });
+      
       setFormData({
         firstname: contact.firstname,
         lastname: contact.lastname || '',
@@ -134,8 +131,17 @@ export default function ContactDetailPage() {
         contact_frequency: contact.contact_frequency || undefined,
         birthday: contact.birthday || '',
       });
-      setSelectedTags(contact.tags?.map((t) => t.id) || []);
-      setSelectedAttributes(contact.attributes?.map((a) => a.id) || []);
+      
+      const tagIds = contact.tags?.map((t) => t.id) || [];
+      const attrIds = contact.attributes?.map((a) => a.id) || [];
+      
+      console.log('[ContactDetailPage] Setting tags and attributes:', {
+        tagIds,
+        attrIds,
+      });
+      
+      setSelectedTags(tagIds);
+      setSelectedAttributes(attrIds);
     }
   }, [contact]);
 
@@ -334,42 +340,11 @@ export default function ContactDetailPage() {
                 <CardTitle className="text-lg">Tags</CardTitle>
               </CardHeader>
               <CardContent>
-                {isEditing ? (
-                  <div className="space-y-2">
-                    {allTags?.map((tag) => (
-                      <label key={tag.id} className="flex items-center gap-2 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={selectedTags.includes(tag.id)}
-                          onChange={(e) => {
-                            if (e.target.checked) {
-                              setSelectedTags([...selectedTags, tag.id]);
-                            } else {
-                              setSelectedTags(selectedTags.filter((id) => id !== tag.id));
-                            }
-                          }}
-                          className="h-4 w-4"
-                        />
-                        <span>{tag.name}</span>
-                      </label>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="flex flex-wrap gap-2">
-                    {contact?.tags && contact.tags.length > 0 ? (
-                      contact.tags.map((tag) => (
-                        <span
-                          key={tag.id}
-                          className="inline-block px-3 py-1 text-sm bg-gray-100 text-gray-700 rounded-full"
-                        >
-                          {tag.name}
-                        </span>
-                      ))
-                    ) : (
-                      <p className="text-sm text-muted-foreground">No tags</p>
-                    )}
-                  </div>
-                )}
+                <TagAutocomplete
+                  selectedTags={selectedTags}
+                  onTagsChange={setSelectedTags}
+                  disabled={!isEditing}
+                />
               </CardContent>
             </Card>
 
@@ -379,44 +354,11 @@ export default function ContactDetailPage() {
                 <CardTitle className="text-lg">Personal Attributes</CardTitle>
               </CardHeader>
               <CardContent>
-                {isEditing ? (
-                  <div className="space-y-2">
-                    {allAttributes?.map((attr) => (
-                      <label key={attr.id} className="flex items-center gap-2 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={selectedAttributes.includes(attr.id)}
-                          onChange={(e) => {
-                            if (e.target.checked) {
-                              setSelectedAttributes([...selectedAttributes, attr.id]);
-                            } else {
-                              setSelectedAttributes(
-                                selectedAttributes.filter((id) => id !== attr.id)
-                              );
-                            }
-                          }}
-                          className="h-4 w-4"
-                        />
-                        <span>{attr.name}</span>
-                      </label>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="flex flex-wrap gap-2">
-                    {contact?.attributes && contact.attributes.length > 0 ? (
-                      contact.attributes.map((attr) => (
-                        <span
-                          key={attr.id}
-                          className="inline-block px-3 py-1 text-sm bg-blue-100 text-blue-700 rounded-full"
-                        >
-                          {attr.name}
-                        </span>
-                      ))
-                    ) : (
-                      <p className="text-sm text-muted-foreground">No attributes</p>
-                    )}
-                  </div>
-                )}
+                <AttributeAutocomplete
+                  selectedAttributes={selectedAttributes}
+                  onAttributesChange={setSelectedAttributes}
+                  disabled={!isEditing}
+                />
               </CardContent>
             </Card>
           </div>

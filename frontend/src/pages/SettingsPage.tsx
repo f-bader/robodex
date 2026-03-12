@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { authApi, settingsApi, backupApi } from '@/lib/api';
+import { authApi, settingsApi, backupApi, tagApi, attributeApi } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -89,6 +89,34 @@ export default function SettingsPage() {
     mutationFn: (filename: string) => backupApi.delete(filename),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['backups'] });
+    },
+  });
+
+  // Tags
+  const { data: tags } = useQuery({
+    queryKey: ['tags'],
+    queryFn: () => tagApi.getAll(),
+  });
+
+  const deleteTagMutation = useMutation({
+    mutationFn: (id: string) => tagApi.delete(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tags'] });
+      queryClient.invalidateQueries({ queryKey: ['contacts'] });
+    },
+  });
+
+  // Personal Attributes
+  const { data: attributes } = useQuery({
+    queryKey: ['attributes'],
+    queryFn: () => attributeApi.getAll(),
+  });
+
+  const deleteAttributeMutation = useMutation({
+    mutationFn: (id: string) => attributeApi.delete(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['attributes'] });
+      queryClient.invalidateQueries({ queryKey: ['contacts'] });
     },
   });
 
@@ -420,6 +448,100 @@ export default function SettingsPage() {
           </CardHeader>
           <CardContent>
             <Button onClick={() => navigate('/recycle-bin')}>Open Recycle Bin</Button>
+          </CardContent>
+        </Card>
+
+        {/* Tags Management */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Manage Tags</CardTitle>
+            <CardDescription>
+              Delete tags that you no longer need
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {tags && tags.length > 0 ? (
+              <div className="space-y-2">
+                {tags.map((tag) => (
+                  <div
+                    key={tag.id}
+                    className="flex items-center justify-between p-3 border rounded-lg"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span
+                        className="inline-block px-3 py-1 text-sm bg-gray-100 text-gray-700 rounded-full"
+                      >
+                        {tag.name}
+                      </span>
+                    </div>
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      onClick={() => {
+                        if (
+                          confirm(
+                            `Are you sure you want to delete the tag "${tag.name}"? This will remove it from all contacts.`
+                          )
+                        ) {
+                          deleteTagMutation.mutate(tag.id.toString());
+                        }
+                      }}
+                    >
+                      Delete
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-muted-foreground">No tags created yet</p>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Personal Attributes Management */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Manage Personal Attributes</CardTitle>
+            <CardDescription>
+              Delete personal attributes that you no longer need
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {attributes && attributes.length > 0 ? (
+              <div className="space-y-2">
+                {attributes.map((attr) => (
+                  <div
+                    key={attr.id}
+                    className="flex items-center justify-between p-3 border rounded-lg"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span
+                        className="inline-block px-3 py-1 text-sm bg-blue-100 text-blue-700 rounded-full"
+                      >
+                        {attr.name}
+                      </span>
+                    </div>
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      onClick={() => {
+                        if (
+                          confirm(
+                            `Are you sure you want to delete the attribute "${attr.name}"? This will remove it from all contacts.`
+                          )
+                        ) {
+                          deleteAttributeMutation.mutate(attr.id.toString());
+                        }
+                      }}
+                    >
+                      Delete
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-muted-foreground">No personal attributes created yet</p>
+            )}
           </CardContent>
         </Card>
       </main>

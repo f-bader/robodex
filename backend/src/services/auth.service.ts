@@ -313,7 +313,7 @@ export class AuthService {
 
     return sessions.map((session: any) => ({
       id: session.id,
-      user_agent: session.user_agent || 'Unknown Device',
+      device_info: session.user_agent || 'Unknown Device',
       last_activity: session.last_activity,
       created_at: session.created_at,
       current: session.id === currentSessionId,

@@ -35,7 +35,7 @@ export const recycleBinApi = {
 export const settingsApi = {
   get: async (): Promise<Settings> => {
     const { data } = await apiClient.get('/settings');
-    return data;
+    return data.settings;
   },
 
   update: async (settings: UpdateSettingsRequest): Promise<Settings> => {

@@ -102,6 +102,34 @@ export class ContactService {
       .prepare(`UPDATE contacts SET ${fields.join(', ')} WHERE id = ? AND user_id = ?`)
       .run(...values);
 
+    // Update tags if provided
+    if (data.tag_ids !== undefined && Array.isArray(data.tag_ids)) {
+      // Remove existing tags
+      db.prepare('DELETE FROM contact_tags WHERE contact_id = ?').run(contactId);
+      
+      // Add new tags
+      if (data.tag_ids.length > 0) {
+        const stmt = db.prepare('INSERT INTO contact_tags (contact_id, tag_id) VALUES (?, ?)');
+        for (const tagId of data.tag_ids) {
+          stmt.run(contactId, tagId);
+        }
+      }
+    }
+
+    // Update attributes if provided
+    if (data.attribute_ids !== undefined && Array.isArray(data.attribute_ids)) {
+      // Remove existing attributes
+      db.prepare('DELETE FROM contact_attributes WHERE contact_id = ?').run(contactId);
+      
+      // Add new attributes
+      if (data.attribute_ids.length > 0) {
+        const stmt = db.prepare('INSERT INTO contact_attributes (contact_id, attribute_id) VALUES (?, ?)');
+        for (const attrId of data.attribute_ids) {
+          stmt.run(contactId, attrId);
+        }
+      }
+    }
+
     return result.changes > 0;
   }
 
