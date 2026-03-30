@@ -46,6 +46,9 @@ export default function ContactDetailPage() {
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [newNote, setNewNote] = useState('');
   const [newNoteDate, setNewNoteDate] = useState(new Date().toISOString().split('T')[0]);
+  const [editingNoteId, setEditingNoteId] = useState<number | null>(null);
+  const [editingNoteContent, setEditingNoteContent] = useState('');
+  const [editingNoteDate, setEditingNoteDate] = useState('');
 
   // Fetch contact data
   const { data: contact, isLoading } = useQuery({
@@ -118,6 +121,27 @@ export default function ContactDetailPage() {
       queryClient.invalidateQueries({ queryKey: ['notes', id] });
       setNewNote('');
       setNewNoteDate(new Date().toISOString().split('T')[0]);
+    },
+  });
+
+  const updateNoteMutation = useMutation({
+    mutationFn: (noteId: number) =>
+      noteApi.update(id!, String(noteId), {
+        content: editingNoteContent,
+        note_date: editingNoteDate,
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['notes', id] });
+      setEditingNoteId(null);
+      setEditingNoteContent('');
+      setEditingNoteDate('');
+    },
+  });
+
+  const deleteNoteMutation = useMutation({
+    mutationFn: (noteId: number) => noteApi.delete(id!, String(noteId)),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['notes', id] });
     },
   });
 
@@ -648,14 +672,80 @@ export default function ContactDetailPage() {
                     <div className="space-y-4">
                       {notes.map((note) => (
                         <div key={note.id} className="border-l-2 border-primary pl-4 py-2">
-                          <div className="text-sm text-muted-foreground mb-1">
-                            {new Date(note.note_date).toLocaleDateString('en-US', {
-                              month: 'long',
-                              day: 'numeric',
-                              year: 'numeric',
-                            })}
-                          </div>
-                          <p className="text-gray-900">{note.content}</p>
+                          {editingNoteId === note.id ? (
+                            <div>
+                              <textarea
+                                value={editingNoteContent}
+                                onChange={(e) => setEditingNoteContent(e.target.value)}
+                                className="w-full px-3 py-2 border border-gray-300 rounded-md mb-2 min-h-[80px]"
+                              />
+                              <div className="flex items-center gap-2">
+                                <Input
+                                  type="date"
+                                  value={editingNoteDate}
+                                  onChange={(e) => setEditingNoteDate(e.target.value)}
+                                  className="max-w-[160px]"
+                                />
+                                <Button
+                                  size="sm"
+                                  onClick={() => updateNoteMutation.mutate(note.id)}
+                                  disabled={!editingNoteContent.trim()}
+                                >
+                                  Save
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => {
+                                    setEditingNoteId(null);
+                                    setEditingNoteContent('');
+                                    setEditingNoteDate('');
+                                  }}
+                                >
+                                  Cancel
+                                </Button>
+                              </div>
+                            </div>
+                          ) : (
+                            <div>
+                              <div className="flex items-center justify-between mb-1">
+                                <div className="text-sm text-muted-foreground">
+                                  {new Date(note.note_date).toLocaleDateString('en-US', {
+                                    month: 'long',
+                                    day: 'numeric',
+                                    year: 'numeric',
+                                  })}
+                                </div>
+                                <div className="flex items-center gap-1">
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    className="h-7 px-2 text-muted-foreground hover:text-foreground"
+                                    onClick={() => {
+                                      setEditingNoteId(note.id);
+                                      setEditingNoteContent(note.content);
+                                      setEditingNoteDate(note.note_date);
+                                    }}
+                                  >
+                                    Edit
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    className="h-7 px-2 text-muted-foreground hover:text-destructive"
+                                    onClick={() => {
+                                      if (confirm('Are you sure you want to delete this note?')) {
+                                        deleteNoteMutation.mutate(note.id);
+                                      }
+                                    }}
+                                  >
+                                    Delete
+                                  </Button>
+                                </div>
+                              </div>
+                              <p className="text-gray-900">{note.content}</p>
+                            </div>
+                          )}
                         </div>
                       ))}
                     </div>

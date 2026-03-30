@@ -31,6 +31,7 @@ export class ContactService {
    */
   static createContact(userId: number, data: any): number {
     const db = getDatabase();
+    const today = new Date().toISOString().split('T')[0];
     const result = db
       .prepare(
         `INSERT INTO contacts (user_id, firstname, lastname, company, email, twitter, linkedin, bsky, mastodon, last_contact, contact_frequency, birthday, photo_path)
@@ -46,7 +47,7 @@ export class ContactService {
         data.linkedin || null,
         data.bsky || null,
         data.mastodon || null,
-        data.last_contact || null,
+        data.last_contact || today,
         data.contact_frequency || null,
         data.birthday || null,
         data.photo_path || null
@@ -90,7 +91,10 @@ export class ContactService {
     if (data.linkedin !== undefined) { fields.push('linkedin = ?'); values.push(data.linkedin); }
     if (data.bsky !== undefined) { fields.push('bsky = ?'); values.push(data.bsky); }
     if (data.mastodon !== undefined) { fields.push('mastodon = ?'); values.push(data.mastodon); }
-    if (data.last_contact !== undefined) { fields.push('last_contact = ?'); values.push(data.last_contact); }
+    if (data.last_contact !== undefined) {
+      const today = new Date().toISOString().split('T')[0];
+      fields.push('last_contact = ?'); values.push(data.last_contact || today);
+    }
     if (data.contact_frequency !== undefined) { fields.push('contact_frequency = ?'); values.push(data.contact_frequency); }
     if (data.birthday !== undefined) { fields.push('birthday = ?'); values.push(data.birthday); }
     if (data.photo_path !== undefined) { fields.push('photo_path = ?'); values.push(data.photo_path); }

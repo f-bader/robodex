@@ -168,19 +168,32 @@ export class DashboardService {
 
   static getUpcomingBirthdays(userId: number, days: number = 30) {
     const db = getDatabase();
-    
-    // This is a simplified version - proper implementation would handle year-agnostic birthday matching
+    const today = new Date().toISOString().split('T')[0];
+
+    // Year-agnostic birthday matching: compute each contact's birthday in the
+    // current year, then check if it falls within the next `days` days.  If the
+    // birthday already passed this year, look at next year's occurrence.
     return db
       .prepare(
-        `SELECT c.*
-         FROM contacts c
-         WHERE c.user_id = ?
-           AND c.deleted_at IS NULL
-           AND c.birthday IS NOT NULL
-         ORDER BY c.birthday ASC
+        `SELECT *, 
+                CASE
+                  WHEN julianday(strftime('%Y', ?) || strftime('-%m-%d', birthday)) >= julianday(?)
+                  THEN CAST(julianday(strftime('%Y', ?) || strftime('-%m-%d', birthday)) - julianday(?) AS INTEGER)
+                  ELSE CAST(julianday((CAST(strftime('%Y', ?) AS INTEGER) + 1) || strftime('-%m-%d', birthday)) - julianday(?) AS INTEGER)
+                END as days_until_birthday
+         FROM contacts
+         WHERE user_id = ?
+           AND deleted_at IS NULL
+           AND birthday IS NOT NULL
+           AND CASE
+                 WHEN julianday(strftime('%Y', ?) || strftime('-%m-%d', birthday)) >= julianday(?)
+                 THEN CAST(julianday(strftime('%Y', ?) || strftime('-%m-%d', birthday)) - julianday(?) AS INTEGER)
+                 ELSE CAST(julianday((CAST(strftime('%Y', ?) AS INTEGER) + 1) || strftime('-%m-%d', birthday)) - julianday(?) AS INTEGER)
+               END <= ?
+         ORDER BY days_until_birthday ASC
          LIMIT 10`
       )
-      .all(userId);
+      .all(today, today, today, today, today, today, userId, today, today, today, today, today, today, days);
   }
 
   static getStats(userId: number) {
