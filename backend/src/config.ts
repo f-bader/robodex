@@ -11,6 +11,7 @@ interface Config {
   databasePath: string;
   uploadMaxSize: number;
   trustProxy: boolean;
+  authBypass: boolean;
   smtp?: {
     host: string;
     port: number;
@@ -28,6 +29,7 @@ const config: Config = {
   databasePath: process.env.DATABASE_PATH || './data/robodex.db',
   uploadMaxSize: parseInt(process.env.UPLOAD_MAX_SIZE || '5242880', 10),
   trustProxy: process.env.TRUST_PROXY === 'true',
+  authBypass: process.env.AUTH_BYPASS === 'true',
   emailNotificationsEnabled: process.env.EMAIL_NOTIFICATIONS_ENABLED === 'true',
 };
 

@@ -1,6 +1,7 @@
 import axios, { AxiosError } from 'axios';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || '/api';
+const AUTH_BYPASS = import.meta.env.VITE_AUTH_BYPASS === 'true';
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
@@ -38,7 +39,7 @@ apiClient.interceptors.response.use(
     }
 
     // Handle unauthorized (401)
-    if (error.response?.status === 401) {
+    if (error.response?.status === 401 && !AUTH_BYPASS) {
       localStorage.removeItem('authToken');
       if (window.location.pathname !== '/login' && window.location.pathname !== '/setup') {
         window.location.href = '/login';

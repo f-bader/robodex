@@ -19,11 +19,61 @@ declare global {
   }
 }
 
+/**
+ * Ensures a dev user exists for AUTH_BYPASS mode.
+ * Creates a user, settings row, and dummy passkey if missing.
+ * Returns the user id.
+ */
+function ensureDevUser(): number {
+  const db = getDatabase();
+  let user = db.prepare('SELECT id FROM users LIMIT 1').get() as { id: number } | undefined;
+
+  if (!user) {
+    const result = db.prepare(
+      `INSERT INTO users (username, password_hash, password_disabled) VALUES ('user', '', 1)`
+    ).run();
+    const userId = result.lastInsertRowid as number;
+
+    db.prepare(`INSERT OR IGNORE INTO settings (user_id) VALUES (?)`).run(userId);
+
+    user = { id: userId };
+    logger.info('AUTH_BYPASS: created dev user (id=%d)', userId);
+  }
+
+  // Ensure a dummy passkey exists so setup is considered complete
+  const passkey = db.prepare('SELECT id FROM passkeys WHERE user_id = ? LIMIT 1').get(user.id);
+  if (!passkey) {
+    db.prepare(
+      `INSERT INTO passkeys (user_id, credential_id, public_key, counter, device_name)
+       VALUES (?, 'dev-bypass-credential', 'dev-bypass-key', 0, 'Auth Bypass')`
+    ).run(user.id);
+    logger.info('AUTH_BYPASS: created dummy passkey for dev user');
+  }
+
+  return user.id;
+}
+
+let _devUserId: number | null = null;
+
 export async function authenticateRequest(
   req: Request,
   res: Response,
   next: NextFunction
 ): Promise<void> {
+  // --- AUTH_BYPASS: skip all authentication ---
+  if (config.authBypass) {
+    if (_devUserId === null) {
+      _devUserId = ensureDevUser();
+    }
+    req.user = {
+      userId: _devUserId,
+      username: 'user',
+      sessionId: 0,
+    };
+    next();
+    return;
+  }
+
   try {
     // Extract token from cookie or Authorization header
     const token = req.cookies?.token || req.headers.authorization?.replace('Bearer ', '');

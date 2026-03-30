@@ -1,6 +1,8 @@
 import { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
 import { authApi } from '@/lib/api';
 
+const AUTH_BYPASS = import.meta.env.VITE_AUTH_BYPASS === 'true';
+
 interface AuthContextType {
   isAuthenticated: boolean;
   isLoading: boolean;
@@ -12,10 +14,11 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isAuthenticated, setIsAuthenticated] = useState(AUTH_BYPASS);
+  const [isLoading, setIsLoading] = useState(!AUTH_BYPASS);
 
   useEffect(() => {
+    if (AUTH_BYPASS) return;
     // Check if user has a token on mount
     const token = localStorage.getItem('authToken');
     setIsAuthenticated(!!token);

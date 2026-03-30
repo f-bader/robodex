@@ -11,6 +11,8 @@ import ContactDetailPage from '@/pages/ContactDetailPage';
 import SettingsPage from '@/pages/SettingsPage';
 import RecycleBinPage from '@/pages/RecycleBinPage';
 
+const AUTH_BYPASS = import.meta.env.VITE_AUTH_BYPASS === 'true';
+
 // Create a client
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -25,6 +27,8 @@ const queryClient = new QueryClient({
 function ProtectedRoute({ children }: { children: ReactNode }) {
   const { isAuthenticated, isLoading } = useAuth();
 
+  if (AUTH_BYPASS) return <>{children}</>;
+
   if (isLoading) {
     return <div className="flex items-center justify-center min-h-screen">Loading...</div>;
   }
@@ -38,10 +42,11 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
 
 // Setup check wrapper
 function SetupCheckWrapper({ children }: { children: ReactNode }) {
-  const [isChecking, setIsChecking] = useState(true);
+  const [isChecking, setIsChecking] = useState(!AUTH_BYPASS);
   const [needsSetup, setNeedsSetup] = useState(false);
 
   useEffect(() => {
+    if (AUTH_BYPASS) return;
     const checkSetup = async () => {
       try {
         const status = await authApi.getSetupStatus();

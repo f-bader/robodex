@@ -96,6 +96,10 @@ function startServer() {
     
     logger.info('Initializing cron jobs...');
     CronService.initCronJobs();
+
+    if (config.authBypass) {
+      logger.warn('AUTH_BYPASS is enabled -- all endpoints accessible without authentication');
+    }
     
     app.listen(config.port, () => {
       logger.info(`🚀 Robodex server running on port ${config.port}`);
