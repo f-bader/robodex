@@ -26,7 +26,8 @@ router.post('/sessions/revoke-others', authenticateRequest, AuthController.revok
 
 // Passkey management
 router.get('/passkeys', authenticateRequest, AuthController.getPasskeys);
-router.post('/passkeys', authenticateRequest, AuthController.addPasskey);
+router.post('/passkeys/register/options', authenticateRequest, AuthController.generatePasskeyOptionsAuth);
+router.post('/passkeys/register/verify', authenticateRequest, AuthController.addPasskey);
 router.delete('/passkeys/:id', authenticateRequest, AuthController.deletePasskey);
 
 export default router;

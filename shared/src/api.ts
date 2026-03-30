@@ -1,12 +1,8 @@
 // API Request/Response Types
 import type {
   ContactWithRelations,
-  Tag,
-  PersonalAttribute,
-  Note,
   EventWithContacts,
   Contact,
-  Backup,
 } from './types';
 
 // Authentication
@@ -29,10 +25,6 @@ export interface SetupPasswordResponse {
 export interface SetupStatusResponse {
   setup_complete: boolean;
   has_user: boolean;
-}
-
-export interface LoginPasswordRequest {
-  password: string;
 }
 
 export interface LoginResponse {
@@ -96,10 +88,6 @@ export interface SessionListItem {
   current: boolean;
 }
 
-export interface SessionsResponse {
-  sessions: SessionListItem[];
-}
-
 export interface RevokeSessionResponse {
   success: boolean;
 }
@@ -155,10 +143,6 @@ export interface UpdateTagRequest {
   color?: string;
 }
 
-export interface TagListResponse {
-  tags: Tag[];
-}
-
 // Personal Attributes
 export interface CreateAttributeRequest {
   name: string;
@@ -166,10 +150,6 @@ export interface CreateAttributeRequest {
 
 export interface UpdateAttributeRequest {
   name: string;
-}
-
-export interface AttributeListResponse {
-  attributes: PersonalAttribute[];
 }
 
 // Notes
@@ -181,10 +161,6 @@ export interface CreateNoteRequest {
 export interface UpdateNoteRequest {
   content?: string;
   note_date?: string;
-}
-
-export interface NoteListResponse {
-  notes: Note[];
 }
 
 // Events
@@ -208,10 +184,6 @@ export interface UpdateContactEventRoleRequest {
   role: string;
 }
 
-export interface EventListResponse {
-  events: EventWithContacts[];
-}
-
 export interface EventResponse {
   event: EventWithContacts;
 }
@@ -219,15 +191,6 @@ export interface EventResponse {
 // Recycle Bin
 export interface RecycleBinItem extends Contact {
   days_until_deletion: number;
-}
-
-export interface RecycledContact extends Contact {
-  deletedAt: string;
-  daysUntilDeletion: number;
-}
-
-export interface RecycleBinResponse {
-  contacts: RecycleBinItem[];
 }
 
 // Dashboard
@@ -247,24 +210,14 @@ export interface DashboardResponse {
 
 // Settings
 export interface UpdateSettingsRequest {
-  smtp_host?: string;
-  smtp_port?: number;
-  smtp_user?: string;
-  smtp_password?: string;
-  smtp_from?: string;
-  email_notifications_enabled?: boolean;
-  daily_reminder_time?: string;
+  smtpHost?: string;
+  smtpPort?: number;
+  smtpUser?: string;
+  smtpPassword?: string;
+  emailFrom?: string;
+  emailEnabled?: boolean;
+  dailyReminderTime?: string;
   timezone?: string;
-}
-
-// Backups
-export interface BackupListResponse {
-  backups: Backup[];
-}
-
-export interface CreateBackupResponse {
-  success: boolean;
-  backup: Backup;
 }
 
 // Error Response

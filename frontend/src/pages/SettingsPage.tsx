@@ -55,14 +55,27 @@ export default function SettingsPage() {
   });
 
   // Settings
-  const [emailConfig, setEmailConfig] = useState({
-    smtpHost: '',
-    smtpPort: 587,
-    smtpUser: '',
-    smtpPassword: '',
-    emailFrom: '',
-    emailEnabled: false,
+  const { data: existingSettings } = useQuery({
+    queryKey: ['settings'],
+    queryFn: () => settingsApi.get(),
   });
+
+  const defaultEmailConfig = {
+    smtpHost: existingSettings?.smtp_host || '',
+    smtpPort: existingSettings?.smtp_port || 587,
+    smtpUser: existingSettings?.smtp_user || '',
+    smtpPassword: existingSettings?.smtp_password || '',
+    emailFrom: existingSettings?.smtp_from || '',
+    emailEnabled: !!existingSettings?.email_notifications_enabled,
+  };
+
+  const [emailConfig, setEmailConfig] = useState(defaultEmailConfig);
+  // Reset form when settings are first loaded from the server
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
+  if (existingSettings && !settingsLoaded) {
+    setSettingsLoaded(true);
+    setEmailConfig(defaultEmailConfig);
+  }
 
   const updateSettingsMutation = useMutation({
     mutationFn: () => settingsApi.update(emailConfig),
@@ -86,7 +99,7 @@ export default function SettingsPage() {
   });
 
   const deleteBackupMutation = useMutation({
-    mutationFn: (filename: string) => backupApi.delete(filename),
+    mutationFn: (id: number) => backupApi.delete(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['backups'] });
     },
@@ -152,9 +165,17 @@ export default function SettingsPage() {
               <span className="text-gray-400">→</span>
               <h1 className="text-xl font-bold text-gray-900">Settings</h1>
             </div>
-            <Button variant="destructive" onClick={logout}>
-              Sign Out
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button variant="outline" onClick={() => navigate('/contacts')}>
+                All Contacts
+              </Button>
+              <Button variant="outline" onClick={() => navigate('/events')}>
+                Events
+              </Button>
+              <Button variant="destructive" onClick={logout}>
+                Sign Out
+              </Button>
+            </div>
           </div>
         </div>
       </header>
@@ -244,7 +265,7 @@ export default function SettingsPage() {
                       >
                         <div>
                           <p className="font-medium">
-                            {session.user_agent || 'Unknown Device'}
+                            {session.device_info || 'Unknown Device'}
                           </p>
                           <p className="text-sm text-muted-foreground">
                             Last activity: {formatDate(session.last_activity)}
@@ -412,7 +433,7 @@ export default function SettingsPage() {
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() => backupApi.download(backup.filename)}
+                          onClick={() => backupApi.download(backup.id, backup.filename)}
                         >
                           Download
                         </Button>
@@ -421,7 +442,7 @@ export default function SettingsPage() {
                           size="sm"
                           onClick={() => {
                             if (confirm('Are you sure you want to delete this backup?')) {
-                              deleteBackupMutation.mutate(backup.filename);
+                              deleteBackupMutation.mutate(backup.id);
                             }
                           }}
                         >

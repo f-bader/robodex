@@ -11,7 +11,7 @@ Comprehensive automated testing framework using **Vitest + Supertest** covering 
 - **Vitest** as test runner (TypeScript-native, fast)
 - **Supertest** for HTTP-level testing against the real Express app
 - **Temp SQLite DB per suite** for isolation (each test file gets its own DB)
-- **AUTH_BYPASS=true** for most tests; `auth.test.ts` also tests real password auth
+- **AUTH_BYPASS=true** for most tests; `auth.test.ts` also tests real passkey/setup auth
 - **No mocking** -- tests run against real Express + real SQLite
 - **Factory functions call real API endpoints** -- catches serialization bugs
 - **Sequential file execution** to avoid DB singleton conflicts
@@ -40,7 +40,7 @@ Comprehensive automated testing framework using **Vitest + Supertest** covering 
 | File | Tests | Coverage |
 |------|-------|----------|
 | `health.test.ts` | 2 | /health |
-| `auth.test.ts` | 18 | Setup, password auth, /me, sessions, passkeys, email |
+| `auth.test.ts` | 18 | Setup, passkey auth, /me, sessions, passkeys, email |
 | `tags.test.ts` | 10 | CRUD, duplicates, not-found |
 | `attributes.test.ts` | 10 | CRUD, duplicates, not-found |
 | `contacts.test.ts` | 17 | CRUD, search, pagination, filtering |

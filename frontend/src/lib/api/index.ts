@@ -1,7 +1,7 @@
 import apiClient from '../api-client';
 import type {
   DashboardResponse,
-  RecycledContact,
+  RecycleBinItem,
   Settings,
   UpdateSettingsRequest,
   Backup,
@@ -17,7 +17,7 @@ export const dashboardApi = {
 
 // Recycle Bin API
 export const recycleBinApi = {
-  getAll: async (): Promise<RecycledContact[]> => {
+  getAll: async (): Promise<RecycleBinItem[]> => {
     const { data } = await apiClient.get('/recycle-bin');
     return data;
   },
@@ -52,12 +52,12 @@ export const backupApi = {
   },
 
   create: async (): Promise<Backup> => {
-    const { data } = await apiClient.post('/backups');
+    const { data } = await apiClient.post('/backups/create');
     return data;
   },
 
-  download: async (filename: string): Promise<void> => {
-    const response = await apiClient.get(`/backups/${filename}`, {
+  download: async (id: number, filename: string): Promise<void> => {
+    const response = await apiClient.get(`/backups/${id}/download`, {
       responseType: 'blob',
     });
     
@@ -72,8 +72,8 @@ export const backupApi = {
     window.URL.revokeObjectURL(url);
   },
 
-  delete: async (filename: string): Promise<void> => {
-    await apiClient.delete(`/backups/${filename}`);
+  delete: async (id: number): Promise<void> => {
+    await apiClient.delete(`/backups/${id}`);
   },
 };
 

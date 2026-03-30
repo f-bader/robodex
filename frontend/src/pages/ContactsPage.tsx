@@ -57,6 +57,9 @@ export default function ContactsPage() {
               <h1 className="text-2xl font-bold text-gray-900">Contacts</h1>
             </div>
             <div className="flex items-center gap-4">
+              <Button variant="outline" onClick={() => navigate('/events')}>
+                Events
+              </Button>
               <Button variant="outline" onClick={() => navigate('/settings')}>
                 Settings
               </Button>

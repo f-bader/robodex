@@ -174,33 +174,6 @@ export interface Backup {
   created_at: string;
 }
 
-// Dashboard Types
-export interface ReconnectReminder extends Contact {
-  days_since_last: number;
-  overdue_days: number;
-}
-
-export interface UpcomingBirthday extends Contact {
-  days_until_birthday: number;
-  age?: number;
-}
-
-export interface DashboardStats {
-  total_contacts: number;
-  total_tags: number;
-  total_events: number;
-  total_notes: number;
-  contacts_added_this_month: number;
-  deleted_contacts: number;
-}
-
-export interface DashboardData {
-  reconnect_reminders: ReconnectReminder[];
-  upcoming_birthdays: UpcomingBirthday[];
-  stats: DashboardStats;
-  recent_contacts: Contact[];
-}
-
 // Search Types
 export interface SearchFilters {
   query?: string;
@@ -208,9 +181,4 @@ export interface SearchFilters {
   attributes?: number[];
   has_birthday?: boolean;
   needs_reconnect?: boolean;
-}
-
-export interface SearchResult {
-  contacts: ContactWithRelations[];
-  total: number;
 }

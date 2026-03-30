@@ -47,6 +47,9 @@ export default function DashboardPage() {
               <Button variant="outline" onClick={() => navigate('/contacts')}>
                 All Contacts
               </Button>
+              <Button variant="outline" onClick={() => navigate('/events')}>
+                Events
+              </Button>
               <Button variant="outline" onClick={() => navigate('/settings')}>
                 Settings
               </Button>

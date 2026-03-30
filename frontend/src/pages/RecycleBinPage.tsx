@@ -120,10 +120,10 @@ export default function RecycleBinPage() {
                           <p className="text-sm text-muted-foreground">{contact.company}</p>
                         )}
                         <p className="text-xs text-muted-foreground mt-1">
-                          Deleted: {formatDate(contact.deletedAt)} •{' '}
-                          {contact.daysUntilDeletion > 0 ? (
+                          Deleted: {formatDate(contact.deleted_at!)} •{' '}
+                          {contact.days_until_deletion > 0 ? (
                             <span>
-                              Permanently deletes in {contact.daysUntilDeletion} days
+                              Permanently deletes in {contact.days_until_deletion} days
                             </span>
                           ) : (
                             <span className="text-red-600">Will be deleted soon</span>

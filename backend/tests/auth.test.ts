@@ -165,9 +165,9 @@ describe('Auth API - Authenticated', () => {
       expect(passkey).toHaveProperty('created_at');
     });
 
-    it('POST /api/auth/passkeys without credential returns 400', async () => {
+    it('POST /api/auth/passkeys/register/verify without credential returns 400', async () => {
       const res = await request(ctx.app)
-        .post('/api/auth/passkeys')
+        .post('/api/auth/passkeys/register/verify')
         .send({});
       expect(res.status).toBe(400);
       expect(res.body).toHaveProperty('error');

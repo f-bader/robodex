@@ -35,7 +35,7 @@ npx vitest run -t "creates a contact"
 - **Setup:** `backend/tests/setup.ts` sets env vars (JWT_SECRET, AUTH_BYPASS=true) before any imports
 - **Helpers:** `backend/tests/helpers.ts` exports `createTestApp()` which creates a temp SQLite DB, runs migrations, and returns a fully configured Express app (no listen/cron)
 - **Isolation:** Each test file gets its own temp DB via `createTestApp()`. Files run sequentially (`fileParallelism: false`) because the DB module is a singleton.
-- **Auth:** Most tests use AUTH_BYPASS=true. The `auth.test.ts` file also tests real password auth with a separate app instance.
+- **Auth:** Most tests use AUTH_BYPASS=true. The `auth.test.ts` file also tests real setup/passkey auth with a separate app instance.
 - **Factory functions:** `createContact()`, `createTag()`, `createAttribute()`, `createEvent()`, `createNote()` in helpers.ts call real API endpoints.
 
 ### Test Files

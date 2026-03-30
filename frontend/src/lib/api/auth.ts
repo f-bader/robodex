@@ -4,10 +4,9 @@ import type {
   SetupStatusResponse,
   SetupPasswordRequest,
   SetupPasswordResponse,
-  LoginPasswordRequest,
   LoginResponse,
   Passkey,
-  Session,
+  SessionListItem,
 } from '@robodex/shared';
 
 // Setup wizard APIs
@@ -50,14 +49,6 @@ export const authApi = {
     await apiClient.post('/auth/setup/email', config);
   },
 
-  // Login with password
-  loginWithPassword: async (password: string): Promise<LoginResponse> => {
-    const { data } = await apiClient.post<LoginResponse>('/auth/login/password', {
-      password,
-    } as LoginPasswordRequest);
-    return data;
-  },
-
   // Login with passkey
   loginWithPasskey: async (): Promise<LoginResponse> => {
     // Get authentication options from server
@@ -77,7 +68,7 @@ export const authApi = {
   },
 
   // Session management
-  getSessions: async (): Promise<Session[]> => {
+  getSessions: async (): Promise<SessionListItem[]> => {
     const { data } = await apiClient.get('/auth/sessions');
     return data;
   },
@@ -98,20 +89,19 @@ export const authApi = {
 
   addPasskey: async (name?: string): Promise<void> => {
     // Get registration options from server
-    const { data: options } = await apiClient.post('/auth/passkeys/register/begin', { name });
+    const { data } = await apiClient.post('/auth/passkeys/register/options');
     
     // Start WebAuthn registration
-    const credential = await startRegistration(options);
+    const credential = await startRegistration(data.options);
     
     // Complete registration
-    await apiClient.post('/auth/passkeys/register/complete', credential);
+    await apiClient.post('/auth/passkeys/register/verify', {
+      credential,
+      device_name: name,
+    });
   },
 
   deletePasskey: async (passkeyId: string): Promise<void> => {
     await apiClient.delete(`/auth/passkeys/${passkeyId}`);
-  },
-
-  renamePasskey: async (passkeyId: string, name: string): Promise<void> => {
-    await apiClient.patch(`/auth/passkeys/${passkeyId}`, { name });
   },
 };

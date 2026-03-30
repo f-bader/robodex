@@ -292,6 +292,24 @@ export class AuthController {
   }
 
   /**
+   * Generate passkey registration options for authenticated user
+   */
+  static async generatePasskeyOptionsAuth(req: Request, res: Response) {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: 'Not authenticated' });
+      }
+
+      const options = await AuthService.generatePasskeyRegistrationOptions(req.user.userId);
+
+      res.json({ options });
+    } catch (error) {
+      logger.error('Generate passkey options error:', error);
+      res.status(500).json({ error: 'Failed to generate passkey options' });
+    }
+  }
+
+  /**
    * Add passkey
    */
   static async addPasskey(req: Request, res: Response) {

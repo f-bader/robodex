@@ -10,6 +10,8 @@ import ContactsPage from '@/pages/ContactsPage';
 import ContactDetailPage from '@/pages/ContactDetailPage';
 import SettingsPage from '@/pages/SettingsPage';
 import RecycleBinPage from '@/pages/RecycleBinPage';
+import EventsPage from '@/pages/EventsPage';
+import EventDetailPage from '@/pages/EventDetailPage';
 
 const AUTH_BYPASS = import.meta.env.VITE_AUTH_BYPASS === 'true';
 
@@ -117,6 +119,22 @@ function App() {
               element={
                 <ProtectedRoute>
                   <SettingsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/events"
+              element={
+                <ProtectedRoute>
+                  <EventsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/events/:id"
+              element={
+                <ProtectedRoute>
+                  <EventDetailPage />
                 </ProtectedRoute>
               }
             />

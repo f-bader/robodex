@@ -8,9 +8,15 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
+      '@robodex/shared': path.resolve(__dirname, '../shared/src/index.ts'),
     },
   },
   server: {
+    fs: {
+      allow: [
+        path.resolve(__dirname, '..'),
+      ],
+    },
     proxy: {
       '/api': {
         target: 'http://localhost:3000',

@@ -145,7 +145,8 @@ See `API_DOCUMENTATION.md` for full spec. Key patterns:
 
 ## Authentication & Security
 
-- WebAuthn passkeys + optional password fallback
+- WebAuthn passkeys only -- password-based login is not supported and must not be added
+- A password is used only during initial setup to create the user account
 - JWT tokens in HTTP-only cookies
 - Protected routes use `authenticateRequest` middleware
 - User context: `req.user` with `{ userId, username, sessionId }`

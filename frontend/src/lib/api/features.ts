@@ -3,7 +3,8 @@ import type {
   Tag,
   PersonalAttribute,
   Note,
-  Event,
+  EventWithContacts,
+  EventWithRole,
   CreateNoteRequest,
   UpdateNoteRequest,
   CreateEventRequest,
@@ -33,11 +34,11 @@ export const tagApi = {
   },
 
   linkToContact: async (tagId: string, contactId: string): Promise<void> => {
-    await apiClient.post(`/tags/${tagId}/contacts/${contactId}`);
+    await apiClient.post(`/contacts/${contactId}/tags`, { tag_id: parseInt(tagId) });
   },
 
   unlinkFromContact: async (tagId: string, contactId: string): Promise<void> => {
-    await apiClient.delete(`/tags/${tagId}/contacts/${contactId}`);
+    await apiClient.delete(`/contacts/${contactId}/tags/${tagId}`);
   },
 };
 
@@ -63,11 +64,11 @@ export const attributeApi = {
   },
 
   linkToContact: async (attributeId: string, contactId: string): Promise<void> => {
-    await apiClient.post(`/attributes/${attributeId}/contacts/${contactId}`);
+    await apiClient.post(`/contacts/${contactId}/attributes`, { attribute_id: parseInt(attributeId) });
   },
 
   unlinkFromContact: async (attributeId: string, contactId: string): Promise<void> => {
-    await apiClient.delete(`/attributes/${attributeId}/contacts/${contactId}`);
+    await apiClient.delete(`/contacts/${contactId}/attributes/${attributeId}`);
   },
 };
 
@@ -95,24 +96,24 @@ export const noteApi = {
 
 // Events API
 export const eventApi = {
-  getAll: async (): Promise<Event[]> => {
+  getAll: async (): Promise<EventWithContacts[]> => {
     const { data } = await apiClient.get('/events');
     return data;
   },
 
-  getById: async (id: string): Promise<Event> => {
+  getById: async (id: string): Promise<EventWithContacts> => {
     const { data } = await apiClient.get(`/events/${id}`);
-    return data;
+    return data.event;
   },
 
-  create: async (event: CreateEventRequest): Promise<Event> => {
+  create: async (event: CreateEventRequest): Promise<EventWithContacts> => {
     const { data } = await apiClient.post('/events', event);
-    return data;
+    return data.event;
   },
 
-  update: async (id: string, event: UpdateEventRequest): Promise<Event> => {
+  update: async (id: string, event: UpdateEventRequest): Promise<EventWithContacts> => {
     const { data } = await apiClient.put(`/events/${id}`, event);
-    return data;
+    return data.event;
   },
 
   delete: async (id: string): Promise<void> => {
@@ -123,7 +124,16 @@ export const eventApi = {
     await apiClient.post(`/events/${eventId}/contacts`, request);
   },
 
-  unlinkContact: async (eventId: string, contactId: string): Promise<void> => {
-    await apiClient.delete(`/events/${eventId}/contacts/${contactId}`);
+  unlinkContact: async (eventId: string, contactEventId: string): Promise<void> => {
+    await apiClient.delete(`/events/${eventId}/contacts/${contactEventId}`);
+  },
+
+  updateContactRole: async (eventId: string, contactEventId: string, role: string): Promise<void> => {
+    await apiClient.put(`/events/${eventId}/contacts/${contactEventId}`, { role });
+  },
+
+  getContactEvents: async (contactId: string): Promise<EventWithRole[]> => {
+    const { data } = await apiClient.get(`/contacts/${contactId}/events`);
+    return data;
   },
 };
