@@ -64,7 +64,18 @@ export default function ContactDetailPage() {
   // Mutations
   const createMutation = useMutation({
     mutationFn: (data: CreateContactRequest) => contactApi.create(data),
-    onSuccess: (newContact) => {
+    onSuccess: async (newContact) => {
+      // Upload pending photo if the user selected one during creation
+      if (photoFile) {
+        try {
+          await contactApi.uploadPhoto(String(newContact.id), photoFile);
+        } catch {
+          // Photo upload failed but contact was created -- continue to the
+          // new contact page where the user can retry the upload.
+        }
+        setPhotoFile(null);
+        setPhotoPreview(null);
+      }
       queryClient.invalidateQueries({ queryKey: ['contacts'] });
       navigate(`/contacts/${newContact.id}`);
       setIsEditing(false);
@@ -316,6 +327,11 @@ export default function ContactDetailPage() {
                         >
                           Upload Photo
                         </Button>
+                      )}
+                      {photoFile && isNew && (
+                        <p className="text-xs text-gray-500 mt-2 text-center">
+                          Photo will be uploaded when you create the contact.
+                        </p>
                       )}
                     </div>
                   )}
