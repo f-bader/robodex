@@ -1,0 +1,223 @@
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import request from 'supertest';
+import { createTestApp, createTag, createAttribute, type TestContext } from './helpers';
+
+describe('Contacts API', () => {
+  let ctx: TestContext;
+
+  beforeAll(() => {
+    ctx = createTestApp();
+  });
+
+  afterAll(() => {
+    ctx.cleanup();
+  });
+
+  describe('GET /api/contacts', () => {
+    it('returns empty list initially', async () => {
+      const res = await request(ctx.app).get('/api/contacts');
+      expect(res.status).toBe(200);
+      expect(res.body).toHaveProperty('contacts');
+      expect(res.body).toHaveProperty('total', 0);
+      expect(Array.isArray(res.body.contacts)).toBe(true);
+    });
+  });
+
+  describe('POST /api/contacts', () => {
+    it('creates a contact with minimal fields (firstname only)', async () => {
+      const res = await request(ctx.app)
+        .post('/api/contacts')
+        .send({ firstname: 'Alice' });
+      expect(res.status).toBe(201);
+      expect(res.body).toHaveProperty('id');
+      expect(res.body.firstname).toBe('Alice');
+      expect(res.body).toHaveProperty('tags');
+      expect(res.body).toHaveProperty('attributes');
+      expect(res.body).toHaveProperty('notes_count', 0);
+    });
+
+    it('creates a contact with all fields', async () => {
+      const res = await request(ctx.app)
+        .post('/api/contacts')
+        .send({
+          firstname: 'Bob',
+          lastname: 'Smith',
+          company: 'Acme Corp',
+          email: 'bob@acme.com',
+          twitter: '@bob',
+          linkedin: 'bobsmith',
+          bsky: 'bob.bsky.social',
+          mastodon: '@bob@mastodon.social',
+          last_contact: '2025-01-15',
+          contact_frequency: 30,
+          birthday: '1990-06-15',
+        });
+      expect(res.status).toBe(201);
+      expect(res.body.firstname).toBe('Bob');
+      expect(res.body.lastname).toBe('Smith');
+      expect(res.body.company).toBe('Acme Corp');
+      expect(res.body.email).toBe('bob@acme.com');
+      expect(res.body.twitter).toBe('@bob');
+      expect(res.body.contact_frequency).toBe(30);
+      expect(res.body.birthday).toBe('1990-06-15');
+    });
+
+    it('creates a contact with tag_ids and attribute_ids', async () => {
+      const tag = await createTag(ctx.app, { name: 'VIP' });
+      const attr = await createAttribute(ctx.app, { name: 'Speaker' });
+
+      const res = await request(ctx.app)
+        .post('/api/contacts')
+        .send({
+          firstname: 'Charlie',
+          tag_ids: [tag.id],
+          attribute_ids: [attr.id],
+        });
+      expect(res.status).toBe(201);
+      expect(res.body.firstname).toBe('Charlie');
+      expect(res.body.tags.length).toBe(1);
+      expect(res.body.tags[0].name).toBe('VIP');
+      expect(res.body.attributes.length).toBe(1);
+      expect(res.body.attributes[0].name).toBe('Speaker');
+    });
+
+    it('returns 400 when firstname is missing', async () => {
+      const res = await request(ctx.app)
+        .post('/api/contacts')
+        .send({ lastname: 'NoFirst' });
+      expect(res.status).toBe(400);
+      expect(res.body).toHaveProperty('error');
+    });
+  });
+
+  describe('GET /api/contacts (after creation)', () => {
+    it('returns all contacts with total count', async () => {
+      const res = await request(ctx.app).get('/api/contacts');
+      expect(res.status).toBe(200);
+      expect(res.body.total).toBe(3); // Alice, Bob, Charlie
+      expect(res.body.contacts.length).toBe(3);
+    });
+
+    it('each contact has enriched fields', async () => {
+      const res = await request(ctx.app).get('/api/contacts');
+      const contact = res.body.contacts[0];
+      expect(contact).toHaveProperty('id');
+      expect(contact).toHaveProperty('firstname');
+      expect(contact).toHaveProperty('tags');
+      expect(contact).toHaveProperty('attributes');
+      expect(contact).toHaveProperty('notes_count');
+    });
+  });
+
+  describe('GET /api/contacts/:id', () => {
+    it('returns a single contact with relations', async () => {
+      const listRes = await request(ctx.app).get('/api/contacts');
+      const contactId = listRes.body.contacts[0].id;
+
+      const res = await request(ctx.app).get(`/api/contacts/${contactId}`);
+      expect(res.status).toBe(200);
+      expect(res.body).toHaveProperty('id', contactId);
+      expect(res.body).toHaveProperty('tags');
+      expect(res.body).toHaveProperty('attributes');
+      expect(res.body).toHaveProperty('notes_count');
+    });
+
+    it('returns 404 for non-existent contact', async () => {
+      const res = await request(ctx.app).get('/api/contacts/99999');
+      expect(res.status).toBe(404);
+      expect(res.body).toHaveProperty('error');
+    });
+  });
+
+  describe('PUT /api/contacts/:id', () => {
+    it('updates contact fields', async () => {
+      const listRes = await request(ctx.app).get('/api/contacts');
+      const alice = listRes.body.contacts.find((c: any) => c.firstname === 'Alice');
+
+      const res = await request(ctx.app)
+        .put(`/api/contacts/${alice.id}`)
+        .send({ lastname: 'Anderson', company: 'Tech Co' });
+      expect(res.status).toBe(200);
+      expect(res.body.firstname).toBe('Alice');
+      expect(res.body.lastname).toBe('Anderson');
+      expect(res.body.company).toBe('Tech Co');
+    });
+
+    it('updates tag_ids (replaces existing)', async () => {
+      const listRes = await request(ctx.app).get('/api/contacts');
+      const charlie = listRes.body.contacts.find((c: any) => c.firstname === 'Charlie');
+      const newTag = await createTag(ctx.app, { name: 'Colleague' });
+
+      const res = await request(ctx.app)
+        .put(`/api/contacts/${charlie.id}`)
+        .send({ tag_ids: [newTag.id] });
+      expect(res.status).toBe(200);
+      expect(res.body.tags.length).toBe(1);
+      expect(res.body.tags[0].name).toBe('Colleague');
+    });
+
+    it('returns 404 for non-existent contact', async () => {
+      const res = await request(ctx.app)
+        .put('/api/contacts/99999')
+        .send({ firstname: 'Ghost' });
+      expect(res.status).toBe(404);
+    });
+  });
+
+  describe('GET /api/contacts/search', () => {
+    it('searches by query text', async () => {
+      const res = await request(ctx.app)
+        .get('/api/contacts/search')
+        .query({ q: 'Alice' });
+      expect(res.status).toBe(200);
+      expect(res.body).toHaveProperty('results');
+      expect(res.body).toHaveProperty('total');
+      expect(res.body.results.length).toBeGreaterThanOrEqual(1);
+      expect(res.body.results[0].firstname).toBe('Alice');
+    });
+
+    it('searches by tag IDs', async () => {
+      const tagsRes = await request(ctx.app).get('/api/tags');
+      const vipTag = tagsRes.body.find((t: any) => t.name === 'VIP');
+
+      // VIP tag was replaced on Charlie, so search for Colleague instead
+      const colleagueTag = tagsRes.body.find((t: any) => t.name === 'Colleague');
+      if (colleagueTag) {
+        const res = await request(ctx.app)
+          .get('/api/contacts/search')
+          .query({ tags: String(colleagueTag.id) });
+        expect(res.status).toBe(200);
+        expect(res.body).toHaveProperty('results');
+      }
+    });
+
+    it('returns empty results for non-matching query', async () => {
+      const res = await request(ctx.app)
+        .get('/api/contacts/search')
+        .query({ q: 'ZZZNonExistent' });
+      expect(res.status).toBe(200);
+      expect(res.body.total).toBe(0);
+      expect(res.body.results.length).toBe(0);
+    });
+  });
+
+  describe('DELETE /api/contacts/:id', () => {
+    it('soft deletes a contact', async () => {
+      const listRes = await request(ctx.app).get('/api/contacts');
+      const alice = listRes.body.contacts.find((c: any) => c.firstname === 'Alice');
+
+      const res = await request(ctx.app).delete(`/api/contacts/${alice.id}`);
+      expect(res.status).toBe(200);
+      expect(res.body).toHaveProperty('success', true);
+
+      // Contact should no longer appear in list
+      const afterRes = await request(ctx.app).get('/api/contacts');
+      expect(afterRes.body.contacts.find((c: any) => c.firstname === 'Alice')).toBeUndefined();
+    });
+
+    it('returns 404 for non-existent contact', async () => {
+      const res = await request(ctx.app).delete('/api/contacts/99999');
+      expect(res.status).toBe(404);
+    });
+  });
+});

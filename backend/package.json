@@ -9,7 +9,10 @@
     "start": "node dist/index.js",
     "migrate": "node dist/migrations/migrate.js",
     "recover": "tsx src/scripts/reset-password.ts",
-    "clean": "tsx src/scripts/clean-db.ts"
+    "clean": "tsx src/scripts/clean-db.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage"
   },
   "keywords": [
     "robodex",
@@ -49,8 +52,11 @@
     "@types/node": "^20.10.6",
     "@types/node-cron": "^3.0.11",
     "@types/nodemailer": "^6.4.14",
+    "@types/supertest": "^7.2.0",
     "nodemon": "^3.0.2",
+    "supertest": "^7.2.2",
     "tsx": "^4.7.0",
-    "typescript": "^5.3.3"
+    "typescript": "^5.3.3",
+    "vitest": "^4.1.2"
   }
 }

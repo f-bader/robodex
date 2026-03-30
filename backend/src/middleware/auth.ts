@@ -55,6 +55,14 @@ function ensureDevUser(): number {
 
 let _devUserId: number | null = null;
 
+/**
+ * Reset cached dev user ID. Used by test harness to ensure
+ * a fresh dev user is created for each test database.
+ */
+export function _resetDevUser(): void {
+  _devUserId = null;
+}
+
 export async function authenticateRequest(
   req: Request,
   res: Response,

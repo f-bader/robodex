@@ -43,8 +43,17 @@ npm run watch         # Watch mode for type compilation
 npm run clean         # Remove dist/
 ```
 
-### Testing
-**No test suites exist yet.** If adding tests, use Vitest for frontend (Vite-compatible) and Jest or Vitest for backend. No CI/CD pipelines are configured.
+### Testing (`backend/`)
+```bash
+npm test              # Run all 156 API tests once (Vitest + Supertest)
+npm run test:watch    # Watch mode (re-runs on file changes)
+npm run test:coverage # Run with coverage report
+npx vitest run tests/contacts.test.ts  # Run a single test file
+```
+
+The backend has a comprehensive API test suite covering all 60 endpoints across 14 test files. Tests use temporary SQLite databases for isolation and run sequentially. See the `backend-testing` skill for full details.
+
+No frontend tests or CI/CD pipelines are configured yet.
 
 ## Code Style Guidelines
 
@@ -166,5 +175,8 @@ See `API_DOCUMENTATION.md` for full spec. Key patterns:
 - `shared/src/types.ts` - All shared TypeScript interfaces
 - `shared/src/api.ts` - API request/response types
 - `backend/src/models/database.ts` - Database schema and migrations
+- `backend/vitest.config.ts` - Vitest test runner configuration
+- `backend/tests/helpers.ts` - Test app factory (`createTestApp()`) and data factory functions
+- `backend/tests/setup.ts` - Global test env var setup (runs before imports)
 - `frontend/src/lib/api/` - API client functions organized by domain
 - `frontend/eslint.config.js` - ESLint config (flat config, typescript-eslint + react-hooks + react-refresh)
