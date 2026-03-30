@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { recycleBinApi } from '@/lib/api';
+import { getPhotoUrl } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 
@@ -99,9 +100,9 @@ export default function RecycleBinPage() {
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-4">
                       {/* Avatar */}
-                      {contact.photo_path ? (
+                      {contact.photo_path && getPhotoUrl(contact.photo_path) ? (
                         <img
-                          src={contact.photo_path}
+                          src={getPhotoUrl(contact.photo_path)!}
                           alt={contact.firstname}
                           className="w-12 h-12 rounded-full object-cover"
                         />

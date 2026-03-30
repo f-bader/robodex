@@ -3,20 +3,91 @@ import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
 import crypto from 'crypto';
+import sharp from 'sharp';
 import { ContactService } from '../services/contact.service';
 import logger from '../utils/logger';
+
+const UPLOADS_DIR = path.resolve(__dirname, '../../../uploads');
+const PHOTOS_DIR = path.join(UPLOADS_DIR, 'photos');
+
+/**
+ * Safely resolve a photo_path from the database to an absolute filesystem path,
+ * ensuring it stays within the uploads directory. Returns null if the path
+ * would escape the uploads directory (path traversal attempt).
+ */
+function safePhotoPath(photoPath: string): string | null {
+  const resolved = path.resolve(UPLOADS_DIR, photoPath.replace(/^\//, ''));
+  if (!resolved.startsWith(PHOTOS_DIR + path.sep) && resolved !== PHOTOS_DIR) {
+    return null;
+  }
+  return resolved;
+}
+
+/**
+ * Delete a photo file from disk if it exists and the path is safe.
+ * Logs a warning and returns false if a path traversal is detected.
+ */
+function safeDeletePhoto(photoPath: string): boolean {
+  const resolved = safePhotoPath(photoPath);
+  if (!resolved) {
+    logger.warn('Blocked path traversal attempt in photo_path: %s', photoPath);
+    return false;
+  }
+  if (fs.existsSync(resolved)) {
+    fs.unlinkSync(resolved);
+  }
+  return true;
+}
+
+const ALLOWED_FORMATS = new Set(['jpeg', 'png', 'webp']);
+
+/**
+ * Validate that a file is a real image by reading it with sharp, then
+ * re-encode it to strip all EXIF, IPTC, XMP, and other metadata.
+ * Overwrites the original file in place.
+ *
+ * Throws if the file is not a valid image.
+ */
+async function validateAndStripMetadata(filePath: string): Promise<void> {
+  const metadata = await sharp(filePath).metadata();
+
+  if (!metadata.format || !ALLOWED_FORMATS.has(metadata.format)) {
+    throw new Error(`Invalid image format: ${metadata.format || 'unknown'}`);
+  }
+
+  // Re-encode the image to strip all metadata. sharp's toBuffer() without
+  // withMetadata() drops EXIF, IPTC, XMP, and ICC profiles by default.
+  let pipeline = sharp(filePath).rotate(); // .rotate() auto-orients using EXIF before stripping
+
+  switch (metadata.format) {
+    case 'jpeg':
+      pipeline = pipeline.jpeg({ quality: 90 });
+      break;
+    case 'png':
+      pipeline = pipeline.png();
+      break;
+    case 'webp':
+      pipeline = pipeline.webp({ quality: 90 });
+      break;
+  }
+
+  const cleanBuffer = await pipeline.toBuffer();
+  fs.writeFileSync(filePath, cleanBuffer);
+}
 
 // Configure multer storage
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
-    const uploadDir = path.join(__dirname, '../../../uploads/photos');
-    if (!fs.existsSync(uploadDir)) {
-      fs.mkdirSync(uploadDir, { recursive: true });
+    if (!fs.existsSync(PHOTOS_DIR)) {
+      fs.mkdirSync(PHOTOS_DIR, { recursive: true });
     }
-    cb(null, uploadDir);
+    cb(null, PHOTOS_DIR);
   },
   filename: (req, file, cb) => {
-    const contactId = req.params.id;
+    const contactId = parseInt(req.params.id, 10);
+    if (isNaN(contactId) || contactId <= 0) {
+      return cb(new Error('Invalid contact ID'), '');
+    }
     const timestamp = Date.now();
     const hash = crypto.randomBytes(8).toString('hex');
     const ext = path.extname(file.originalname);
@@ -54,6 +125,14 @@ export class PhotoController {
         return res.status(400).json({ error: 'No file uploaded' });
       }
 
+      // Validate the file is a real image and strip all metadata (EXIF, IPTC, XMP)
+      try {
+        await validateAndStripMetadata(req.file.path);
+      } catch {
+        fs.unlinkSync(req.file.path);
+        return res.status(400).json({ error: 'Invalid image file' });
+      }
+
       const contactId = parseInt(req.params.id);
       const photoPath = `/photos/${req.file.filename}`;
 
@@ -67,10 +146,7 @@ export class PhotoController {
 
       // Delete old photo if exists
       if (contact.photo_path) {
-        const oldPhotoPath = path.join(__dirname, '../../../uploads', contact.photo_path);
-        if (fs.existsSync(oldPhotoPath)) {
-          fs.unlinkSync(oldPhotoPath);
-        }
+        safeDeletePhoto(contact.photo_path);
       }
 
       // Update contact with new photo path
@@ -100,11 +176,7 @@ export class PhotoController {
       }
 
       if (contact.photo_path) {
-        const photoPath = path.join(__dirname, '../../../uploads', contact.photo_path);
-        if (fs.existsSync(photoPath)) {
-          fs.unlinkSync(photoPath);
-        }
-
+        safeDeletePhoto(contact.photo_path);
         ContactService.updateContact(req.user.userId, contactId, { photo_path: null });
       }
 

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
 import { contactApi, noteApi } from '@/lib/api';
+import { getPhotoUrl } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -285,9 +286,9 @@ export default function ContactDetailPage() {
               <CardContent className="p-6">
                 {/* Photo */}
                 <div className="flex flex-col items-center mb-6">
-                  {photoPreview || contact?.photo_path ? (
+                  {photoPreview || (contact?.photo_path && getPhotoUrl(contact.photo_path)) ? (
                     <img
-                      src={photoPreview || contact?.photo_path}
+                      src={photoPreview || getPhotoUrl(contact!.photo_path!)!}
                       alt={formData.firstname}
                       className="w-32 h-32 rounded-full object-cover mb-4"
                     />

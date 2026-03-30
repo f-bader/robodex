@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { contactApi } from '@/lib/api';
+import { getPhotoUrl } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -140,9 +141,9 @@ export default function ContactsPage() {
                 <CardContent className="p-6">
                   <div className="flex flex-col items-center text-center">
                     {/* Avatar */}
-                    {contact.photo_path ? (
+                    {contact.photo_path && getPhotoUrl(contact.photo_path) ? (
                       <img
-                        src={contact.photo_path}
+                        src={getPhotoUrl(contact.photo_path)!}
                         alt={contact.firstname}
                         className="w-20 h-20 rounded-full object-cover mb-4"
                       />
@@ -206,9 +207,9 @@ export default function ContactsPage() {
                 className="w-full p-4 hover:bg-gray-50 transition-colors flex items-center gap-4 text-left"
               >
                 {/* Avatar */}
-                {contact.photo_path ? (
+                {contact.photo_path && getPhotoUrl(contact.photo_path) ? (
                   <img
-                    src={contact.photo_path}
+                    src={getPhotoUrl(contact.photo_path)!}
                     alt={contact.firstname}
                     className="w-12 h-12 rounded-full object-cover flex-shrink-0"
                   />

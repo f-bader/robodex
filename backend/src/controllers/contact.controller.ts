@@ -56,7 +56,9 @@ export class ContactController {
         return res.status(400).json({ error: 'First name is required' });
       }
 
-      const contactId = ContactService.createContact(req.user.userId, req.body);
+      // Strip photo_path -- it must only be set via the photo upload endpoint
+      const { photo_path: _photo, ...createData } = req.body;
+      const contactId = ContactService.createContact(req.user.userId, createData);
       const contact = ContactService.getContact(req.user.userId, contactId);
 
       res.status(201).json(contact);
@@ -76,7 +78,9 @@ export class ContactController {
       }
 
       const contactId = parseInt(req.params.id);
-      const success = ContactService.updateContact(req.user.userId, contactId, req.body);
+      // Strip photo_path -- it must only be set via the photo upload/delete endpoints
+      const { photo_path: _photo, ...updateData } = req.body;
+      const success = ContactService.updateContact(req.user.userId, contactId, updateData);
 
       if (!success) {
         return res.status(404).json({ error: 'Contact not found' });

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
 import { eventApi } from '@/lib/api';
+import { getPhotoUrl } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -385,9 +386,9 @@ export default function EventDetailPage() {
                       className="flex items-center gap-3 p-3 border rounded-lg"
                     >
                       {/* Avatar */}
-                      {contact.photo_path ? (
+                      {contact.photo_path && getPhotoUrl(contact.photo_path) ? (
                         <img
-                          src={contact.photo_path}
+                          src={getPhotoUrl(contact.photo_path)!}
                           alt={contact.firstname}
                           className="w-10 h-10 rounded-full object-cover flex-shrink-0"
                         />
