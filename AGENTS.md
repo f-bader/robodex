@@ -2,70 +2,68 @@
 
 This guide is for AI coding agents working in the Robodex codebase. Follow these conventions and commands to maintain consistency.
 
----
-
-## 🏗️ Project Structure
+## Project Structure
 
 ```
 robodex/
 ├── backend/          # Express.js REST API (TypeScript, Node.js)
-├── frontend/         # React + Vite SPA (TypeScript, TailwindCSS)
+├── frontend/         # React + Vite SPA (TypeScript, TailwindCSS v4)
 ├── shared/           # Shared TypeScript types between frontend/backend
 ├── data/             # SQLite database files (gitignored)
 ├── uploads/          # User-uploaded files (gitignored)
 └── backups/          # Database backups (gitignored)
 ```
 
-**Monorepo Note:** This is a simple monorepo. Each package (`backend`, `frontend`, `shared`) has its own `package.json` and must be built/run separately.
+Simple monorepo -- each package has its own `package.json` and must be built/run separately.
 
----
-
-## 🔧 Build, Lint & Test Commands
+## Build, Lint & Test Commands
 
 ### Backend (`backend/`)
 ```bash
-npm run dev           # Start dev server with auto-reload (port 3000)
-npm run build         # Compile TypeScript to dist/
+npm run dev           # Start dev server with tsx watch (port 3000)
+npm run build         # Compile TypeScript (tsc) to dist/
 npm start             # Run compiled production build
 npm run migrate       # Run database migrations
 npm run recover       # Reset user password (admin script)
 npm run clean         # Clean database (admin script)
 ```
 
-**No test suite exists yet.** If adding tests, use a framework like Jest or Vitest.
-
 ### Frontend (`frontend/`)
 ```bash
 npm run dev           # Start Vite dev server (port 5173)
-npm run build         # Build for production (outputs to dist/)
-npm run lint          # Run ESLint on all .ts/.tsx files
+npm run build         # tsc -b && vite build (type-check + bundle)
+npm run lint          # ESLint on all .ts/.tsx files
 npm run preview       # Preview production build locally
 ```
 
-**No test suite exists yet.** If adding tests, use Vitest (already compatible with Vite).
-
 ### Shared Types (`shared/`)
-No build commands. Types are consumed directly via `@robodex/shared` package reference.
+```bash
+npm run build         # Compile types to dist/ (tsc)
+npm run watch         # Watch mode for type compilation
+npm run clean         # Remove dist/
+```
 
----
+### Testing
+**No test suites exist yet.** If adding tests, use Vitest for frontend (Vite-compatible) and Jest or Vitest for backend. No CI/CD pipelines are configured.
 
-## 📝 Code Style Guidelines
+## Code Style Guidelines
 
 ### TypeScript Configuration
 - **Backend:** `strict: true`, CommonJS modules, target ES2020
-- **Frontend:** `strict: true`, ESNext modules, React JSX, path alias `@/*` → `./src/*`
-- **Both:** Enforce `noUnusedLocals`, `noUnusedParameters`, `forceConsistentCasingInFileNames`
+- **Frontend:** `strict: true`, ESNext modules, target ES2023, React JSX, path alias `@/*` -> `./src/*`
+- **Frontend only:** Enforces `noUnusedLocals`, `noUnusedParameters`, `verbatimModuleSyntax`, `noFallthroughCasesInSwitch`
+- **Both:** `forceConsistentCasingInFileNames`, `skipLibCheck`
 
 ### Imports
-**Order:** External packages → Internal modules → Types → Assets/styles
+**Order:** External packages -> Internal modules -> Types -> Assets/styles
 ```typescript
-// Backend example
+// Backend
 import { Request, Response } from 'express';
 import { ContactService } from '../services/contact.service';
 import logger from '../utils/logger';
 import type { Contact } from '@robodex/shared';
 
-// Frontend example
+// Frontend
 import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { contactApi } from '@/lib/api';
@@ -73,74 +71,50 @@ import { Button } from '@/components/ui/button';
 import type { Contact } from '@robodex/shared';
 ```
 
-**Rules:**
+Rules:
 - Use named imports over default imports where possible
-- Group imports by source (stdlib, npm packages, local files)
-- Use `type` keyword for type-only imports: `import type { Contact } from '...'`
+- Use `type` keyword for type-only imports: `import type { Foo } from '...'`
 - Frontend uses path alias `@/` for `src/` directory
 
 ### Formatting
 - **Indentation:** 2 spaces
 - **Semicolons:** Required
 - **Quotes:** Single quotes for strings, double quotes for JSX attributes
-- **Line length:** No strict limit, but keep readable (~80-120 chars)
+- **Line length:** ~80-120 chars, no strict limit
 - **Trailing commas:** Use for multiline arrays/objects
 
 ### Naming Conventions
 
-#### Backend
-- **Files:** `kebab-case.ts` (e.g., `contact.controller.ts`, `auth.service.ts`)
-- **Classes:** `PascalCase` (e.g., `ContactController`, `AuthService`)
-- **Methods:** `camelCase` (e.g., `getContacts()`, `createContact()`)
-- **Database fields:** `snake_case` (e.g., `user_id`, `created_at`, `photo_path`)
-- **API responses:** Mostly `snake_case` (matches DB), except Dashboard which uses `camelCase`
-- **Static methods:** Prefer static class methods over standalone functions for controllers/services
+**Backend:**
+- Files: `kebab-case.ts` (e.g., `contact.controller.ts`, `auth.service.ts`)
+- Classes: `PascalCase` -- prefer static class methods for controllers/services
+- Methods: `camelCase`
+- Database fields: `snake_case` (e.g., `user_id`, `created_at`)
+- API responses: `snake_case` (matches DB), except Dashboard which uses `camelCase`
 
-#### Frontend
-- **Files:** `PascalCase.tsx` for components, `camelCase.ts` for utils (e.g., `ContactDetailPage.tsx`, `api-client.ts`)
-- **Components:** `PascalCase` function components with default export
-- **Hooks:** `camelCase` starting with `use` (e.g., `useAuth`, `useContacts`)
-- **Constants:** `UPPER_SNAKE_CASE` (e.g., `CONTACT_FREQUENCY_PRESETS`)
-- **Variables/functions:** `camelCase`
+**Frontend:**
+- Files: `PascalCase.tsx` for components, `camelCase.ts` for utils
+- Components: `PascalCase` function components with default export
+- Hooks: `camelCase` starting with `use` (e.g., `useAuth`)
+- Constants: `UPPER_SNAKE_CASE`
+- Variables/functions: `camelCase`
 
 ### Types
-- Define types in `shared/src/` for cross-boundary data structures
+- Cross-boundary types go in `shared/src/` -- import from `@robodex/shared`, never duplicate
 - Use `interface` for object shapes, `type` for unions/intersections
 - Prefer explicit return types on functions
-- Use `snake_case` for database/API field names (matches backend schema)
-
-**Example:**
-```typescript
-// shared/src/types.ts
-export interface Contact {
-  id: number;
-  user_id: number;
-  firstname: string;
-  lastname?: string;
-  created_at: string;
-  updated_at: string;
-}
-```
+- Database/API field names use `snake_case`
 
 ### Error Handling
 
-#### Backend
-- Wrap all async controller methods in `try/catch`
-- Log errors using Winston logger: `logger.error('Context:', error)`
-- Return consistent error responses: `res.status(code).json({ error: 'Message' })`
-- Use HTTP status codes correctly: 400 (bad request), 401 (unauthorized), 404 (not found), 500 (server error)
+**Backend:** Wrap all async controller methods in `try/catch`. Log via Winston (`logger.error`). Return consistent JSON: `res.status(code).json({ error: 'Message' })`. Use correct HTTP codes: 400, 401, 404, 500.
 
-**Example:**
 ```typescript
 static async getContact(req: Request, res: Response) {
   try {
-    if (!req.user) {
-      return res.status(401).json({ error: 'Not authenticated' });
-    }
+    if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
     const contact = ContactService.getContact(req.user.userId, parseInt(req.params.id));
-    if (!contact) {
-      return res.status(404).json({ error: 'Contact not found' });
-    }
+    if (!contact) return res.status(404).json({ error: 'Contact not found' });
     res.json(contact);
   } catch (error) {
     logger.error('Get contact error:', error);
@@ -149,86 +123,48 @@ static async getContact(req: Request, res: Response) {
 }
 ```
 
-#### Frontend
-- Use React Query for API error handling
-- Display user-friendly error messages (avoid exposing technical details)
-- Use `alert()` for critical errors (temporary, consider toast library)
+**Frontend:** Use React Query (`@tanstack/react-query`) for API error handling. Display user-friendly messages; avoid exposing technical details.
 
----
+## API Response Patterns
 
-## 🌐 API Response Format Conventions
+See `API_DOCUMENTATION.md` for full spec. Key patterns:
+- **Direct arrays:** `/tags`, `/attributes`, `/events`, `/auth/sessions`, `/auth/passkeys`, `/backups`
+- **Single objects:** `/contacts/:id`, POST/PUT `/contacts`
+- **Lists with metadata:** `/contacts` -> `{ contacts: [...], total }`, `/contacts/search` -> `{ results: [...], total }`
+- **Wrapped settings:** `/settings` -> `{ settings: {...} }`
+- **Field naming:** `snake_case` everywhere except Dashboard top-level keys (`camelCase`)
 
-**See `API_DOCUMENTATION.md` for full API spec.**
+## Authentication & Security
 
-### Response Patterns
-1. **Arrays without metadata:** Return directly `[...]`
-   - `/tags`, `/attributes`, `/events`, `/auth/sessions`, `/auth/passkeys`, `/backups`
-2. **Single objects:** Return directly `{...}`
-   - `/contacts/:id`, POST/PUT `/contacts`, POST `/backups`
-3. **Lists with metadata:** Wrap in object
-   - `/contacts` → `{ contacts: [...], total: number }`
-   - `/contacts/search` → `{ results: [...], total: number }`
-4. **Settings:** Always wrapped
-   - `/settings` → `{ settings: {...} }`
+- WebAuthn passkeys + optional password fallback
+- JWT tokens in HTTP-only cookies
+- Protected routes use `authenticateRequest` middleware
+- User context: `req.user` with `{ userId, username, sessionId }`
+- Single-user app, default username is `'user'`
 
-### Field Naming
-- **Database/API responses:** Use `snake_case` (e.g., `user_id`, `created_at`)
-- **Dashboard exception:** Uses `camelCase` for top-level keys (`reconnectReminders`, `upcomingBirthdays`)
-- **Frontend requests:** Settings endpoint accepts both `camelCase` and `snake_case`
+## Database
 
----
-
-## 🔐 Authentication & Security
-
-- **Auth method:** WebAuthn passkeys + optional password fallback
-- **Sessions:** JWT tokens stored in HTTP-only cookies
-- **Middleware:** All protected routes use `authenticateRequest` middleware
-- **User context:** Available as `req.user` with `{ userId, username, sessionId }`
-- **Single-user app:** Default username is `'user'`
-
----
-
-## 🗃️ Database
-
-- **Engine:** better-sqlite3 (SQLite)
-- **Location:** `data/robodex.db` (gitignored)
-- **Migrations:** Managed manually in `backend/src/models/database.ts`
+- **Engine:** better-sqlite3 (SQLite), stored at `data/robodex.db` (gitignored)
+- **Migrations:** Manual, in `backend/src/models/database.ts`
 - **Schema:** All tables use `snake_case` field names
-- **Soft deletes:** Contacts use `deleted_at` field for recycle bin
+- **Soft deletes:** Contacts use `deleted_at` for recycle bin
 
----
+## Important Rules
 
-## 🚨 Important Rules
+1. Never commit secrets -- database files, uploads, backups, `.env` are gitignored
+2. Use `npm run dev` in backend for auto-reload during development
+3. Frontend expects specific API response formats -- see `API_DOCUMENTATION.md` and `API_AUDIT.md`
+4. No breaking schema changes without writing a migration and updating `shared/` types
+5. Always import shared types from `@robodex/shared`, never duplicate type definitions
+6. No emojis in code or commits unless explicitly requested
+7. Update `API_DOCUMENTATION.md` when adding/modifying endpoints
 
-1. **Never commit secrets:** Database files, uploads, backups, and `.env` are gitignored
-2. **Always restart backend after changes:** Use `npm run dev` for auto-reload
-3. **Validate API responses:** Frontend expects specific formats (see `API_DOCUMENTATION.md` and `API_AUDIT.md`)
-4. **No breaking schema changes:** If modifying database, write migration and update types in `shared/`
-5. **Type safety:** Always import shared types from `@robodex/shared`, never duplicate
-6. **Consistent error messages:** Use descriptive, user-facing error text
-7. **No emojis in code/commits:** Unless explicitly requested by user
-8. **Document API changes:** Update `API_DOCUMENTATION.md` if adding/modifying endpoints
+## Key Files
 
----
-
-## 📚 Key Files to Reference
-
-- `API_DOCUMENTATION.md` - Complete API specification with JSON samples
+- `API_DOCUMENTATION.md` - Complete API spec with JSON samples
 - `API_AUDIT.md` - Known issues, response format patterns, testing checklist
 - `shared/src/types.ts` - All shared TypeScript interfaces
 - `shared/src/api.ts` - API request/response types
-- `backend/src/models/database.ts` - Database schema and initialization
+- `backend/src/models/database.ts` - Database schema and migrations
 - `frontend/src/lib/api/` - API client functions organized by domain
-
----
-
-## 🛠️ Development Workflow
-
-1. **Start backend:** `cd backend && npm run dev`
-2. **Start frontend:** `cd frontend && npm run dev`
-3. **Make changes:** Edit files, server auto-reloads
-4. **Test manually:** Use browser at `http://localhost:5173`
-5. **Lint frontend:** `cd frontend && npm run lint`
-6. **Build for production:** Run `npm run build` in both backend and frontend
-
-**No CI/CD or automated tests exist yet.** Consider adding these for production readiness.
+- `frontend/eslint.config.js` - ESLint config (flat config, typescript-eslint + react-hooks + react-refresh)
