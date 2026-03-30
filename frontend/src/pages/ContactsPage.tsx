@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useMemo, useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { contactApi } from '@/lib/api';
@@ -6,10 +6,12 @@ import { getPhotoUrl } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import TagCloud from '@/components/TagCloud';
 
 export default function ContactsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [selectedTagIds, setSelectedTagIds] = useState<number[]>([]);
   const navigate = useNavigate();
 
   const { data: contacts, isLoading } = useQuery({
@@ -23,7 +25,21 @@ export default function ContactsPage() {
     enabled: searchQuery.length > 0,
   });
 
-  const displayContacts = searchQuery ? searchResults?.results : contacts;
+  const handleToggleTag = useCallback((tagId: number) => {
+    setSelectedTagIds((prev) =>
+      prev.includes(tagId) ? prev.filter((id) => id !== tagId) : [...prev, tagId],
+    );
+  }, []);
+
+  const baseContacts = searchQuery ? searchResults?.results : contacts;
+
+  const displayContacts = useMemo(() => {
+    if (!baseContacts) return baseContacts;
+    if (selectedTagIds.length === 0) return baseContacts;
+    return baseContacts.filter((contact) =>
+      contact.tags?.some((tag) => selectedTagIds.includes(tag.id)),
+    );
+  }, [baseContacts, selectedTagIds]);
 
   const getInitials = (firstname: string, lastname?: string) => {
     if (lastname) {
@@ -101,6 +117,25 @@ export default function ContactsPage() {
             </Button>
           </div>
         </div>
+
+        {/* Tag Cloud */}
+        {contacts && contacts.length > 0 && (
+          <div className="flex items-start gap-3">
+            <TagCloud
+              contacts={contacts}
+              selectedTagIds={selectedTagIds}
+              onToggleTag={handleToggleTag}
+            />
+            {selectedTagIds.length > 0 && (
+              <button
+                onClick={() => setSelectedTagIds([])}
+                className="mt-1 text-sm text-gray-500 hover:text-gray-700 whitespace-nowrap"
+              >
+                Clear filters
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Loading State */}
         {isLoading && (
