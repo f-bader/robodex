@@ -4,8 +4,9 @@ import fs from 'fs';
 import path from 'path';
 import config from '../config';
 import logger from '../utils/logger';
-import { getDatabase } from '../models/database';
+import { getDatabase, closeDatabase, resetDatabase } from '../models/database';
 import { RecycleBinService } from './feature.service';
+import { runMigrations } from '../migrations/migrate';
 import nodemailer from 'nodemailer';
 
 export class CronService {
@@ -62,10 +63,14 @@ export class CronService {
       // Create temporary backup directory
       fs.mkdirSync(backupPath, { recursive: true });
 
-      // Copy database
+      // Copy database using SQLite's VACUUM INTO for a consistent copy.
+      // This creates a clean, non-WAL copy of the database that includes
+      // all committed data, avoiding issues with WAL mode file copies.
       const dbPath = config.databasePath;
       const dbBackupPath = path.join(backupPath, 'robodex.db');
-      fs.copyFileSync(dbPath, dbBackupPath);
+
+      const db = getDatabase();
+      db.exec(`VACUUM INTO '${dbBackupPath.replace(/'/g, "''")}'`);
 
       // Copy photos directory
       const photosDir = path.join(__dirname, '../../../uploads/photos');
@@ -89,7 +94,6 @@ export class CronService {
       const stats = fs.statSync(process.platform === 'win32' ? backupPath : tarPath);
 
       // Save backup metadata
-      const db = getDatabase();
       db.prepare('INSERT INTO backups (filename, size_bytes) VALUES (?, ?)').run(
         process.platform === 'win32' ? backupName : `${backupName}.tar.gz`,
         stats.size
@@ -231,7 +235,7 @@ export class BackupService {
    */
   static getBackups() {
     const db = getDatabase();
-    return db.prepare('SELECT * FROM backups ORDER BY created_at DESC').all();
+    return db.prepare('SELECT * FROM backups ORDER BY id DESC').all();
   }
 
   /**
@@ -277,5 +281,233 @@ export class BackupService {
 
     const backupPath = path.join(__dirname, '../../../backups', backup.filename);
     return fs.existsSync(backupPath) ? backupPath : null;
+  }
+
+  /**
+   * Upload a backup file.
+   * Validates the filename, moves it into the backups directory,
+   * and inserts a metadata row.
+   */
+  static uploadBackup(filePath: string, originalName: string): { success: boolean; error?: string; backup?: any } {
+    // Sanitise: only allow .tar.gz files
+    if (!originalName.endsWith('.tar.gz')) {
+      // Clean up the uploaded temp file
+      if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+      return { success: false, error: 'Only .tar.gz backup files are supported' };
+    }
+
+    // Validate filename characters (security: prevent path traversal)
+    if (!/^[\w.-]+$/.test(originalName)) {
+      if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+      return { success: false, error: 'Invalid filename' };
+    }
+
+    const backupDir = path.join(__dirname, '../../../backups');
+    if (!fs.existsSync(backupDir)) {
+      fs.mkdirSync(backupDir, { recursive: true });
+    }
+
+    // Avoid overwriting an existing file by appending a timestamp
+    let destName = originalName;
+    const destPath = path.join(backupDir, destName);
+    if (fs.existsSync(destPath)) {
+      const timestamp = Date.now();
+      destName = originalName.replace('.tar.gz', `-${timestamp}.tar.gz`);
+    }
+    const finalPath = path.join(backupDir, destName);
+
+    try {
+      // Move the uploaded temp file into the backups directory
+      fs.renameSync(filePath, finalPath);
+    } catch {
+      // rename may fail across filesystems; fall back to copy + delete
+      fs.copyFileSync(filePath, finalPath);
+      fs.unlinkSync(filePath);
+    }
+
+    const stats = fs.statSync(finalPath);
+    const db = getDatabase();
+    const result = db.prepare('INSERT INTO backups (filename, size_bytes) VALUES (?, ?)').run(
+      destName,
+      stats.size
+    );
+
+    const backup = db.prepare('SELECT * FROM backups WHERE id = ?').get(result.lastInsertRowid);
+    return { success: true, backup };
+  }
+
+  /**
+   * Reconcile the backups database table with files on disk.
+   *
+   * - Adds rows for backup files found on disk but missing from the DB.
+   * - Removes rows whose files no longer exist on disk.
+   */
+  static reconcileBackups(): void {
+    const backupDir = path.join(__dirname, '../../../backups');
+    if (!fs.existsSync(backupDir)) return;
+
+    const db = getDatabase();
+
+    // Files on disk
+    const filesOnDisk = new Set(
+      fs.readdirSync(backupDir).filter((f) => f.startsWith('robodex-backup-') || f.endsWith('.tar.gz'))
+    );
+
+    // Rows in DB
+    const rows = db.prepare('SELECT id, filename FROM backups').all() as { id: number; filename: string }[];
+    const filenamesInDb = new Set(rows.map((r) => r.filename));
+
+    // Remove rows whose files are gone
+    for (const row of rows) {
+      if (!filesOnDisk.has(row.filename)) {
+        db.prepare('DELETE FROM backups WHERE id = ?').run(row.id);
+        logger.info('Reconcile: removed stale backup row for ' + row.filename);
+      }
+    }
+
+    // Add rows for files not yet tracked
+    for (const file of filesOnDisk) {
+      if (!filenamesInDb.has(file)) {
+        const filePath = path.join(backupDir, file);
+        const stats = fs.statSync(filePath);
+        db.prepare('INSERT INTO backups (filename, size_bytes) VALUES (?, ?)').run(file, stats.size);
+        logger.info('Reconcile: added backup row for ' + file);
+      }
+    }
+  }
+
+  /**
+   * Restore from a backup.
+   *
+   * 1. Extracts the .tar.gz archive to a temp directory.
+   * 2. Validates the archive contains robodex.db.
+   * 3. Creates a pre-restore backup so the user can undo.
+   * 4. Closes the database connection.
+   * 5. Replaces the database file and photos directory.
+   * 6. Reopens the database and runs migrations.
+   */
+  static restoreBackup(backupId: number): { success: boolean; error?: string } {
+    const db = getDatabase();
+    const backup = db.prepare('SELECT * FROM backups WHERE id = ?').get(backupId) as any;
+
+    if (!backup) {
+      return { success: false, error: 'Backup not found' };
+    }
+
+    const backupDir = path.join(__dirname, '../../../backups');
+    const backupFilePath = path.join(backupDir, backup.filename);
+
+    if (!fs.existsSync(backupFilePath)) {
+      return { success: false, error: 'Backup file not found on disk' };
+    }
+
+    // Validate filename to prevent path traversal
+    if (!/^[\w.-]+$/.test(backup.filename)) {
+      return { success: false, error: 'Invalid backup filename' };
+    }
+
+    const isArchive = backup.filename.endsWith('.tar.gz');
+    const isDirectory = fs.existsSync(backupFilePath) && fs.lstatSync(backupFilePath).isDirectory();
+
+    if (!isArchive && !isDirectory) {
+      return { success: false, error: 'Unsupported backup format' };
+    }
+
+    // Extract the backup to a temp directory BEFORE creating the pre-restore
+    // backup, because performBackup() prunes old backups (keeps last 7) and
+    // may delete the very file we want to restore if it has an older timestamp.
+    const tempDir = path.join(backupDir, `_restore_temp_${Date.now()}`);
+    try {
+      fs.mkdirSync(tempDir, { recursive: true });
+
+      let extractedDir: string;
+
+      if (isArchive) {
+        // Extract tar.gz first, before performBackup() can delete the file
+        execFileSync('tar', ['-xzf', backupFilePath, '-C', tempDir]);
+
+        // Find the extracted directory (should be the backup name without .tar.gz)
+        const extracted = fs.readdirSync(tempDir);
+        if (extracted.length === 0) {
+          throw new Error('Backup archive is empty');
+        }
+        extractedDir = path.join(tempDir, extracted[0]);
+
+        // If the extracted item is not a directory, it may be the db file directly
+        if (!fs.lstatSync(extractedDir).isDirectory()) {
+          extractedDir = tempDir;
+        }
+      } else {
+        // Directory backup (Windows) -- copy the directory
+        extractedDir = backupFilePath;
+      }
+
+      // Verify the backup contains a database file
+      const restoredDbPath = path.join(extractedDir, 'robodex.db');
+      if (!fs.existsSync(restoredDbPath)) {
+        throw new Error('Backup does not contain a database file');
+      }
+
+      // Create a pre-restore backup automatically (after extraction so the
+      // backup cleanup in performBackup cannot delete the file we need)
+      try {
+        CronService.performBackup();
+        logger.info('Pre-restore backup created');
+      } catch (err) {
+        logger.warn('Failed to create pre-restore backup, proceeding anyway:', err);
+      }
+
+      // Close the current database connection before replacing files
+      closeDatabase();
+
+      // Replace the database file
+      const dbPath = config.databasePath;
+      fs.copyFileSync(restoredDbPath, dbPath);
+
+      // Remove WAL and SHM files if they exist (stale journal from old connection)
+      const walPath = `${dbPath}-wal`;
+      const shmPath = `${dbPath}-shm`;
+      if (fs.existsSync(walPath)) fs.unlinkSync(walPath);
+      if (fs.existsSync(shmPath)) fs.unlinkSync(shmPath);
+
+      // Replace photos directory if backup contains one
+      const restoredPhotosDir = path.join(extractedDir, 'photos');
+      const photosDir = path.join(__dirname, '../../../uploads/photos');
+      if (fs.existsSync(restoredPhotosDir)) {
+        if (fs.existsSync(photosDir)) {
+          fs.rmSync(photosDir, { recursive: true, force: true });
+        }
+        fs.mkdirSync(photosDir, { recursive: true });
+        fs.cpSync(restoredPhotosDir, photosDir, { recursive: true });
+      }
+
+      // Reopen the database and run migrations
+      resetDatabase();
+      runMigrations();
+
+      // Reconcile backups table with files on disk so the
+      // restored DB reflects all available backup files
+      this.reconcileBackups();
+
+      logger.info(`Backup restored successfully from: ${backup.filename}`);
+      return { success: true };
+    } catch (err) {
+      // Attempt to reopen the database even if restore failed
+      try {
+        resetDatabase();
+        runMigrations();
+      } catch (reopenErr) {
+        logger.error('Failed to reopen database after restore failure:', reopenErr);
+      }
+
+      const message = err instanceof Error ? err.message : 'Unknown error during restore';
+      logger.error('Backup restore failed:', err);
+      return { success: false, error: message };
+    } finally {
+      // Clean up temp directory
+      if (fs.existsSync(tempDir)) {
+        fs.rmSync(tempDir, { recursive: true, force: true });
+      }
+    }
   }
 }

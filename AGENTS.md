@@ -46,17 +46,17 @@ npm run clean         # Remove dist/
 
 ### Testing (`backend/`)
 ```bash
-npm test              # Run all 162 API tests once (Vitest + Supertest)
+npm test              # Run all 187 API tests once (Vitest + Supertest)
 npm run test:watch    # Watch mode (re-runs on file changes)
 npm run test:coverage # Run with coverage report
 npx vitest run tests/contacts.test.ts  # Run a single test file
 ```
 
-The backend has a comprehensive API test suite covering all 60 endpoints across 14 test files. Tests use temporary SQLite databases for isolation and run sequentially. See the `backend-testing` skill for full details.
+The backend has a comprehensive API test suite covering all 60 endpoints across 15 test files. Tests use temporary SQLite databases for isolation and run sequentially. See the `backend-testing` skill for full details.
 
 ### E2E Tests (`e2e/`)
 ```bash
-npm test              # Run all 61 Playwright tests (headless Chromium)
+npm test              # Run all 96 Playwright tests (headless Chromium)
 npm run test:headed   # Run tests in a visible browser window
 npm run test:ui       # Open Playwright UI mode for interactive debugging
 npm run report        # Open the HTML test report
@@ -64,14 +64,14 @@ npx playwright test events.spec.ts     # Run a single test file
 npx playwright test -g "creates a new"  # Run tests matching a pattern
 ```
 
-The E2E suite has 61 tests across 9 spec files covering all major features end-to-end in a real browser. Tests run sequentially using a single Chromium worker at 1280x720 (desktop viewport).
+The E2E suite has 96 tests across 10 spec files covering all major features end-to-end in a real browser. Tests run sequentially using a single Chromium worker at 1280x720 (desktop viewport).
 
 **Test files:**
 
 | File | Tests | Coverage |
 |------|-------|----------|
-| `contacts.spec.ts` | 10 | CRUD, validation, grid/list toggle, navigation |
-| `events.spec.ts` | 10 | CRUD, link/unlink contacts, role assignment |
+| `contacts.spec.ts` | 16 | CRUD, validation, grid/list toggle, navigation, event linking from contact |
+| `events.spec.ts` | 11 | CRUD, link/unlink contacts, role assignment, multi-select |
 | `home.spec.ts` | 8 | Hero, search bar, quick action chips, stats |
 | `navigation.spec.ts` | 6 | Desktop AppBar nav links |
 | `notes.spec.ts` | 5 | Add, edit, delete notes on contacts |
@@ -79,11 +79,12 @@ The E2E suite has 61 tests across 9 spec files covering all major features end-t
 | `settings.spec.ts` | 6 | Settings sections, backups, email toggle, tag/attribute management |
 | `tags-attributes.spec.ts` | 6 | Add/remove tags and attributes, settings management, tag cloud filter |
 | `recycle-bin.spec.ts` | 5 | Empty state, soft delete, restore, permanent delete |
+| `full-dataset.spec.ts` | 28 | 12-contact dataset: stats, recent contacts, search, tag AND filtering, contact detail, events, cross-feature |
 
 **Architecture:**
 - **Auth bypass:** Tests rely on `AUTH_BYPASS=true` (backend) and `VITE_AUTH_BYPASS=true` (frontend) -- no login flow needed
 - **Data isolation:** A `cleanSlate` fixture in `helpers.ts` deletes all contacts, events, tags, attributes, and recycle bin items via API before each test
-- **Seeding:** Helper functions (`seedContact`, `seedEvent`, `seedTag`, `assignTag`) create test data via direct API calls for speed
+- **Seeding:** Helper functions (`seedContact`, `seedEvent`, `seedTag`, `assignTag`, `linkContactToEvent`, `seedAttribute`, `assignAttribute`, `addNote`, `seedFullDataset`) create test data via direct API calls for speed
 - **Web servers:** `playwright.config.ts` starts both backend (port 3000) and frontend (port 5173) dev servers automatically, with `reuseExistingServer` enabled for local dev
 
 CI runs via GitHub Actions (`.github/workflows/ci.yml`) on all PRs to `main`: backend tests (Vitest) and frontend lint + build. Dependabot is configured (`.github/dependabot.yml`) for automated dependency updates with 1-day minimum release age.
@@ -190,6 +191,7 @@ import type { Contact } from '@robodex/shared';
 ```
 
 Rules:
+- Answer with just super short sentences and keep output to a minimum
 - Use named imports over default imports where possible
 - Use `type` keyword for type-only imports: `import type { Foo } from '...'`
 - Frontend uses path alias `@/` for `src/` directory

@@ -42,9 +42,10 @@ export default function ContactsPage() {
   const displayContacts = useMemo(() => {
     if (!baseContacts) return baseContacts;
     if (selectedTagIds.length === 0) return baseContacts;
-    return baseContacts.filter((contact) =>
-      contact.tags?.some((tag) => selectedTagIds.includes(tag.id)),
-    );
+    return baseContacts.filter((contact) => {
+      const contactTagIds = contact.tags?.map((tag) => tag.id) ?? [];
+      return selectedTagIds.every((tagId) => contactTagIds.includes(tagId));
+    });
   }, [baseContacts, selectedTagIds]);
 
   const formatDate = (date?: string | null) => {

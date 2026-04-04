@@ -14,6 +14,7 @@ import TextField from '@/components/ui/TextField';
 import FAB from '@/components/ui/FAB';
 import Divider from '@/components/ui/Divider';
 import { showSnackbar } from '@/components/ui/Snackbar';
+import EmptyState from '@/components/ui/EmptyState';
 import TagAutocomplete from '@/components/TagAutocomplete';
 import AttributeAutocomplete from '@/components/AttributeAutocomplete';
 import CompanyAutocomplete from '@/components/CompanyAutocomplete';
@@ -23,6 +24,7 @@ import {
   BuildingIcon, PersonIcon, EventIcon, PhotoIcon,
 } from '@/components/ui/icons';
 import type { CreateContactRequest, UpdateContactRequest, EventWithRole } from '@robodex/shared';
+import { EVENT_ROLE_PRESETS } from '@robodex/shared';
 
 const CONTACT_FREQUENCY_PRESETS = [
   { label: 'Weekly', value: 7 },
@@ -66,6 +68,12 @@ export default function ContactDetailPage() {
   const [editingNoteContent, setEditingNoteContent] = useState('');
   const [editingNoteDate, setEditingNoteDate] = useState('');
 
+  // Event linking state
+  const [showAddEvent, setShowAddEvent] = useState(false);
+  const [selectedEventId, setSelectedEventId] = useState<string>('');
+  const [selectedEventRole, setSelectedEventRole] = useState('attendee');
+  const [customEventRole, setCustomEventRole] = useState('');
+
   const { data: contact, isLoading } = useQuery({
     queryKey: ['contact', id],
     queryFn: () => contactApi.getById(id!),
@@ -83,6 +91,16 @@ export default function ContactDetailPage() {
     queryFn: () => eventApi.getContactEvents(id!),
     enabled: !isNew,
   });
+
+  const { data: allEvents } = useQuery({
+    queryKey: ['events'],
+    queryFn: () => eventApi.getAll(),
+    enabled: !isNew && showAddEvent,
+  });
+
+  // Compute available events (exclude already-linked ones)
+  const linkedEventIds = new Set(contactEvents?.map((e: EventWithRole) => e.id) ?? []);
+  const availableEvents = allEvents?.filter((e) => !linkedEventIds.has(e.id)) ?? [];
 
   // Mutations
   const createMutation = useMutation({
@@ -161,6 +179,23 @@ export default function ContactDetailPage() {
     },
   });
 
+  const linkEventMutation = useMutation({
+    mutationFn: ({ eventId, request }: { eventId: string; request: { contact_id: number; role: string } }) =>
+      eventApi.linkContact(eventId, request),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['contact-events', id] });
+      queryClient.invalidateQueries({ queryKey: ['events'] });
+      setSelectedEventId('');
+      setSelectedEventRole('attendee');
+      setCustomEventRole('');
+      setShowAddEvent(false);
+      showSnackbar({ message: 'Linked to event', type: 'success' });
+    },
+    onError: () => {
+      showSnackbar({ message: 'Failed to link to event', type: 'error' });
+    },
+  });
+
   // Initialize form data from contact
   useEffect(() => {
     if (contact) {
@@ -232,6 +267,19 @@ export default function ContactDetailPage() {
       setSelectedTags(contact.tags?.map((t) => t.id) || []);
       setSelectedAttributes(contact.attributes?.map((a) => a.id) || []);
     }
+  };
+
+  const handleLinkEvent = () => {
+    if (!selectedEventId || !id) return;
+    const role = selectedEventRole === 'custom' ? customEventRole : selectedEventRole;
+    if (!role.trim()) {
+      showSnackbar({ message: 'Please enter a role', type: 'error' });
+      return;
+    }
+    linkEventMutation.mutate({
+      eventId: selectedEventId,
+      request: { contact_id: parseInt(id), role: role.trim() },
+    });
   };
 
   const photoUrl = photoPreview || (contact?.photo_path ? getPhotoUrl(contact.photo_path) : null);
@@ -448,29 +496,138 @@ export default function ContactDetailPage() {
             )}
 
             {/* Events */}
-            {!isNew && contactEvents && contactEvents.length > 0 && (
+            {!isNew && (
               <Card variant="outlined" elevation={0}>
                 <CardHeader className="pb-1">
-                  <CardTitle className="text-sm uppercase tracking-wide text-on-surface-variant font-medium">Events</CardTitle>
+                  <div className="flex items-center justify-between">
+                    <CardTitle className="text-sm uppercase tracking-wide text-on-surface-variant font-medium">
+                      Events
+                      {contactEvents && contactEvents.length > 0 && (
+                        <span className="ml-1">({contactEvents.length})</span>
+                      )}
+                    </CardTitle>
+                    {!showAddEvent && (
+                      <button
+                        onClick={() => setShowAddEvent(true)}
+                        className="flex items-center gap-1 text-xs text-primary hover:text-primary/80 transition-colors cursor-pointer"
+                        data-testid="add-to-event-button"
+                      >
+                        <PlusIcon size={14} />
+                        Add to Event
+                      </button>
+                    )}
+                  </div>
                 </CardHeader>
                 <CardContent>
-                  <div className="space-y-1">
-                    {contactEvents.map((event: EventWithRole) => (
-                      <button
-                        key={event.id}
-                        onClick={() => navigate(`/events/${event.id}`)}
-                        className="flex items-center gap-2 w-full p-2 rounded-[var(--radius-sm)] hover:bg-on-surface/4 transition-colors text-left cursor-pointer"
+                  {/* Existing linked events */}
+                  {contactEvents && contactEvents.length > 0 ? (
+                    <div className="space-y-1">
+                      {contactEvents.map((event: EventWithRole) => (
+                        <button
+                          key={event.id}
+                          onClick={() => navigate(`/events/${event.id}`)}
+                          className="flex items-center gap-2 w-full p-2 rounded-[var(--radius-sm)] hover:bg-on-surface/4 transition-colors text-left cursor-pointer"
+                        >
+                          <EventIcon size={16} className="text-on-surface-variant flex-shrink-0" />
+                          <span className="text-sm text-on-surface truncate flex-1">{event.name}</span>
+                          {event.role && (
+                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container flex-shrink-0">
+                              {event.role}
+                            </span>
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    !showAddEvent && (
+                      <EmptyState
+                        icon={<EventIcon />}
+                        title="No events"
+                        description="Link this contact to events they attended"
+                        className="py-6"
+                      />
+                    )
+                  )}
+
+                  {/* Add to Event form */}
+                  {showAddEvent && (
+                    <div className="mt-3 p-3 rounded-[var(--radius-md)] bg-surface-container space-y-3">
+                      <label className="block text-sm font-medium text-on-surface-variant">
+                        Select Event
+                      </label>
+                      <select
+                        value={selectedEventId}
+                        onChange={(e) => setSelectedEventId(e.target.value)}
+                        className="w-full h-10 px-3 rounded-[var(--radius-sm)] border border-outline text-sm bg-surface text-on-surface focus:outline-none focus:border-primary"
+                        data-testid="event-select"
                       >
-                        <EventIcon size={16} className="text-on-surface-variant flex-shrink-0" />
-                        <span className="text-sm text-on-surface truncate flex-1">{event.name}</span>
-                        {event.role && (
-                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container flex-shrink-0">
-                            {event.role}
-                          </span>
-                        )}
-                      </button>
-                    ))}
-                  </div>
+                        <option value="">Choose an event...</option>
+                        {availableEvents.map((event) => (
+                          <option key={event.id} value={String(event.id)}>
+                            {event.name}
+                          </option>
+                        ))}
+                      </select>
+
+                      {selectedEventId && (
+                        <div className="flex items-center gap-3 flex-wrap">
+                          <label className="text-sm font-medium text-on-surface-variant">Role:</label>
+                          <select
+                            value={selectedEventRole}
+                            onChange={(e) => {
+                              setSelectedEventRole(e.target.value);
+                              if (e.target.value !== 'custom') {
+                                setCustomEventRole('');
+                              }
+                            }}
+                            className="h-8 px-2 rounded-[var(--radius-xs)] border border-outline text-sm bg-surface text-on-surface focus:outline-none focus:border-primary"
+                            data-testid="event-role-select"
+                          >
+                            {EVENT_ROLE_PRESETS.map((preset) => (
+                              <option key={preset} value={preset}>
+                                {preset}
+                              </option>
+                            ))}
+                            <option value="custom">Custom...</option>
+                          </select>
+                          {selectedEventRole === 'custom' && (
+                            <input
+                              value={customEventRole}
+                              onChange={(e) => setCustomEventRole(e.target.value)}
+                              placeholder="Custom role"
+                              className="h-8 w-36 px-2 rounded-[var(--radius-xs)] border border-outline text-sm bg-surface text-on-surface focus:outline-none focus:border-primary"
+                              data-testid="custom-role-input"
+                            />
+                          )}
+                        </div>
+                      )}
+
+                      <div className="flex items-center gap-2">
+                        <Button
+                          size="sm"
+                          variant="tonal"
+                          onClick={handleLinkEvent}
+                          disabled={!selectedEventId}
+                          data-testid="link-event-button"
+                        >
+                          <PlusIcon size={16} />
+                          Add
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="text"
+                          onClick={() => {
+                            setShowAddEvent(false);
+                            setSelectedEventId('');
+                            setSelectedEventRole('attendee');
+                            setCustomEventRole('');
+                          }}
+                        >
+                          Cancel
+                        </Button>
+                      </div>
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             )}

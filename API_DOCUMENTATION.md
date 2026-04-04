@@ -1273,6 +1273,44 @@ Delete a backup.
 }
 ```
 
+### POST /backups/:id/restore
+Restore from a backup. Automatically creates a pre-restore backup before replacing the database and photos.
+
+**Response (200):**
+```json
+{
+  "success": true
+}
+```
+
+**Error Responses:**
+- `400` - Invalid backup ID
+- `404` - Backup not found or backup file not found on disk
+- `500` - Restore failed (error message in response body)
+
+### POST /backups/upload
+Upload a `.tar.gz` backup file. The file is validated and moved into the backups directory.
+
+**Request:**
+- Content-Type: multipart/form-data
+- Field name: `file`
+- Max size: 500 MB
+- Only `.tar.gz` files are accepted
+
+**Response (backup object directly):**
+```json
+{
+  "id": 5,
+  "filename": "my-backup.tar.gz",
+  "size_bytes": 2048000,
+  "created_at": "2026-04-04T10:00:00Z"
+}
+```
+
+**Error Responses:**
+- `400` - No file uploaded, invalid file type, or invalid filename
+- `500` - Upload failed
+
 ---
 
 ## Error Responses
@@ -1314,6 +1352,7 @@ Common HTTP status codes:
    - POST `/contacts` → `{...}`
    - PUT `/contacts/:id` → `{...}`
    - POST `/backups` → `{...}`
+   - POST `/backups/upload` → `{...}`
 
 3. **List endpoints with metadata** return wrapped objects:
    - `/contacts` → `{ contacts: [...], total: number }`

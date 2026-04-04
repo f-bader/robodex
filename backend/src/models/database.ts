@@ -43,3 +43,12 @@ export function closeDatabase(): void {
     logger.info('Database connection closed');
   }
 }
+
+/**
+ * Close and reopen the database connection.
+ * Used after restoring a backup to pick up the replaced database file.
+ */
+export function resetDatabase(): Database.Database {
+  closeDatabase();
+  return initDatabase();
+}

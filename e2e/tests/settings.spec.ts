@@ -17,7 +17,7 @@ test.describe('Settings Page', () => {
   test('creates and deletes a backup', async ({ page }) => {
     await page.goto('/settings');
 
-    await page.getByRole('button', { name: 'Create Backup Now' }).click();
+    await page.getByRole('button', { name: 'Create Backup' }).click();
     await expect(page.getByText('Backup created')).toBeVisible();
 
     // A backup entry should appear with download and delete buttons

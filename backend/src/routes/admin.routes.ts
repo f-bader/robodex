@@ -8,7 +8,9 @@ export const backupRoutes = Router();
 backupRoutes.use(authenticateRequest);
 backupRoutes.get('/', BackupController.getBackups);
 backupRoutes.post('/create', BackupController.createBackup);
+backupRoutes.post('/upload', BackupController.backupUploadMiddleware, BackupController.uploadBackup);
 backupRoutes.get('/:id/download', BackupController.downloadBackup);
+backupRoutes.post('/:id/restore', BackupController.restoreBackup);
 backupRoutes.delete('/:id', BackupController.deleteBackup);
 
 export const settingsRoutes = Router();

@@ -1,8 +1,27 @@
 import { Request, Response } from 'express';
+import multer from 'multer';
+import path from 'path';
+import os from 'os';
 import { BackupService } from '../services/cron.service';
 import { getDatabase } from '../models/database';
 import { parseId } from '../utils/validation';
 import logger from '../utils/logger';
+
+// Multer configured to write uploaded backups to the OS temp directory.
+// BackupService.uploadBackup() moves them to the final backups/ location.
+const backupUpload = multer({
+  dest: os.tmpdir(),
+  limits: { fileSize: 500 * 1024 * 1024 }, // 500 MB
+  fileFilter: (_req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase();
+    // Accept .gz (the final extension of .tar.gz)
+    if (ext === '.gz' && file.originalname.endsWith('.tar.gz')) {
+      cb(null, true);
+    } else {
+      cb(new Error('Only .tar.gz backup files are supported'));
+    }
+  },
+});
 
 export class BackupController {
   static async getBackups(req: Request, res: Response) {
@@ -60,6 +79,52 @@ export class BackupController {
     } catch (error) {
       logger.error('Delete backup error:', error);
       res.status(500).json({ error: 'Failed to delete backup' });
+    }
+  }
+
+  static async restoreBackup(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const backupId = parseId(req.params.id);
+      if (!backupId) return res.status(400).json({ error: 'Invalid backup ID' });
+
+      const result = BackupService.restoreBackup(backupId);
+
+      if (!result.success) {
+        // Distinguish between "not found" and other errors
+        if (result.error === 'Backup not found' || result.error === 'Backup file not found on disk') {
+          return res.status(404).json({ error: result.error });
+        }
+        return res.status(500).json({ error: result.error || 'Failed to restore backup' });
+      }
+
+      res.json({ success: true });
+    } catch (error) {
+      logger.error('Restore backup error:', error);
+      res.status(500).json({ error: 'Failed to restore backup' });
+    }
+  }
+
+  static backupUploadMiddleware = backupUpload.single('file');
+
+  static async uploadBackup(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+
+      if (!req.file) {
+        return res.status(400).json({ error: 'No file uploaded' });
+      }
+
+      const result = BackupService.uploadBackup(req.file.path, req.file.originalname);
+
+      if (!result.success) {
+        return res.status(400).json({ error: result.error || 'Upload failed' });
+      }
+
+      res.json(result.backup);
+    } catch (error) {
+      logger.error('Upload backup error:', error);
+      res.status(500).json({ error: 'Failed to upload backup' });
     }
   }
 }

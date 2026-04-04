@@ -75,6 +75,19 @@ export const backupApi = {
   delete: async (id: number): Promise<void> => {
     await apiClient.delete(`/backups/${id}`);
   },
+
+  restore: async (id: number): Promise<void> => {
+    await apiClient.post(`/backups/${id}/restore`);
+  },
+
+  upload: async (file: File): Promise<Backup> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    const { data } = await apiClient.post('/backups/upload', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return data;
+  },
 };
 
 // Export all APIs

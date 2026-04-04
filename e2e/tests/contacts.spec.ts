@@ -1,4 +1,4 @@
-import { test, expect, seedContact } from './helpers';
+import { test, expect, seedContact, seedEvent, linkContactToEvent } from './helpers';
 
 test.describe('Contacts CRUD', () => {
   test('shows empty state when no contacts exist', async ({ page }) => {
@@ -144,11 +144,140 @@ test.describe('Contacts CRUD', () => {
   });
 
   test('navigates to new contact page from contacts page', async ({ page }) => {
-    await page.goto('/contacts');
-
-    // Use the "Add Contact" chip or quick action link
-    // On desktop the FAB may not be visible, use URL navigation
     await page.goto('/contacts/new');
     await expect(page.getByLabel('First Name')).toBeVisible();
+  });
+});
+
+test.describe('Contact Detail - Events Section', () => {
+  test('shows events card with empty state when contact has no events', async ({ page }) => {
+    const contactId = await seedContact(page, {
+      firstname: 'Lonely',
+      lastname: 'Person',
+    });
+
+    await page.goto(`/contacts/${contactId}`);
+
+    // Events card should be visible even with no events
+    await expect(page.getByText('Events', { exact: false }).first()).toBeVisible();
+    await expect(page.getByText('No events')).toBeVisible();
+    await expect(page.getByText('Link this contact to events they attended')).toBeVisible();
+  });
+
+  test('displays linked events with roles', async ({ page }) => {
+    const contactId = await seedContact(page, {
+      firstname: 'EventGoer',
+      lastname: 'Smith',
+    });
+    const eventId = await seedEvent(page, { name: 'Annual Meetup' });
+    await linkContactToEvent(page, eventId, contactId, 'speaker');
+
+    await page.goto(`/contacts/${contactId}`);
+
+    // Event should appear in the events section
+    await expect(page.getByText('Annual Meetup')).toBeVisible();
+    await expect(page.getByText('speaker')).toBeVisible();
+    // Count badge should show (1)
+    await expect(page.getByText('(1)')).toBeVisible();
+  });
+
+  test('links a contact to an event via the add-to-event form', async ({ page }) => {
+    const contactId = await seedContact(page, {
+      firstname: 'LinkMe',
+      lastname: 'ToEvent',
+    });
+    await seedEvent(page, { name: 'Big Conference' });
+
+    await page.goto(`/contacts/${contactId}`);
+
+    // Click the "Add to Event" button
+    await page.getByTestId('add-to-event-button').click();
+
+    // The event dropdown should appear
+    const eventSelect = page.getByTestId('event-select');
+    await expect(eventSelect).toBeVisible();
+
+    // Select the event
+    await eventSelect.selectOption({ label: 'Big Conference' });
+
+    // Role picker should appear
+    const roleSelect = page.getByTestId('event-role-select');
+    await expect(roleSelect).toBeVisible();
+
+    // Change role to speaker
+    await roleSelect.selectOption('speaker');
+
+    // Click Add (within the event form section)
+    await page.getByTestId('link-event-button').click();
+
+    // Should see success message
+    await expect(page.getByText('Linked to event')).toBeVisible();
+
+    // Event should now appear in the list
+    await expect(page.getByText('Big Conference')).toBeVisible();
+    await expect(page.getByText('speaker')).toBeVisible();
+  });
+
+  test('excludes already-linked events from the dropdown', async ({ page }) => {
+    const contactId = await seedContact(page, {
+      firstname: 'Exclusive',
+      lastname: 'Contact',
+    });
+    const event1Id = await seedEvent(page, { name: 'Already Linked Event' });
+    const event2Id = await seedEvent(page, { name: 'Available Event' });
+    await linkContactToEvent(page, event1Id, contactId, 'attendee');
+
+    await page.goto(`/contacts/${contactId}`);
+
+    // Already linked event should be visible in the list
+    await expect(page.getByText('Already Linked Event')).toBeVisible();
+
+    // Open the add-to-event form
+    await page.getByTestId('add-to-event-button').click();
+
+    const eventSelect = page.getByTestId('event-select');
+    await expect(eventSelect).toBeVisible();
+
+    // Available Event should be in dropdown, Already Linked Event should not
+    const options = eventSelect.locator('option');
+    await expect(options.filter({ hasText: 'Available Event' })).toHaveCount(1);
+    await expect(options.filter({ hasText: 'Already Linked Event' })).toHaveCount(0);
+  });
+
+  test('can cancel the add-to-event form', async ({ page }) => {
+    const contactId = await seedContact(page, {
+      firstname: 'Cancel',
+      lastname: 'Test',
+    });
+    await seedEvent(page, { name: 'Some Event' });
+
+    await page.goto(`/contacts/${contactId}`);
+
+    // Open the add form
+    await page.getByTestId('add-to-event-button').click();
+    await expect(page.getByTestId('event-select')).toBeVisible();
+
+    // Click Cancel
+    await page.getByRole('button', { name: 'Cancel' }).click();
+
+    // Form should be hidden
+    await expect(page.getByTestId('event-select')).toBeHidden();
+  });
+
+  test('navigates to event page when clicking a linked event', async ({ page }) => {
+    const contactId = await seedContact(page, {
+      firstname: 'Navigator',
+      lastname: 'Test',
+    });
+    const eventId = await seedEvent(page, { name: 'Clickable Linked Event' });
+    await linkContactToEvent(page, eventId, contactId, 'organizer');
+
+    await page.goto(`/contacts/${contactId}`);
+
+    // Click the event name
+    await page.getByText('Clickable Linked Event').click();
+
+    // Should navigate to the event detail page
+    await expect(page).toHaveURL(`/events/${eventId}`);
   });
 });

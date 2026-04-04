@@ -13,7 +13,7 @@ test.describe('Notes', () => {
     await page.getByPlaceholder('Write a note...').fill('This is my first note');
 
     // Click the Add button (in the notes section)
-    await page.getByRole('button', { name: 'Add' }).click();
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
 
     await expect(page.getByText('Note added')).toBeVisible();
     await expect(page.getByText('This is my first note')).toBeVisible();
@@ -96,12 +96,12 @@ test.describe('Notes', () => {
 
     // Add first note
     await page.getByPlaceholder('Write a note...').fill('First note');
-    await page.getByRole('button', { name: 'Add' }).click();
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(page.getByText('Note added')).toBeVisible();
 
     // Add second note
     await page.getByPlaceholder('Write a note...').fill('Second note');
-    await page.getByRole('button', { name: 'Add' }).click();
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
 
     // Both should be visible
     await expect(page.getByText('First note')).toBeVisible();

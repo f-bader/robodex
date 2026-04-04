@@ -2,11 +2,13 @@ import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { contactApi, dashboardApi } from '@/lib/api';
+import { useAuth } from '@/contexts/AuthContext';
 import Layout from '@/components/Layout';
 import Avatar from '@/components/ui/Avatar';
 import Chip from '@/components/ui/Chip';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { SearchIcon, PlusIcon, PeopleIcon, EventIcon, RefreshIcon, CakeIcon, ClockIcon, TagIcon, NoteIcon, InsightsIcon } from '@/components/ui/icons';
+import { Menu, MenuItem } from '@/components/ui/Menu';
+import { SearchIcon, PlusIcon, PeopleIcon, EventIcon, RefreshIcon, CakeIcon, ClockIcon, TagIcon, NoteIcon, InsightsIcon, SettingsIcon, LogOutIcon, MoreVertIcon } from '@/components/ui/icons';
 import type { ContactWithRelations } from '@robodex/shared';
 
 function formatDate(dateStr: string | null | undefined): string {
@@ -30,6 +32,7 @@ function formatBirthday(dateStr: string): string {
 
 export default function HomePage() {
   const navigate = useNavigate();
+  const { logout } = useAuth();
   const [searchQuery, setSearchQuery] = useState('');
   const [showResults, setShowResults] = useState(false);
   const searchRef = useRef<HTMLDivElement>(null);
@@ -68,6 +71,32 @@ export default function HomePage() {
   return (
     <Layout>
       <div className="min-h-[calc(100vh-64px)] flex flex-col">
+        {/* Top-right account menu */}
+        <div className="absolute top-3 right-4 z-10">
+          <Menu
+            trigger={
+              <button className="flex items-center justify-center w-10 h-10 rounded-full hover:bg-on-surface/8 transition-colors text-on-surface-variant cursor-pointer">
+                <MoreVertIcon size={20} />
+              </button>
+            }
+            align="right"
+          >
+            <MenuItem
+              icon={<SettingsIcon size={18} />}
+              onClick={() => navigate('/settings')}
+            >
+              Settings
+            </MenuItem>
+            <MenuItem
+              icon={<LogOutIcon size={18} />}
+              onClick={() => logout()}
+              destructive
+            >
+              Sign out
+            </MenuItem>
+          </Menu>
+        </div>
+
         {/* Hero section - Google-style centered search */}
         <div className="flex-shrink-0 flex flex-col items-center pt-12 sm:pt-20 lg:pt-28 pb-8 px-4">
           {/* Logo / Wordmark */}

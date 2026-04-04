@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { authApi, settingsApi, backupApi, tagApi, attributeApi } from '@/lib/api';
@@ -14,7 +14,7 @@ import AppBar from '@/components/AppBar';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   KeyIcon, ShieldIcon, MailIcon, DatabaseIcon, TrashIcon,
-  TagIcon, PlusIcon, DeleteIcon, DownloadIcon, LogOutIcon,
+  TagIcon, PlusIcon, DeleteIcon, DownloadIcon, LogOutIcon, RestoreIcon, UploadIcon,
 } from '@/components/ui/icons';
 
 export default function SettingsPage() {
@@ -134,6 +134,46 @@ export default function SettingsPage() {
       showSnackbar({ message: 'Backup deleted', type: 'success' });
     },
   });
+
+  const [restoreTarget, setRestoreTarget] = useState<{ id: number; name: string } | null>(null);
+
+  const restoreBackupMutation = useMutation({
+    mutationFn: (id: number) => backupApi.restore(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries();
+      setRestoreTarget(null);
+      showSnackbar({ message: 'Backup restored successfully. The page will reload.', type: 'success' });
+      // Reload the page after a short delay so the user sees the snackbar
+      setTimeout(() => window.location.reload(), 1500);
+    },
+    onError: () => {
+      setRestoreTarget(null);
+      showSnackbar({ message: 'Failed to restore backup', type: 'error' });
+    },
+  });
+
+  // Upload backup
+  const backupFileInputRef = useRef<HTMLInputElement>(null);
+
+  const uploadBackupMutation = useMutation({
+    mutationFn: (file: File) => backupApi.upload(file),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['backups'] });
+      showSnackbar({ message: 'Backup uploaded', type: 'success' });
+    },
+    onError: () => {
+      showSnackbar({ message: 'Failed to upload backup', type: 'error' });
+    },
+  });
+
+  const handleBackupFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      uploadBackupMutation.mutate(file);
+    }
+    // Reset the input so the same file can be re-selected
+    e.target.value = '';
+  };
 
   // Tags
   const { data: tags } = useQuery({
@@ -411,10 +451,27 @@ export default function SettingsPage() {
           </CardHeader>
           <CardContent>
             <div className="space-y-2">
-              <Button variant="tonal" onClick={() => createBackupMutation.mutate()}>
-                <PlusIcon size={16} />
-                Create Backup Now
-              </Button>
+              <div className="flex gap-2">
+                <Button variant="tonal" onClick={() => createBackupMutation.mutate()}>
+                  <PlusIcon size={16} />
+                  Create Backup
+                </Button>
+                <Button
+                  variant="outlined"
+                  onClick={() => backupFileInputRef.current?.click()}
+                  disabled={uploadBackupMutation.isPending}
+                >
+                  <UploadIcon size={16} />
+                  {uploadBackupMutation.isPending ? 'Uploading...' : 'Upload Backup'}
+                </Button>
+                <input
+                  ref={backupFileInputRef}
+                  type="file"
+                  accept=".tar.gz,.gz"
+                  onChange={handleBackupFileChange}
+                  className="hidden"
+                />
+              </div>
 
               {backups && backups.length > 0 ? (
                 <div className="space-y-2 pt-3 mt-2 border-t border-outline-variant/50">
@@ -438,6 +495,13 @@ export default function SettingsPage() {
                           title="Download"
                         >
                           <DownloadIcon size={16} />
+                        </button>
+                        <button
+                          onClick={() => setRestoreTarget({ id: backup.id, name: backup.filename })}
+                          className="flex items-center justify-center w-8 h-8 rounded-full hover:bg-primary/8 text-on-surface-variant hover:text-primary transition-colors cursor-pointer"
+                          title="Restore"
+                        >
+                          <RestoreIcon size={16} />
                         </button>
                         <button
                           onClick={() => setDeleteTarget({ type: 'backup', id: backup.id.toString(), name: backup.filename })}
@@ -564,6 +628,24 @@ export default function SettingsPage() {
         <DialogActions>
           <Button variant="text" onClick={() => setDeleteTarget(null)}>Cancel</Button>
           <Button variant="destructive" onClick={handleDeleteConfirm}>Delete</Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Restore Confirmation Dialog */}
+      <Dialog open={!!restoreTarget} onClose={() => setRestoreTarget(null)}>
+        <DialogTitle>Restore backup?</DialogTitle>
+        <DialogContent>
+          This will replace all current data with the backup "{restoreTarget?.name}". A backup of the current state will be created automatically before restoring. The page will reload after the restore completes.
+        </DialogContent>
+        <DialogActions>
+          <Button variant="text" onClick={() => setRestoreTarget(null)}>Cancel</Button>
+          <Button
+            variant="filled"
+            onClick={() => restoreTarget && restoreBackupMutation.mutate(restoreTarget.id)}
+            disabled={restoreBackupMutation.isPending}
+          >
+            {restoreBackupMutation.isPending ? 'Restoring...' : 'Restore'}
+          </Button>
         </DialogActions>
       </Dialog>
     </Layout>
