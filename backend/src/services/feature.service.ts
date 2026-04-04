@@ -106,8 +106,13 @@ export class EventService {
     return result.changes > 0;
   }
 
-  static linkContactToEvent(eventId: number, contactId: number, role: string) {
+  static linkContactToEvent(userId: number, eventId: number, contactId: number, role: string) {
     const db = getDatabase();
+    // Verify both event and contact belong to user
+    const event = db.prepare('SELECT id FROM events WHERE id = ? AND user_id = ?').get(eventId, userId);
+    if (!event) return null;
+    const contact = db.prepare('SELECT id FROM contacts WHERE id = ? AND user_id = ? AND deleted_at IS NULL').get(contactId, userId);
+    if (!contact) return null;
     try {
       const result = db
         .prepare('INSERT INTO contact_events (event_id, contact_id, role) VALUES (?, ?, ?)')
@@ -118,20 +123,33 @@ export class EventService {
     }
   }
 
-  static updateContactEventRole(contactEventId: number, role: string) {
+  static updateContactEventRole(userId: number, contactEventId: number, role: string) {
     const db = getDatabase();
+    // Verify the contact_event link belongs to user (via event ownership)
+    const link = db.prepare(
+      'SELECT ce.id FROM contact_events ce JOIN events e ON ce.event_id = e.id WHERE ce.id = ? AND e.user_id = ?'
+    ).get(contactEventId, userId);
+    if (!link) return false;
     const result = db.prepare('UPDATE contact_events SET role = ? WHERE id = ?').run(role, contactEventId);
     return result.changes > 0;
   }
 
-  static unlinkContactFromEvent(contactEventId: number) {
+  static unlinkContactFromEvent(userId: number, contactEventId: number) {
     const db = getDatabase();
+    // Verify the contact_event link belongs to user (via event ownership)
+    const link = db.prepare(
+      'SELECT ce.id FROM contact_events ce JOIN events e ON ce.event_id = e.id WHERE ce.id = ? AND e.user_id = ?'
+    ).get(contactEventId, userId);
+    if (!link) return false;
     const result = db.prepare('DELETE FROM contact_events WHERE id = ?').run(contactEventId);
     return result.changes > 0;
   }
 
-  static getContactEvents(contactId: number) {
+  static getContactEvents(userId: number, contactId: number) {
     const db = getDatabase();
+    // Verify contact belongs to user
+    const contact = db.prepare('SELECT id FROM contacts WHERE id = ? AND user_id = ?').get(contactId, userId);
+    if (!contact) return [];
     return db
       .prepare(
         `SELECT e.*, ce.role, ce.id as contact_event_id

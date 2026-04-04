@@ -67,6 +67,12 @@ export const authApi = {
     await apiClient.post('/auth/logout');
   },
 
+  // Check current auth status (cookie-based)
+  me: async (): Promise<{ user: { id: number; username: string } }> => {
+    const { data } = await apiClient.get('/auth/me');
+    return data;
+  },
+
   // Session management
   getSessions: async (): Promise<SessionListItem[]> => {
     const { data } = await apiClient.get('/auth/sessions');

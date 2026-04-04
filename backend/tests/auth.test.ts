@@ -40,15 +40,17 @@ describe('Auth API - Setup (no bypass)', () => {
     expect(res.body).toHaveProperty('error');
   });
 
-  it('POST /api/auth/setup/password creates user and returns token', async () => {
+  it('POST /api/auth/setup/password creates user and returns success', async () => {
     const res = await request(ctx.app)
       .post('/api/auth/setup/password')
       .send({ password: 'TestPassword123!' });
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
     expect(res.body).toHaveProperty('user_id');
-    expect(res.body).toHaveProperty('token');
-    expect(typeof res.body.token).toBe('string');
+    // Token is now in httpOnly cookie, not in response body
+    expect(res.headers['set-cookie']).toBeDefined();
+    const cookies = res.headers['set-cookie'] as unknown as string[];
+    expect(cookies.some((c: string) => c.startsWith('token='))).toBe(true);
   });
 
   it('POST /api/auth/setup/password again returns 400 (user exists)', async () => {
@@ -69,6 +71,31 @@ describe('Auth API - Setup (no bypass)', () => {
     const res = await request(ctx.app).get('/api/auth/me');
     expect(res.status).toBe(401);
     expect(res.body).toHaveProperty('code', 'NO_TOKEN');
+  });
+
+  // Setup email works during setup flow (user exists but no passkey yet)
+  it('POST /api/auth/setup/email without user_id returns 400', async () => {
+    const res = await request(ctx.app)
+      .post('/api/auth/setup/email')
+      .send({});
+    expect(res.status).toBe(400);
+    expect(res.body).toHaveProperty('error');
+  });
+
+  it('POST /api/auth/setup/email during setup returns success', async () => {
+    const res = await request(ctx.app)
+      .post('/api/auth/setup/email')
+      .send({
+        user_id: 1,
+        smtpHost: 'smtp.test.com',
+        smtpPort: 587,
+        smtpUser: 'user@test.com',
+        smtpPassword: 'password',
+        emailFrom: 'noreply@test.com',
+        emailEnabled: true,
+      });
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveProperty('success', true);
   });
 });
 
@@ -181,20 +208,14 @@ describe('Auth API - Authenticated', () => {
   });
 
   // -----------------------------------------------------------------------
-  // Setup email (no auth required, but needs a user in the DB)
+  // Setup email (only allowed during initial setup, before passkey is
+  // registered).  In AUTH_BYPASS mode a dummy passkey exists, so the
+  // endpoint correctly returns 403 "Setup already complete".
   // -----------------------------------------------------------------------
 
   describe('Setup email', () => {
-    it('POST /api/auth/setup/email without user_id returns 400', async () => {
-      const res = await request(ctx.app)
-        .post('/api/auth/setup/email')
-        .send({});
-      expect(res.status).toBe(400);
-      expect(res.body).toHaveProperty('error');
-    });
-
-    it('POST /api/auth/setup/email with valid data returns success', async () => {
-      // Ensure the dev user exists first (trigger auth bypass)
+    it('POST /api/auth/setup/email returns 403 when setup is already complete', async () => {
+      // Trigger dev user + dummy passkey creation via auth bypass
       await request(ctx.app).get('/api/tags');
       const res = await request(ctx.app)
         .post('/api/auth/setup/email')
@@ -207,8 +228,8 @@ describe('Auth API - Authenticated', () => {
           emailFrom: 'noreply@test.com',
           emailEnabled: true,
         });
-      expect(res.status).toBe(200);
-      expect(res.body).toHaveProperty('success', true);
+      expect(res.status).toBe(403);
+      expect(res.body).toHaveProperty('error');
     });
   });
 });

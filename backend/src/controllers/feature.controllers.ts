@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { TagService, AttributeService, NoteService } from '../services/common.service';
 import { EventService, DashboardService, RecycleBinService } from '../services/feature.service';
+import { parseId } from '../utils/validation';
 import logger from '../utils/logger';
 
 // Tags Controller
@@ -32,7 +33,8 @@ export class TagController {
   static async updateTag(req: Request, res: Response) {
     try {
       if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
-      const tagId = parseInt(req.params.id);
+      const tagId = parseId(req.params.id);
+      if (!tagId) return res.status(400).json({ error: 'Invalid tag ID' });
       const success = TagService.updateTag(req.user.userId, tagId, req.body.name, req.body.color);
       if (!success) return res.status(404).json({ error: 'Tag not found' });
       res.json({ success: true });
@@ -45,7 +47,8 @@ export class TagController {
   static async deleteTag(req: Request, res: Response) {
     try {
       if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
-      const tagId = parseInt(req.params.id);
+      const tagId = parseId(req.params.id);
+      if (!tagId) return res.status(400).json({ error: 'Invalid tag ID' });
       const success = TagService.deleteTag(req.user.userId, tagId);
       if (!success) return res.status(404).json({ error: 'Tag not found' });
       res.json({ success: true });
@@ -58,9 +61,10 @@ export class TagController {
   static async addTagToContact(req: Request, res: Response) {
     try {
       if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
-      const contactId = parseInt(req.params.id);
+      const contactId = parseId(req.params.id);
+      if (!contactId) return res.status(400).json({ error: 'Invalid contact ID' });
       const { tag_id } = req.body;
-      TagService.addTagToContact(contactId, tag_id);
+      TagService.addTagToContact(req.user.userId, contactId, tag_id);
       res.json({ success: true });
     } catch (error) {
       logger.error('Add tag to contact error:', error);
@@ -71,9 +75,10 @@ export class TagController {
   static async removeTagFromContact(req: Request, res: Response) {
     try {
       if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
-      const contactId = parseInt(req.params.id);
-      const tagId = parseInt(req.params.tagId);
-      TagService.removeTagFromContact(contactId, tagId);
+      const contactId = parseId(req.params.id);
+      const tagId = parseId(req.params.tagId);
+      if (!contactId || !tagId) return res.status(400).json({ error: 'Invalid ID' });
+      TagService.removeTagFromContact(req.user.userId, contactId, tagId);
       res.json({ success: true });
     } catch (error) {
       logger.error('Remove tag from contact error:', error);
@@ -110,7 +115,8 @@ export class AttributeController {
   static async updateAttribute(req: Request, res: Response) {
     try {
       if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
-      const attributeId = parseInt(req.params.id);
+      const attributeId = parseId(req.params.id);
+      if (!attributeId) return res.status(400).json({ error: 'Invalid attribute ID' });
       const success = AttributeService.updateAttribute(req.user.userId, attributeId, req.body.name);
       if (!success) return res.status(404).json({ error: 'Attribute not found' });
       res.json({ success: true });
@@ -123,7 +129,8 @@ export class AttributeController {
   static async deleteAttribute(req: Request, res: Response) {
     try {
       if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
-      const attributeId = parseInt(req.params.id);
+      const attributeId = parseId(req.params.id);
+      if (!attributeId) return res.status(400).json({ error: 'Invalid attribute ID' });
       const success = AttributeService.deleteAttribute(req.user.userId, attributeId);
       if (!success) return res.status(404).json({ error: 'Attribute not found' });
       res.json({ success: true });
@@ -136,9 +143,10 @@ export class AttributeController {
   static async addAttributeToContact(req: Request, res: Response) {
     try {
       if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
-      const contactId = parseInt(req.params.id);
+      const contactId = parseId(req.params.id);
+      if (!contactId) return res.status(400).json({ error: 'Invalid contact ID' });
       const { attribute_id } = req.body;
-      AttributeService.addAttributeToContact(contactId, attribute_id);
+      AttributeService.addAttributeToContact(req.user.userId, contactId, attribute_id);
       res.json({ success: true });
     } catch (error) {
       logger.error('Add attribute to contact error:', error);
@@ -149,9 +157,10 @@ export class AttributeController {
   static async removeAttributeFromContact(req: Request, res: Response) {
     try {
       if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
-      const contactId = parseInt(req.params.id);
-      const attributeId = parseInt(req.params.attributeId);
-      AttributeService.removeAttributeFromContact(contactId, attributeId);
+      const contactId = parseId(req.params.id);
+      const attributeId = parseId(req.params.attributeId);
+      if (!contactId || !attributeId) return res.status(400).json({ error: 'Invalid ID' });
+      AttributeService.removeAttributeFromContact(req.user.userId, contactId, attributeId);
       res.json({ success: true });
     } catch (error) {
       logger.error('Remove attribute from contact error:', error);
@@ -165,8 +174,9 @@ export class NoteController {
   static async getNotes(req: Request, res: Response) {
     try {
       if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
-      const contactId = parseInt(req.params.id);
-      const notes = NoteService.getNotes(contactId);
+      const contactId = parseId(req.params.id);
+      if (!contactId) return res.status(400).json({ error: 'Invalid contact ID' });
+      const notes = NoteService.getNotes(req.user.userId, contactId);
       res.json(notes);
     } catch (error) {
       logger.error('Get notes error:', error);
@@ -177,9 +187,11 @@ export class NoteController {
   static async createNote(req: Request, res: Response) {
     try {
       if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
-      const contactId = parseInt(req.params.id);
+      const contactId = parseId(req.params.id);
+      if (!contactId) return res.status(400).json({ error: 'Invalid contact ID' });
       if (!req.body.content) return res.status(400).json({ error: 'Content is required' });
-      const noteId = NoteService.createNote(contactId, req.body.content, req.body.note_date);
+      const noteId = NoteService.createNote(req.user.userId, contactId, req.body.content, req.body.note_date);
+      if (noteId === null) return res.status(404).json({ error: 'Contact not found' });
       res.status(201).json({ id: noteId });
     } catch (error) {
       logger.error('Create note error:', error);
@@ -190,8 +202,9 @@ export class NoteController {
   static async updateNote(req: Request, res: Response) {
     try {
       if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
-      const noteId = parseInt(req.params.noteId);
-      const success = NoteService.updateNote(noteId, req.body.content, req.body.note_date);
+      const noteId = parseId(req.params.noteId);
+      if (!noteId) return res.status(400).json({ error: 'Invalid note ID' });
+      const success = NoteService.updateNote(req.user.userId, noteId, req.body.content, req.body.note_date);
       if (!success) return res.status(404).json({ error: 'Note not found' });
       res.json({ success: true });
     } catch (error) {
@@ -203,8 +216,9 @@ export class NoteController {
   static async deleteNote(req: Request, res: Response) {
     try {
       if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
-      const noteId = parseInt(req.params.noteId);
-      const success = NoteService.deleteNote(noteId);
+      const noteId = parseId(req.params.noteId);
+      if (!noteId) return res.status(400).json({ error: 'Invalid note ID' });
+      const success = NoteService.deleteNote(req.user.userId, noteId);
       if (!success) return res.status(404).json({ error: 'Note not found' });
       res.json({ success: true });
     } catch (error) {
@@ -230,7 +244,8 @@ export class EventController {
   static async getEvent(req: Request, res: Response) {
     try {
       if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
-      const eventId = parseInt(req.params.id);
+      const eventId = parseId(req.params.id);
+      if (!eventId) return res.status(400).json({ error: 'Invalid event ID' });
       const event = EventService.getEvent(req.user.userId, eventId);
       if (!event) return res.status(404).json({ error: 'Event not found' });
       res.json({ event });
@@ -256,7 +271,8 @@ export class EventController {
   static async updateEvent(req: Request, res: Response) {
     try {
       if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
-      const eventId = parseInt(req.params.id);
+      const eventId = parseId(req.params.id);
+      if (!eventId) return res.status(400).json({ error: 'Invalid event ID' });
       const success = EventService.updateEvent(req.user.userId, eventId, req.body);
       if (!success) return res.status(404).json({ error: 'Event not found' });
       const event = EventService.getEvent(req.user.userId, eventId);
@@ -270,7 +286,8 @@ export class EventController {
   static async deleteEvent(req: Request, res: Response) {
     try {
       if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
-      const eventId = parseInt(req.params.id);
+      const eventId = parseId(req.params.id);
+      if (!eventId) return res.status(400).json({ error: 'Invalid event ID' });
       const success = EventService.deleteEvent(req.user.userId, eventId);
       if (!success) return res.status(404).json({ error: 'Event not found' });
       res.json({ success: true });
@@ -283,9 +300,11 @@ export class EventController {
   static async linkContact(req: Request, res: Response) {
     try {
       if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
-      const eventId = parseInt(req.params.id);
+      const eventId = parseId(req.params.id);
+      if (!eventId) return res.status(400).json({ error: 'Invalid event ID' });
       const { contact_id, role } = req.body;
-      const linkId = EventService.linkContactToEvent(eventId, contact_id, role);
+      const linkId = EventService.linkContactToEvent(req.user.userId, eventId, contact_id, role);
+      if (linkId === null) return res.status(404).json({ error: 'Event or contact not found' });
       res.json({ id: linkId });
     } catch (error) {
       logger.error('Link contact error:', error);
@@ -296,9 +315,10 @@ export class EventController {
   static async updateContactRole(req: Request, res: Response) {
     try {
       if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
-      const contactEventId = parseInt(req.params.contactEventId);
+      const contactEventId = parseId(req.params.contactEventId);
+      if (!contactEventId) return res.status(400).json({ error: 'Invalid ID' });
       const { role } = req.body;
-      const success = EventService.updateContactEventRole(contactEventId, role);
+      const success = EventService.updateContactEventRole(req.user.userId, contactEventId, role);
       if (!success) return res.status(404).json({ error: 'Link not found' });
       res.json({ success: true });
     } catch (error) {
@@ -310,8 +330,9 @@ export class EventController {
   static async unlinkContact(req: Request, res: Response) {
     try {
       if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
-      const contactEventId = parseInt(req.params.contactEventId);
-      const success = EventService.unlinkContactFromEvent(contactEventId);
+      const contactEventId = parseId(req.params.contactEventId);
+      if (!contactEventId) return res.status(400).json({ error: 'Invalid ID' });
+      const success = EventService.unlinkContactFromEvent(req.user.userId, contactEventId);
       if (!success) return res.status(404).json({ error: 'Link not found' });
       res.json({ success: true });
     } catch (error) {
@@ -323,8 +344,9 @@ export class EventController {
   static async getContactEvents(req: Request, res: Response) {
     try {
       if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
-      const contactId = parseInt(req.params.id);
-      const events = EventService.getContactEvents(contactId);
+      const contactId = parseId(req.params.id);
+      if (!contactId) return res.status(400).json({ error: 'Invalid contact ID' });
+      const events = EventService.getContactEvents(req.user.userId, contactId);
       res.json(events);
     } catch (error) {
       logger.error('Get contact events error:', error);
@@ -380,7 +402,8 @@ export class RecycleBinController {
   static async restoreContact(req: Request, res: Response) {
     try {
       if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
-      const contactId = parseInt(req.params.id);
+      const contactId = parseId(req.params.id);
+      if (!contactId) return res.status(400).json({ error: 'Invalid contact ID' });
       const success = RecycleBinService.restoreContact(req.user.userId, contactId);
       if (!success) return res.status(404).json({ error: 'Contact not found' });
       res.json({ success: true });
@@ -393,7 +416,8 @@ export class RecycleBinController {
   static async permanentlyDelete(req: Request, res: Response) {
     try {
       if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
-      const contactId = parseInt(req.params.id);
+      const contactId = parseId(req.params.id);
+      if (!contactId) return res.status(400).json({ error: 'Invalid contact ID' });
       const success = RecycleBinService.permanentlyDeleteContact(req.user.userId, contactId);
       if (!success) return res.status(404).json({ error: 'Contact not found' });
       res.json({ success: true });

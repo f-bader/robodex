@@ -11,19 +11,7 @@ export const apiClient = axios.create({
   },
 });
 
-// Request interceptor to add auth token
-apiClient.interceptors.request.use(
-  (config) => {
-    const token = localStorage.getItem('authToken');
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-    return config;
-  },
-  (error) => Promise.reject(error)
-);
-
-// Response interceptor to handle IP changes and token refresh
+// Response interceptor to handle IP changes and auth errors
 apiClient.interceptors.response.use(
   (response) => {
     return response;
@@ -32,15 +20,12 @@ apiClient.interceptors.response.use(
     
     // Handle IP address change
     if (error.response?.data?.code === 'IP_CHANGED') {
-      // Clear auth token and redirect to login
-      localStorage.removeItem('authToken');
       window.location.href = '/login?reason=ip_changed';
       return Promise.reject(error);
     }
 
     // Handle unauthorized (401)
     if (error.response?.status === 401 && !AUTH_BYPASS) {
-      localStorage.removeItem('authToken');
       if (window.location.pathname !== '/login' && window.location.pathname !== '/setup') {
         window.location.href = '/login';
       }

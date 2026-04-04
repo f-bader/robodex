@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  backend-tests:
+    name: Backend Tests (Node ${{ matrix.node-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [22, 24]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Cache backend npm dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            backend/node_modules
+            shared/node_modules
+          key: backend-npm-node${{ matrix.node-version }}-${{ hashFiles('backend/package-lock.json', 'shared/package-lock.json') }}
+          restore-keys: |
+            backend-npm-node${{ matrix.node-version }}-
+
+      - name: Install shared dependencies
+        working-directory: shared
+        run: npm ci
+
+      - name: Build shared types
+        working-directory: shared
+        run: npm run build
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci
+
+      - name: Build backend
+        working-directory: backend
+        run: npm run build
+
+      - name: Run backend tests
+        working-directory: backend
+        run: npm test
+
+  frontend-build:
+    name: Frontend Build (Node ${{ matrix.node-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [22, 24]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Cache frontend npm dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            frontend/node_modules
+            shared/node_modules
+          key: frontend-npm-node${{ matrix.node-version }}-${{ hashFiles('frontend/package-lock.json', 'shared/package-lock.json') }}
+          restore-keys: |
+            frontend-npm-node${{ matrix.node-version }}-
+
+      - name: Install shared dependencies
+        working-directory: shared
+        run: npm ci
+
+      - name: Build shared types
+        working-directory: shared
+        run: npm run build
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Lint frontend
+        working-directory: frontend
+        run: npm run lint
+
+      - name: Build frontend
+        working-directory: frontend
+        run: npm run build

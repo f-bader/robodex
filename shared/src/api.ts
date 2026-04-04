@@ -19,7 +19,6 @@ export interface SetupPasswordRequest {
 export interface SetupPasswordResponse {
   success: boolean;
   user_id: number;
-  token: string;
 }
 
 export interface SetupStatusResponse {
@@ -28,7 +27,11 @@ export interface SetupStatusResponse {
 }
 
 export interface LoginResponse {
-  token: string;
+  success: boolean;
+  user?: {
+    id: number;
+    username: string;
+  };
 }
 
 export interface PasskeyOptionsResponse {

@@ -5,6 +5,7 @@ import fs from 'fs';
 import crypto from 'crypto';
 import sharp from 'sharp';
 import { ContactService } from '../services/contact.service';
+import { parseId } from '../utils/validation';
 import logger from '../utils/logger';
 
 const UPLOADS_DIR = path.resolve(__dirname, '../../../uploads');
@@ -133,7 +134,11 @@ export class PhotoController {
         return res.status(400).json({ error: 'Invalid image file' });
       }
 
-      const contactId = parseInt(req.params.id);
+      const contactId = parseId(req.params.id);
+      if (!contactId) {
+        if (req.file) fs.unlinkSync(req.file.path);
+        return res.status(400).json({ error: 'Invalid contact ID' });
+      }
       const photoPath = `/photos/${req.file.filename}`;
 
       // Get current contact to delete old photo
@@ -168,7 +173,8 @@ export class PhotoController {
         return res.status(401).json({ error: 'Not authenticated' });
       }
 
-      const contactId = parseInt(req.params.id);
+      const contactId = parseId(req.params.id);
+      if (!contactId) return res.status(400).json({ error: 'Invalid contact ID' });
       const contact = ContactService.getContact(req.user.userId, contactId);
 
       if (!contact) {

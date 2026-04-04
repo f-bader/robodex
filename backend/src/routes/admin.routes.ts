@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import { BackupController, SettingsController } from '../controllers/admin.controllers';
 import { authenticateRequest } from '../middleware/auth';
+import { validateRequest } from '../middleware/errors';
+import * as v from '../utils/validators';
 
 export const backupRoutes = Router();
 backupRoutes.use(authenticateRequest);
@@ -12,4 +14,4 @@ backupRoutes.delete('/:id', BackupController.deleteBackup);
 export const settingsRoutes = Router();
 settingsRoutes.use(authenticateRequest);
 settingsRoutes.get('/', SettingsController.getSettings);
-settingsRoutes.put('/', SettingsController.updateSettings);
+settingsRoutes.put('/', v.updateSettings, validateRequest, SettingsController.updateSettings);

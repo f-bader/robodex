@@ -31,8 +31,8 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      const response = await authApi.loginWithPasskey();
-      login(response.token);
+      await authApi.loginWithPasskey();
+      login();
       navigate('/');
     } catch (err: unknown) {
       const error = err as { name?: string; response?: { data?: { error?: string } } };

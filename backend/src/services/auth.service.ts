@@ -20,8 +20,27 @@ const RP_NAME = 'Robodex';
 const RP_ID = process.env.RP_ID || 'localhost';
 const ORIGIN = process.env.ORIGIN || `http://localhost:${config.port}`;
 
-// In-memory challenge storage (use Redis in production)
-const challengeStore = new Map<string, string>();
+// In-memory challenge storage with TTL (5 minute expiry)
+const CHALLENGE_TTL_MS = 5 * 60 * 1000;
+const challengeStore = new Map<string, { challenge: string; expiresAt: number }>();
+
+function setChallenge(key: string, challenge: string): void {
+  challengeStore.set(key, { challenge, expiresAt: Date.now() + CHALLENGE_TTL_MS });
+}
+
+function getChallenge(key: string): string | undefined {
+  const entry = challengeStore.get(key);
+  if (!entry) return undefined;
+  if (Date.now() > entry.expiresAt) {
+    challengeStore.delete(key);
+    return undefined;
+  }
+  return entry.challenge;
+}
+
+function deleteChallenge(key: string): void {
+  challengeStore.delete(key);
+}
 
 export class AuthService {
   /**
@@ -109,9 +128,7 @@ export class AuthService {
 
       // Store challenge for verification
       const challengeKey = `reg_${userId}`;
-      logger.info(`Generated options, challenge type: ${typeof options.challenge}, value: ${JSON.stringify(options.challenge)}`);
-      challengeStore.set(challengeKey, options.challenge);
-      logger.info(`Stored challenge with key: ${challengeKey}`);
+      setChallenge(challengeKey, options.challenge);
 
       return options;
     } catch (error) {
@@ -131,12 +148,10 @@ export class AuthService {
     const db = getDatabase();
 
     // Get stored challenge
-    const expectedChallenge = challengeStore.get(`reg_${userId}`);
-    logger.info(`Looking for challenge with key: reg_${userId}, found: ${!!expectedChallenge}`);
-    logger.info(`Challenge store keys: ${Array.from(challengeStore.keys()).join(', ')}`);
+    const expectedChallenge = getChallenge(`reg_${userId}`);
     
     if (!expectedChallenge) {
-      throw new Error(`Challenge not found or expired for user ${userId}`);
+      throw new Error('Challenge not found or expired');
     }
 
     const verification = await verifyRegistrationResponse({
@@ -151,7 +166,7 @@ export class AuthService {
     }
 
     // Clear the challenge after successful verification
-    challengeStore.delete(`reg_${userId}`);
+    deleteChallenge(`reg_${userId}`);
 
     const { credential: registeredCredential } = verification.registrationInfo;
 
@@ -187,7 +202,7 @@ export class AuthService {
     });
 
     // Store challenge with special key for login
-    challengeStore.set('auth_login', options.challenge);
+    setChallenge('auth_login', options.challenge);
 
     return options;
   }
@@ -202,7 +217,7 @@ export class AuthService {
     const db = getDatabase();
 
     // Get stored challenge
-    const expectedChallenge = challengeStore.get('auth_login');
+    const expectedChallenge = getChallenge('auth_login');
     if (!expectedChallenge) {
       throw new Error('Challenge not found or expired');
     }
@@ -234,7 +249,7 @@ export class AuthService {
     }
 
     // Clear challenge after successful verification
-    challengeStore.delete('auth_login');
+    deleteChallenge('auth_login');
 
     // Update counter
     db.prepare(

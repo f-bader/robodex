@@ -1,5 +1,6 @@
 import { Request } from 'express';
 import crypto from 'crypto';
+import config from '../config';
 
 /**
  * Extract client IP address from request
@@ -24,11 +25,12 @@ export function getClientIP(req: Request): string {
 }
 
 /**
- * Hash IP address with SHA256
- * Used for privacy-preserving IP storage
+ * Hash IP address with HMAC-SHA256 using jwtSecret as key.
+ * Salted to prevent rainbow table attacks on IP space.
+ * Note: Changing the secret invalidates existing session IP hashes.
  */
 export function hashIP(ip: string): string {
-  return crypto.createHash('sha256').update(ip).digest('hex');
+  return crypto.createHmac('sha256', config.jwtSecret).update(ip).digest('hex');
 }
 
 /**

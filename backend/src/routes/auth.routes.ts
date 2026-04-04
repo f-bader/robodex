@@ -1,19 +1,21 @@
 import { Router } from 'express';
 import { AuthController } from '../controllers/auth.controller';
 import { authenticateRequest } from '../middleware/auth';
+import { validateRequest } from '../middleware/errors';
+import * as v from '../utils/validators';
 
 const router = Router();
 
 // Setup wizard endpoints (no auth required)
 router.get('/setup/init', AuthController.checkSetup);
-router.post('/setup/password', AuthController.setupPassword);
-router.post('/setup/passkey/options', AuthController.generatePasskeyOptions);
-router.post('/setup/passkey/verify', AuthController.verifyPasskeyRegistration);
-router.post('/setup/email', AuthController.setupEmail);
+router.post('/setup/password', v.setupPassword, validateRequest, AuthController.setupPassword);
+router.post('/setup/passkey/options', v.setupPasskeyOptions, validateRequest, AuthController.generatePasskeyOptions);
+router.post('/setup/passkey/verify', v.setupPasskeyVerify, validateRequest, AuthController.verifyPasskeyRegistration);
+router.post('/setup/email', v.setupEmail, validateRequest, AuthController.setupEmail);
 
 // Login endpoints (no auth required)
 router.post('/login/passkey/options', AuthController.generateLoginOptions);
-router.post('/login/passkey/verify', AuthController.verifyLogin);
+router.post('/login/passkey/verify', v.loginVerify, validateRequest, AuthController.verifyLogin);
 
 // Authenticated endpoints
 router.get('/me', authenticateRequest, AuthController.getMe);
@@ -27,7 +29,7 @@ router.post('/sessions/revoke-others', authenticateRequest, AuthController.revok
 // Passkey management
 router.get('/passkeys', authenticateRequest, AuthController.getPasskeys);
 router.post('/passkeys/register/options', authenticateRequest, AuthController.generatePasskeyOptionsAuth);
-router.post('/passkeys/register/verify', authenticateRequest, AuthController.addPasskey);
+router.post('/passkeys/register/verify', authenticateRequest, v.addPasskey, validateRequest, AuthController.addPasskey);
 router.delete('/passkeys/:id', authenticateRequest, AuthController.deletePasskey);
 
 export default router;

@@ -2,37 +2,39 @@ import { Router } from 'express';
 import { TagController, AttributeController, NoteController, EventController, DashboardController, RecycleBinController } from '../controllers/feature.controllers';
 import { PhotoController } from '../controllers/photo.controller';
 import { authenticateRequest } from '../middleware/auth';
+import { validateRequest } from '../middleware/errors';
+import * as v from '../utils/validators';
 
 // Tags routes
 export const tagRoutes = Router();
 tagRoutes.use(authenticateRequest);
 tagRoutes.get('/', TagController.getTags);
-tagRoutes.post('/', TagController.createTag);
-tagRoutes.put('/:id', TagController.updateTag);
+tagRoutes.post('/', v.createTag, validateRequest, TagController.createTag);
+tagRoutes.put('/:id', v.updateTag, validateRequest, TagController.updateTag);
 tagRoutes.delete('/:id', TagController.deleteTag);
 
 // Attributes routes
 export const attributeRoutes = Router();
 attributeRoutes.use(authenticateRequest);
 attributeRoutes.get('/', AttributeController.getAttributes);
-attributeRoutes.post('/', AttributeController.createAttribute);
-attributeRoutes.put('/:id', AttributeController.updateAttribute);
+attributeRoutes.post('/', v.createAttribute, validateRequest, AttributeController.createAttribute);
+attributeRoutes.put('/:id', v.updateAttribute, validateRequest, AttributeController.updateAttribute);
 attributeRoutes.delete('/:id', AttributeController.deleteAttribute);
 
 // Notes routes (nested under contacts)
 export const noteRoutes = Router();
 noteRoutes.use(authenticateRequest);
 noteRoutes.get('/:id/notes', NoteController.getNotes);
-noteRoutes.post('/:id/notes', NoteController.createNote);
-noteRoutes.put('/:id/notes/:noteId', NoteController.updateNote);
+noteRoutes.post('/:id/notes', v.createNote, validateRequest, NoteController.createNote);
+noteRoutes.put('/:id/notes/:noteId', v.updateNote, validateRequest, NoteController.updateNote);
 noteRoutes.delete('/:id/notes/:noteId', NoteController.deleteNote);
 
 // Contact tags/attributes routes
 export const contactRelationRoutes = Router();
 contactRelationRoutes.use(authenticateRequest);
-contactRelationRoutes.post('/:id/tags', TagController.addTagToContact);
+contactRelationRoutes.post('/:id/tags', v.addTagToContact, validateRequest, TagController.addTagToContact);
 contactRelationRoutes.delete('/:id/tags/:tagId', TagController.removeTagFromContact);
-contactRelationRoutes.post('/:id/attributes', AttributeController.addAttributeToContact);
+contactRelationRoutes.post('/:id/attributes', v.addAttributeToContact, validateRequest, AttributeController.addAttributeToContact);
 contactRelationRoutes.delete('/:id/attributes/:attributeId', AttributeController.removeAttributeFromContact);
 contactRelationRoutes.get('/:id/events', EventController.getContactEvents);
 
@@ -47,11 +49,11 @@ export const eventRoutes = Router();
 eventRoutes.use(authenticateRequest);
 eventRoutes.get('/', EventController.getEvents);
 eventRoutes.get('/:id', EventController.getEvent);
-eventRoutes.post('/', EventController.createEvent);
-eventRoutes.put('/:id', EventController.updateEvent);
+eventRoutes.post('/', v.createEvent, validateRequest, EventController.createEvent);
+eventRoutes.put('/:id', v.updateEvent, validateRequest, EventController.updateEvent);
 eventRoutes.delete('/:id', EventController.deleteEvent);
-eventRoutes.post('/:id/contacts', EventController.linkContact);
-eventRoutes.put('/:id/contacts/:contactEventId', EventController.updateContactRole);
+eventRoutes.post('/:id/contacts', v.linkContact, validateRequest, EventController.linkContact);
+eventRoutes.put('/:id/contacts/:contactEventId', v.updateContactRole, validateRequest, EventController.updateContactRole);
 eventRoutes.delete('/:id/contacts/:contactEventId', EventController.unlinkContact);
 
 // Dashboard routes

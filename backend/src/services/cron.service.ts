@@ -1,5 +1,5 @@
 import cron from 'node-cron';
-import { execSync } from 'child_process';
+import { execFileSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import config from '../config';
@@ -81,7 +81,7 @@ export class CronService {
         // Windows: Use a different approach or skip compression
         logger.warn('Tar compression not available on Windows, keeping uncompressed backup');
       } else {
-        execSync(`tar -czf ${tarPath} -C ${backupDir} ${backupName}`);
+        execFileSync('tar', ['-czf', tarPath, '-C', backupDir, backupName]);
         fs.rmSync(backupPath, { recursive: true, force: true });
       }
 

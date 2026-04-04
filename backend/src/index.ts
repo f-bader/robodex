@@ -5,11 +5,13 @@ import compression from 'compression';
 import cookieParser from 'cookie-parser';
 import rateLimit from 'express-rate-limit';
 import path from 'path';
+import fs from 'fs';
 import config from './config';
 import logger from './utils/logger';
 import { initDatabase } from './models/database';
 import { runMigrations } from './migrations/migrate';
 import { errorHandler, notFoundHandler } from './middleware/errors';
+import { authenticateRequest } from './middleware/auth';
 import { CronService } from './services/cron.service';
 import authRoutes from './routes/auth.routes';
 import contactRoutes from './routes/contact.routes';
@@ -24,8 +26,25 @@ if (config.trustProxy) {
 }
 
 // Security middleware
+const isProduction = config.nodeEnv === 'production';
 app.use(helmet({
-  contentSecurityPolicy: false, // Disable for development, configure for production
+  contentSecurityPolicy: isProduction ? {
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'"],
+      styleSrc: ["'self'", "'unsafe-inline'"],
+      imgSrc: ["'self'", "data:", "blob:"],
+      connectSrc: ["'self'"],
+      fontSrc: ["'self'"],
+      objectSrc: ["'none'"],
+      frameAncestors: ["'none'"],
+    },
+  } : false,
+  hsts: isProduction ? {
+    maxAge: 31536000,
+    includeSubDomains: true,
+    preload: true,
+  } : false,
 }));
 
 // CORS
@@ -70,8 +89,24 @@ app.use('/api/recycle-bin', recycleBinRoutes);
 app.use('/api/settings', settingsRoutes);
 app.use('/api/backups', backupRoutes);
 
-// Serve uploaded photos
-app.use('/api/photos', express.static(path.join(__dirname, '../../uploads/photos')));
+// Serve uploaded photos through authenticated handler
+const PHOTOS_DIR = path.resolve(__dirname, '../../uploads/photos');
+app.get('/api/photos/:filename', authenticateRequest, (req, res) => {
+  const { filename } = req.params;
+  // Only allow safe filenames (alphanumeric, underscores, hyphens, dots)
+  if (!/^[\w.-]+$/.test(filename)) {
+    return res.status(400).json({ error: 'Invalid filename' });
+  }
+  const filePath = path.join(PHOTOS_DIR, filename);
+  // Verify resolved path stays within PHOTOS_DIR
+  if (!filePath.startsWith(PHOTOS_DIR + path.sep)) {
+    return res.status(400).json({ error: 'Invalid filename' });
+  }
+  if (!fs.existsSync(filePath)) {
+    return res.status(404).json({ error: 'Photo not found' });
+  }
+  res.sendFile(filePath);
+});
 
 // Serve frontend in production
 if (config.nodeEnv === 'production') {

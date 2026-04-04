@@ -56,4 +56,9 @@ if (!config.jwtSecret) {
   process.exit(1);
 }
 
+if (config.authBypass && config.nodeEnv === 'production') {
+  console.error('ERROR: AUTH_BYPASS must not be enabled in production');
+  process.exit(1);
+}
+
 export default config;

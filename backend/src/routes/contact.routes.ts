@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import { ContactController } from '../controllers/contact.controller';
 import { authenticateRequest } from '../middleware/auth';
+import { validateRequest } from '../middleware/errors';
+import * as v from '../utils/validators';
 
 const router = Router();
 
@@ -8,12 +10,12 @@ const router = Router();
 router.use(authenticateRequest);
 
 router.get('/', ContactController.getContacts);
-router.get('/search', ContactController.searchContacts);
+router.get('/search', v.searchContacts, validateRequest, ContactController.searchContacts);
 router.get('/companies', ContactController.getCompanies);
-router.post('/import', ContactController.importContacts);
+router.post('/import', v.importContacts, validateRequest, ContactController.importContacts);
 router.get('/:id', ContactController.getContact);
-router.post('/', ContactController.createContact);
-router.put('/:id', ContactController.updateContact);
+router.post('/', v.createContact, validateRequest, ContactController.createContact);
+router.put('/:id', v.updateContact, validateRequest, ContactController.updateContact);
 router.delete('/:id', ContactController.deleteContact);
 
 export default router;

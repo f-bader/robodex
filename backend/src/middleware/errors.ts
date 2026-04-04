@@ -28,7 +28,11 @@ export function errorHandler(
   });
 
   const statusCode = err.statusCode || 500;
-  const message = err.message || 'Internal server error';
+
+  // Never expose raw error messages for 500 errors in production
+  const message = statusCode < 500
+    ? (err.message || 'Bad request')
+    : 'Internal server error';
 
   res.status(statusCode).json({
     error: message,
@@ -41,6 +45,5 @@ export function notFoundHandler(req: Request, res: Response) {
   res.status(404).json({
     error: 'Resource not found',
     code: 'NOT_FOUND',
-    path: req.path,
   });
 }

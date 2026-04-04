@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { BackupService } from '../services/cron.service';
 import { getDatabase } from '../models/database';
+import { parseId } from '../utils/validation';
 import logger from '../utils/logger';
 
 export class BackupController {
@@ -29,7 +30,8 @@ export class BackupController {
   static async downloadBackup(req: Request, res: Response) {
     try {
       if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
-      const backupId = parseInt(req.params.id);
+      const backupId = parseId(req.params.id);
+      if (!backupId) return res.status(400).json({ error: 'Invalid backup ID' });
       const backupPath = BackupService.getBackupPath(backupId);
 
       if (!backupPath) {
@@ -46,7 +48,8 @@ export class BackupController {
   static async deleteBackup(req: Request, res: Response) {
     try {
       if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
-      const backupId = parseInt(req.params.id);
+      const backupId = parseId(req.params.id);
+      if (!backupId) return res.status(400).json({ error: 'Invalid backup ID' });
       const success = BackupService.deleteBackup(backupId);
 
       if (!success) {
@@ -66,7 +69,11 @@ export class SettingsController {
     try {
       if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
       const db = getDatabase();
-      const settings = db.prepare('SELECT * FROM settings WHERE user_id = ?').get(req.user.userId);
+      const settings = db.prepare('SELECT * FROM settings WHERE user_id = ?').get(req.user.userId) as any;
+      if (settings && settings.smtp_password) {
+        // Mask the SMTP password in API responses
+        settings.smtp_password = '********';
+      }
       res.json({ settings });
     } catch (error) {
       logger.error('Get settings error:', error);

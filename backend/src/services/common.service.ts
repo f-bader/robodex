@@ -52,8 +52,11 @@ export class TagService {
     return result.changes > 0;
   }
 
-  static addTagToContact(contactId: number, tagId: number) {
+  static addTagToContact(userId: number, contactId: number, tagId: number) {
     const db = getDatabase();
+    // Verify contact belongs to user
+    const contact = db.prepare('SELECT id FROM contacts WHERE id = ? AND user_id = ? AND deleted_at IS NULL').get(contactId, userId);
+    if (!contact) return false;
     try {
       db.prepare('INSERT INTO contact_tags (contact_id, tag_id) VALUES (?, ?)').run(contactId, tagId);
       return true;
@@ -62,8 +65,11 @@ export class TagService {
     }
   }
 
-  static removeTagFromContact(contactId: number, tagId: number) {
+  static removeTagFromContact(userId: number, contactId: number, tagId: number) {
     const db = getDatabase();
+    // Verify contact belongs to user
+    const contact = db.prepare('SELECT id FROM contacts WHERE id = ? AND user_id = ? AND deleted_at IS NULL').get(contactId, userId);
+    if (!contact) return false;
     const result = db
       .prepare('DELETE FROM contact_tags WHERE contact_id = ? AND tag_id = ?')
       .run(contactId, tagId);
@@ -139,8 +145,11 @@ export class AttributeService {
     return result.changes > 0;
   }
 
-  static addAttributeToContact(contactId: number, attributeId: number) {
+  static addAttributeToContact(userId: number, contactId: number, attributeId: number) {
     const db = getDatabase();
+    // Verify contact belongs to user
+    const contact = db.prepare('SELECT id FROM contacts WHERE id = ? AND user_id = ? AND deleted_at IS NULL').get(contactId, userId);
+    if (!contact) return false;
     try {
       db.prepare('INSERT INTO contact_attributes (contact_id, attribute_id) VALUES (?, ?)').run(
         contactId,
@@ -152,8 +161,11 @@ export class AttributeService {
     }
   }
 
-  static removeAttributeFromContact(contactId: number, attributeId: number) {
+  static removeAttributeFromContact(userId: number, contactId: number, attributeId: number) {
     const db = getDatabase();
+    // Verify contact belongs to user
+    const contact = db.prepare('SELECT id FROM contacts WHERE id = ? AND user_id = ? AND deleted_at IS NULL').get(contactId, userId);
+    if (!contact) return false;
     const result = db
       .prepare('DELETE FROM contact_attributes WHERE contact_id = ? AND attribute_id = ?')
       .run(contactId, attributeId);
@@ -162,15 +174,21 @@ export class AttributeService {
 }
 
 export class NoteService {
-  static getNotes(contactId: number) {
+  static getNotes(userId: number, contactId: number) {
     const db = getDatabase();
+    // Verify contact belongs to user
+    const contact = db.prepare('SELECT id FROM contacts WHERE id = ? AND user_id = ? AND deleted_at IS NULL').get(contactId, userId);
+    if (!contact) return [];
     return db
       .prepare('SELECT * FROM notes WHERE contact_id = ? ORDER BY note_date DESC, created_at DESC')
       .all(contactId);
   }
 
-  static createNote(contactId: number, content: string, noteDate?: string) {
+  static createNote(userId: number, contactId: number, content: string, noteDate?: string) {
     const db = getDatabase();
+    // Verify contact belongs to user
+    const contact = db.prepare('SELECT id FROM contacts WHERE id = ? AND user_id = ? AND deleted_at IS NULL').get(contactId, userId);
+    if (!contact) return null;
     const date = noteDate || new Date().toISOString().split('T')[0];
     const result = db
       .prepare('INSERT INTO notes (contact_id, content, note_date) VALUES (?, ?, ?)')
@@ -178,8 +196,14 @@ export class NoteService {
     return result.lastInsertRowid as number;
   }
 
-  static updateNote(noteId: number, content?: string, noteDate?: string) {
+  static updateNote(userId: number, noteId: number, content?: string, noteDate?: string) {
     const db = getDatabase();
+    // Verify note belongs to a contact owned by user
+    const note = db.prepare(
+      'SELECT n.id FROM notes n JOIN contacts c ON n.contact_id = c.id WHERE n.id = ? AND c.user_id = ?'
+    ).get(noteId, userId);
+    if (!note) return false;
+
     const fields: string[] = [];
     const values: any[] = [];
 
@@ -201,8 +225,13 @@ export class NoteService {
     return result.changes > 0;
   }
 
-  static deleteNote(noteId: number) {
+  static deleteNote(userId: number, noteId: number) {
     const db = getDatabase();
+    // Verify note belongs to a contact owned by user
+    const note = db.prepare(
+      'SELECT n.id FROM notes n JOIN contacts c ON n.contact_id = c.id WHERE n.id = ? AND c.user_id = ?'
+    ).get(noteId, userId);
+    if (!note) return false;
     const result = db.prepare('DELETE FROM notes WHERE id = ?').run(noteId);
     return result.changes > 0;
   }

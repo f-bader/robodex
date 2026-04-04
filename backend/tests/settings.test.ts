@@ -83,7 +83,7 @@ describe('Settings API', () => {
       expect(s.smtp_host).toBe('smtp.example.com');
       expect(s.smtp_port).toBe(465);
       expect(s.smtp_user).toBe('alerts@example.com');
-      expect(s.smtp_password).toBe('secret');
+      expect(s.smtp_password).toBe('********'); // Masked in API response (M6)
       expect(s.smtp_from).toBe('noreply@example.com');
     });
   });

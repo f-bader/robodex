@@ -34,8 +34,8 @@ export default function SetupPage() {
     e.preventDefault();
     setError('');
 
-    if (password.length < 8) {
-      setError('Password must be at least 8 characters');
+    if (password.length < 12) {
+      setError('Password must be at least 12 characters');
       return;
     }
 
@@ -48,7 +48,7 @@ export default function SetupPage() {
     try {
       const response = await authApi.setupPassword(password);
       setUserId(response.user_id);
-      login(response.token);
+      login();
       setCurrentStep('passkey');
     } catch (err: unknown) {
       const error = err as { response?: { data?: { error?: string } } };
@@ -144,7 +144,7 @@ export default function SetupPage() {
                   type="password"
                   value={password}
                   onChange={(e) => setPassword((e.target as HTMLInputElement).value)}
-                  placeholder="Enter password (min 8 characters)"
+                  placeholder="Enter password (min 12 characters)"
                   required
                 />
                 <TextField

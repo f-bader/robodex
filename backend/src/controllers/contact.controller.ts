@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { ContactService } from '../services/contact.service';
 import { TagService } from '../services/common.service';
 import { downloadAndSavePhoto } from '../utils/photo-download';
+import { parseId } from '../utils/validation';
 import logger from '../utils/logger';
 import type { ImportContactItem, ImportContactsResponse } from '@robodex/shared';
 
@@ -32,7 +33,8 @@ export class ContactController {
         return res.status(401).json({ error: 'Not authenticated' });
       }
 
-      const contactId = parseInt(req.params.id);
+      const contactId = parseId(req.params.id);
+      if (!contactId) return res.status(400).json({ error: 'Invalid contact ID' });
       const contact = ContactService.getContact(req.user.userId, contactId);
 
       if (!contact) {
@@ -80,7 +82,8 @@ export class ContactController {
         return res.status(401).json({ error: 'Not authenticated' });
       }
 
-      const contactId = parseInt(req.params.id);
+      const contactId = parseId(req.params.id);
+      if (!contactId) return res.status(400).json({ error: 'Invalid contact ID' });
       // Strip photo_path -- it must only be set via the photo upload/delete endpoints
       const { photo_path: _photo, ...updateData } = req.body;
       const success = ContactService.updateContact(req.user.userId, contactId, updateData);
@@ -106,7 +109,8 @@ export class ContactController {
         return res.status(401).json({ error: 'Not authenticated' });
       }
 
-      const contactId = parseInt(req.params.id);
+      const contactId = parseId(req.params.id);
+      if (!contactId) return res.status(400).json({ error: 'Invalid contact ID' });
       const success = ContactService.deleteContact(req.user.userId, contactId);
 
       if (!success) {

@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { AuthService } from '../services/auth.service';
+import { parseId } from '../utils/validation';
 import logger from '../utils/logger';
 
 export class AuthController {
@@ -31,6 +32,10 @@ export class AuthController {
         return res.status(400).json({ error: 'Password required' });
       }
 
+      if (typeof password !== 'string' || password.length < 12) {
+        return res.status(400).json({ error: 'Password must be at least 12 characters' });
+      }
+
       if (AuthService.hasUser()) {
         return res.status(400).json({ error: 'User already exists' });
       }
@@ -42,10 +47,17 @@ export class AuthController {
       // Create session and generate token for the setup process
       const token = await AuthService.createSession(userId, req);
 
+      // Set HTTP-only cookie for the setup flow
+      res.cookie('token', token, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'strict',
+        maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+      });
+
       res.json({
         success: true,
         user_id: userId,
-        token,
       });
     } catch (error) {
       logger.error('Setup password error:', error);
@@ -58,6 +70,11 @@ export class AuthController {
    */
   static async generatePasskeyOptions(req: Request, res: Response) {
     try {
+      // Block if setup is already complete (passkey registered)
+      if (AuthService.isSetupComplete()) {
+        return res.status(403).json({ error: 'Setup already complete' });
+      }
+
       const { user_id } = req.body;
 
       if (!user_id) {
@@ -78,6 +95,11 @@ export class AuthController {
    */
   static async verifyPasskeyRegistration(req: Request, res: Response) {
     try {
+      // Block if setup is already complete (passkey registered)
+      if (AuthService.isSetupComplete()) {
+        return res.status(403).json({ error: 'Setup already complete' });
+      }
+
       const { user_id, credential, device_name } = req.body;
 
       if (!user_id || !credential) {
@@ -96,7 +118,7 @@ export class AuthController {
       });
     } catch (error: any) {
       logger.error('Verify passkey registration error:', error);
-      res.status(400).json({ error: error.message || 'Failed to verify passkey' });
+      res.status(400).json({ error: 'Failed to verify passkey' });
     }
   }
 
@@ -105,6 +127,11 @@ export class AuthController {
    */
   static async setupEmail(req: Request, res: Response) {
     try {
+      // Block if setup is already complete (passkey registered)
+      if (AuthService.isSetupComplete()) {
+        return res.status(403).json({ error: 'Setup already complete' });
+      }
+
       const { user_id, ...settings } = req.body;
 
       if (!user_id) {
@@ -159,7 +186,6 @@ export class AuthController {
 
       res.json({
         success: true,
-        token,
         user: {
           id: user.id,
           username: user.username,
@@ -167,7 +193,7 @@ export class AuthController {
       });
     } catch (error: any) {
       logger.error('Verify login error:', error);
-      res.status(401).json({ error: error.message || 'Authentication failed' });
+      res.status(401).json({ error: 'Authentication failed' });
     }
   }
 
@@ -236,7 +262,8 @@ export class AuthController {
         return res.status(401).json({ error: 'Not authenticated' });
       }
 
-      const sessionId = parseInt(req.params.id);
+      const sessionId = parseId(req.params.id);
+      if (!sessionId) return res.status(400).json({ error: 'Invalid session ID' });
       const success = AuthService.revokeSession(req.user.userId, sessionId);
 
       if (!success) {
@@ -336,7 +363,7 @@ export class AuthController {
       });
     } catch (error: any) {
       logger.error('Add passkey error:', error);
-      res.status(400).json({ error: error.message || 'Failed to add passkey' });
+      res.status(400).json({ error: 'Failed to add passkey' });
     }
   }
 
@@ -349,7 +376,8 @@ export class AuthController {
         return res.status(401).json({ error: 'Not authenticated' });
       }
 
-      const passkeyId = parseInt(req.params.id);
+      const passkeyId = parseId(req.params.id);
+      if (!passkeyId) return res.status(400).json({ error: 'Invalid passkey ID' });
       const success = AuthService.deletePasskey(req.user.userId, passkeyId);
 
       if (!success) {

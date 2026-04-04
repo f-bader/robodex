@@ -165,7 +165,8 @@ export default function ImportContactsPage() {
 
     try {
       // Strip internal fields before sending
-      const payload = selected.map(({ _rowIndex: _, _selected: __, ...rest }) => rest);
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const payload = selected.map(({ _rowIndex, _selected, ...rest }) => rest);
       const response = await contactApi.importContacts({ contacts: payload });
       setResult(response);
       setStep('done');

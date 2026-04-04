@@ -53,7 +53,7 @@ npx vitest run tests/contacts.test.ts  # Run a single test file
 
 The backend has a comprehensive API test suite covering all 60 endpoints across 14 test files. Tests use temporary SQLite databases for isolation and run sequentially. See the `backend-testing` skill for full details.
 
-No frontend tests or CI/CD pipelines are configured yet.
+CI runs via GitHub Actions (`.github/workflows/ci.yml`) on all PRs to `main`: backend tests (Vitest) and frontend lint + build. Dependabot is configured (`.github/dependabot.yml`) for automated dependency updates with 1-day minimum release age.
 
 ## Frontend Architecture
 
@@ -227,6 +227,32 @@ See `API_DOCUMENTATION.md` for full spec. Key patterns:
 - Protected routes use `authenticateRequest` middleware
 - User context: `req.user` with `{ userId, username, sessionId }`
 - Single-user app, default username is `'user'`
+
+### Secure Development Rules
+
+These rules MUST be followed when writing or modifying code. They exist to prevent the classes of vulnerabilities found during the security audit (see `SECURITY_PLAN.md`).
+
+1. **SQL injection prevention:** Always use parameterized queries (`?` placeholders) with `better-sqlite3`. Never interpolate user input into SQL strings. Dynamic `UPDATE SET` field lists must only contain hardcoded column name strings (e.g., `fields.push('name = ?')`), never user-supplied values.
+
+2. **Input validation:** Use `express-validator` validation chains on all routes, followed by the `validateRequest` middleware. Validate types, required fields, length limits, and format (email, dates, URLs). Always validate `parseInt()` results for `NaN` using the `parseId()` helper from `utils/validation.ts`.
+
+3. **Authorization (BOLA prevention):** Every service method that operates on a resource (contact, note, event, tag, attribute) MUST verify that the resource belongs to the authenticated `userId`. Always pass `userId` from the controller and include `WHERE user_id = ?` or a JOIN to the owning record in every query. Never operate on resources by ID alone without ownership verification.
+
+4. **Command injection prevention:** Never use `execSync` or `exec` with string interpolation/concatenation. Always use `execFileSync` or `execFile` with argument arrays to avoid shell interpretation.
+
+5. **SSRF prevention:** Before making any server-side HTTP request to a user-provided URL, validate the URL: enforce `http:`/`https:` scheme only, resolve the hostname, and block private/reserved IP ranges (127.0.0.0/8, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, ::1, fd00::/8).
+
+6. **Secret exposure prevention:** Never return passwords or secrets (e.g., SMTP password) in GET API responses -- use masked placeholders. Never return JWT tokens in JSON response bodies -- use httpOnly cookies exclusively. Never store tokens in `localStorage` on the frontend.
+
+7. **Error handling (info leak prevention):** Never expose raw `error.message` from libraries to API clients in production. Return generic messages for 500 errors (e.g., "Internal server error"). Log full error details server-side only. Do not reflect `req.path` or other user input in error responses.
+
+8. **File serving:** Uploaded files (photos, backups) must be served through authenticated route handlers, not `express.static`. Validate filenames against path traversal (reject anything not matching `[\w.-]+`).
+
+9. **Security headers:** Keep `helmet()` enabled with CSP configured for production. Configure HSTS with `maxAge: 31536000`, `includeSubDomains: true`, `preload: true` in production.
+
+10. **Cookie security:** Always set `httpOnly: true` and `sameSite: 'strict'` on auth cookies. Default `secure: true` -- only disable when `NODE_ENV === 'development'`.
+
+11. **Frontend security:** Never use `dangerouslySetInnerHTML`, `innerHTML`, `eval()`, or `new Function()`. Always render user content through React JSX expressions (auto-escaped). Use `withCredentials: true` on axios for cookie-based auth -- do not use `Authorization` headers with tokens from localStorage.
 
 ## Database
 

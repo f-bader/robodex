@@ -6,9 +6,9 @@ const AUTH_BYPASS = import.meta.env.VITE_AUTH_BYPASS === 'true';
 interface AuthContextType {
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (token: string) => void;
+  login: () => void;
   logout: () => Promise<void>;
-  checkAuth: () => boolean;
+  checkAuth: () => Promise<boolean>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -19,14 +19,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (AUTH_BYPASS) return;
-    // Check if user has a token on mount
-    const token = localStorage.getItem('authToken');
-    setIsAuthenticated(!!token);
-    setIsLoading(false);
+    // Check auth status by calling the server (cookie-based)
+    authApi.me()
+      .then(() => setIsAuthenticated(true))
+      .catch(() => setIsAuthenticated(false))
+      .finally(() => setIsLoading(false));
   }, []);
 
-  const login = (token: string) => {
-    localStorage.setItem('authToken', token);
+  const login = () => {
+    // Cookie is already set by the server; just update state
     setIsAuthenticated(true);
   };
 
@@ -36,17 +37,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       console.error('Logout error:', error);
     } finally {
-      localStorage.removeItem('authToken');
       setIsAuthenticated(false);
       window.location.href = '/login';
     }
   };
 
-  const checkAuth = () => {
-    const token = localStorage.getItem('authToken');
-    const authenticated = !!token;
-    setIsAuthenticated(authenticated);
-    return authenticated;
+  const checkAuth = async () => {
+    try {
+      await authApi.me();
+      setIsAuthenticated(true);
+      return true;
+    } catch {
+      setIsAuthenticated(false);
+      return false;
+    }
   };
 
   return (
