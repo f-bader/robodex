@@ -39,6 +39,7 @@ export default function EventDetailPage() {
 
   // Role assignment state for adding new contact
   const [pendingContactId, setPendingContactId] = useState<number | null>(null);
+  const [pendingContactName, setPendingContactName] = useState('');
   const [newContactRole, setNewContactRole] = useState('attendee');
   const [customRole, setCustomRole] = useState('');
 
@@ -113,6 +114,7 @@ export default function EventDetailPage() {
       queryClient.invalidateQueries({ queryKey: ['event', id] });
       queryClient.invalidateQueries({ queryKey: ['events'] });
       setPendingContactId(null);
+      setPendingContactName('');
       setNewContactRole('attendee');
       setCustomRole('');
       showSnackbar({ message: 'Contact linked', type: 'success' });
@@ -185,8 +187,9 @@ export default function EventDetailPage() {
     });
   };
 
-  const handleContactSelected = (contactId: number) => {
+  const handleContactSelected = (contactId: number, contactName: string) => {
     setPendingContactId(contactId);
+    setPendingContactName(contactName);
   };
 
   const handleStartEditRole = (contactEventId: number, currentRole: string) => {
@@ -504,6 +507,7 @@ export default function EventDetailPage() {
                 {/* Pending contact role assignment */}
                 {pendingContactId !== null && (
                   <div className="mt-3 flex items-center gap-3 flex-wrap">
+                    <span className="text-sm font-medium text-on-surface">{pendingContactName}</span>
                     <label className="text-sm font-medium text-on-surface-variant">Role:</label>
                     <select
                       value={newContactRole}
@@ -539,6 +543,7 @@ export default function EventDetailPage() {
                       variant="text"
                       onClick={() => {
                         setPendingContactId(null);
+                        setPendingContactName('');
                         setNewContactRole('attendee');
                         setCustomRole('');
                       }}

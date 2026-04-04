@@ -5,7 +5,7 @@ import Avatar from '@/components/ui/Avatar';
 
 interface ContactAutocompleteProps {
   excludeContactIds?: number[];
-  onSelect: (contactId: number) => void;
+  onSelect: (contactId: number, contactName: string) => void;
   disabled?: boolean;
 }
 
@@ -52,8 +52,8 @@ export default function ContactAutocomplete({
     setTimeout(() => setShowSuggestions(false), 250);
   };
 
-  const handleSelectContact = (contactId: number) => {
-    onSelect(contactId);
+  const handleSelectContact = (contactId: number, contactName: string) => {
+    onSelect(contactId, contactName);
     setInputValue('');
     inputRef.current?.focus();
   };
@@ -98,7 +98,7 @@ export default function ContactAutocomplete({
                   type="button"
                   onMouseDown={(e) => {
                     e.preventDefault();
-                    handleSelectContact(contact.id);
+                    handleSelectContact(contact.id, `${contact.firstname} ${contact.lastname || ''}`.trim());
                   }}
                   className="w-full text-left px-3 py-2 hover:bg-on-surface/8 focus:bg-on-surface/8 focus:outline-none flex items-center gap-3 transition-colors cursor-pointer"
                 >

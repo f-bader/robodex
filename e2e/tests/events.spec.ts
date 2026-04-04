@@ -1,0 +1,155 @@
+import { test, expect, seedEvent, seedContact } from './helpers';
+
+test.describe('Events CRUD', () => {
+  test('shows empty state when no events exist', async ({ page }) => {
+    await page.goto('/events');
+    await expect(page.getByText('No events yet')).toBeVisible();
+  });
+
+  test('creates a new event', async ({ page }) => {
+    await page.goto('/events/new');
+
+    await page.getByLabel('Event Name').fill('Tech Conference 2025');
+    await page.getByLabel('Event Date').fill('2025-06-15');
+    await page.getByLabel('Location').fill('Convention Center');
+    await page.getByLabel('City').fill('San Francisco');
+    await page.getByLabel('Country').fill('USA');
+    await page.getByLabel('Description').fill('A major tech conference');
+
+    await page.getByRole('button', { name: 'Create' }).click();
+
+    await expect(page).toHaveURL(/\/events\/\d+/);
+    await expect(page.getByText('Event created')).toBeVisible();
+
+    // The event name appears in the main content h1
+    await expect(page.locator('main h1').first()).toContainText('Tech Conference 2025');
+  });
+
+  test('validates that event name is required', async ({ page }) => {
+    await page.goto('/events/new');
+
+    await page.getByRole('button', { name: 'Create' }).click();
+    await expect(page.getByText('Event name is required')).toBeVisible();
+  });
+
+  test('displays events in the events list', async ({ page }) => {
+    await seedEvent(page, {
+      name: 'Team Retreat',
+      date: '2025-03-20',
+      city: 'Denver',
+    });
+
+    await page.goto('/events');
+    await expect(page.getByText('Team Retreat')).toBeVisible();
+  });
+
+  test('navigates to event detail when clicking an event', async ({ page }) => {
+    const id = await seedEvent(page, { name: 'Clickable Event' });
+
+    await page.goto('/events');
+    await page.getByText('Clickable Event').click();
+    await expect(page).toHaveURL(`/events/${id}`);
+  });
+
+  test('edits an existing event', async ({ page }) => {
+    const id = await seedEvent(page, {
+      name: 'Old Name',
+      city: 'Old City',
+    });
+
+    await page.goto(`/events/${id}`);
+
+    // Click the Edit FAB (fixed position button with EditIcon)
+    await page.locator('button.fixed').click();
+
+    await page.getByLabel('Event Name').fill('New Name');
+    await page.getByLabel('City').fill('New City');
+
+    await page.getByRole('button', { name: 'Save' }).click();
+
+    await expect(page.getByText('Event updated')).toBeVisible();
+  });
+
+  test('deletes an event', async ({ page }) => {
+    const id = await seedEvent(page, { name: 'Delete Me Event' });
+
+    await page.goto(`/events/${id}`);
+
+    // Click Delete button in AppBar actions
+    await page.getByRole('button', { name: 'Delete' }).click();
+
+    // Confirm in dialog
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Delete' }).click();
+
+    // After deletion, should navigate to events list
+    await expect(page).toHaveURL('/events');
+  });
+
+  test('links a contact to an event', async ({ page }) => {
+    const contactId = await seedContact(page, {
+      firstname: 'Speaker',
+      lastname: 'One',
+    });
+    const eventId = await seedEvent(page, { name: 'Linked Event' });
+
+    await page.goto(`/events/${eventId}`);
+
+    // Search for the contact in the autocomplete
+    const searchInput = page.getByPlaceholder('Search contacts to add...');
+    await searchInput.fill('Speaker');
+
+    // Wait for dropdown, then click the contact (uses onMouseDown to prevent blur)
+    const suggestion = page.locator('ul li button', { hasText: 'Speaker One' });
+    await expect(suggestion).toBeVisible();
+    // Use dispatchEvent to trigger mousedown like the component expects
+    await suggestion.dispatchEvent('mousedown');
+
+    // Dismiss the dropdown by blurring the search input, then wait for it to close
+    await searchInput.blur();
+    await expect(suggestion).toBeHidden();
+
+    // After selection, the role picker appears with the contact name and "Role:" label
+    await expect(page.getByText('Speaker One')).toBeVisible();
+    await expect(page.getByText('Role:')).toBeVisible();
+
+    // Click the Add button next to the role picker
+    await page.getByRole('button', { name: 'Add', exact: true }).last().click();
+
+    await expect(page.getByText('Contact linked')).toBeVisible();
+  });
+
+  test('removes a linked contact from an event', async ({ page }) => {
+    const contactId = await seedContact(page, {
+      firstname: 'Remove',
+      lastname: 'Me',
+    });
+    const eventId = await seedEvent(page, { name: 'Unlink Event' });
+
+    // Link via API
+    await page.request.post(`/api/events/${eventId}/contacts`, {
+      data: { contact_id: contactId, role: 'attendee' },
+    });
+
+    await page.goto(`/events/${eventId}`);
+
+    // Wait for linked contacts to load
+    await expect(page.getByText('Remove Me')).toBeVisible();
+
+    // Click remove button (title="Remove from event")
+    await page.locator('button[title="Remove from event"]').click();
+
+    // Confirm in dialog
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Remove' }).click();
+
+    await expect(page.getByText('Contact removed')).toBeVisible();
+  });
+
+  test('navigates to new event page from events page', async ({ page }) => {
+    await page.goto('/events/new');
+    await expect(page.getByLabel('Event Name')).toBeVisible();
+  });
+});

@@ -9,6 +9,7 @@ robodex/
 ├── backend/          # Express.js REST API (TypeScript, Node.js)
 ├── frontend/         # React + Vite SPA (TypeScript, TailwindCSS v4)
 ├── shared/           # Shared TypeScript types between frontend/backend
+├── e2e/              # Playwright end-to-end tests (TypeScript)
 ├── data/             # SQLite database files (gitignored)
 ├── uploads/          # User-uploaded files (gitignored)
 └── backups/          # Database backups (gitignored)
@@ -52,6 +53,38 @@ npx vitest run tests/contacts.test.ts  # Run a single test file
 ```
 
 The backend has a comprehensive API test suite covering all 60 endpoints across 14 test files. Tests use temporary SQLite databases for isolation and run sequentially. See the `backend-testing` skill for full details.
+
+### E2E Tests (`e2e/`)
+```bash
+npm test              # Run all 61 Playwright tests (headless Chromium)
+npm run test:headed   # Run tests in a visible browser window
+npm run test:ui       # Open Playwright UI mode for interactive debugging
+npm run report        # Open the HTML test report
+npx playwright test events.spec.ts     # Run a single test file
+npx playwright test -g "creates a new"  # Run tests matching a pattern
+```
+
+The E2E suite has 61 tests across 9 spec files covering all major features end-to-end in a real browser. Tests run sequentially using a single Chromium worker at 1280x720 (desktop viewport).
+
+**Test files:**
+
+| File | Tests | Coverage |
+|------|-------|----------|
+| `contacts.spec.ts` | 10 | CRUD, validation, grid/list toggle, navigation |
+| `events.spec.ts` | 10 | CRUD, link/unlink contacts, role assignment |
+| `home.spec.ts` | 8 | Hero, search bar, quick action chips, stats |
+| `navigation.spec.ts` | 6 | Desktop AppBar nav links |
+| `notes.spec.ts` | 5 | Add, edit, delete notes on contacts |
+| `search.spec.ts` | 5 | Search by name, company, email; results navigation |
+| `settings.spec.ts` | 6 | Settings sections, backups, email toggle, tag/attribute management |
+| `tags-attributes.spec.ts` | 6 | Add/remove tags and attributes, settings management, tag cloud filter |
+| `recycle-bin.spec.ts` | 5 | Empty state, soft delete, restore, permanent delete |
+
+**Architecture:**
+- **Auth bypass:** Tests rely on `AUTH_BYPASS=true` (backend) and `VITE_AUTH_BYPASS=true` (frontend) -- no login flow needed
+- **Data isolation:** A `cleanSlate` fixture in `helpers.ts` deletes all contacts, events, tags, attributes, and recycle bin items via API before each test
+- **Seeding:** Helper functions (`seedContact`, `seedEvent`, `seedTag`, `assignTag`) create test data via direct API calls for speed
+- **Web servers:** `playwright.config.ts` starts both backend (port 3000) and frontend (port 5173) dev servers automatically, with `reuseExistingServer` enabled for local dev
 
 CI runs via GitHub Actions (`.github/workflows/ci.yml`) on all PRs to `main`: backend tests (Vitest) and frontend lint + build. Dependabot is configured (`.github/dependabot.yml`) for automated dependency updates with 1-day minimum release age.
 
@@ -291,6 +324,8 @@ The search uses `LIKE %term%` (case-insensitive in SQLite for ASCII). Results ar
 - `backend/vitest.config.ts` - Vitest test runner configuration
 - `backend/tests/helpers.ts` - Test app factory (`createTestApp()`) and data factory functions
 - `backend/tests/setup.ts` - Global test env var setup (runs before imports)
+- `e2e/playwright.config.ts` - Playwright config with webServer setup for backend + frontend
+- `e2e/tests/helpers.ts` - E2E seed functions (`seedContact`, `seedEvent`, `seedTag`, `assignTag`) and `cleanSlate` fixture
 - `frontend/src/index.css` - MD3 theme tokens (TailwindCSS v4 `@theme` block)
 - `frontend/src/components/Layout.tsx` - Required page wrapper (BottomNav + SnackbarContainer)
 - `frontend/src/components/AppBar.tsx` - Top navigation bar with search support
