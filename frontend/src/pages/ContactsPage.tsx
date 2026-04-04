@@ -59,8 +59,6 @@ export default function ContactsPage() {
     <Layout>
       <AppBar
         title="Contacts"
-        showBack
-        onBack={() => navigate('/')}
         showSearch
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
