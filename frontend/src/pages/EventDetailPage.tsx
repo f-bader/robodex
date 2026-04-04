@@ -37,9 +37,8 @@ export default function EventDetailPage() {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [unlinkDialog, setUnlinkDialog] = useState<{ contactEventId: number; name: string } | null>(null);
 
-  // Role assignment state for adding new contact
-  const [pendingContactId, setPendingContactId] = useState<number | null>(null);
-  const [pendingContactName, setPendingContactName] = useState('');
+  // Role assignment state for adding new contacts (multi-select)
+  const [pendingContacts, setPendingContacts] = useState<{ id: number; name: string }[]>([]);
   const [newContactRole, setNewContactRole] = useState('attendee');
   const [customRole, setCustomRole] = useState('');
 
@@ -113,11 +112,6 @@ export default function EventDetailPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['event', id] });
       queryClient.invalidateQueries({ queryKey: ['events'] });
-      setPendingContactId(null);
-      setPendingContactName('');
-      setNewContactRole('attendee');
-      setCustomRole('');
-      showSnackbar({ message: 'Contact linked', type: 'success' });
     },
     onError: () => {
       showSnackbar({ message: 'Failed to link contact', type: 'error' });
@@ -174,22 +168,39 @@ export default function EventDetailPage() {
     }
   };
 
-  const handleLinkContact = () => {
-    if (!pendingContactId || !id) return;
+  const handleLinkContact = async () => {
+    if (pendingContacts.length === 0 || !id) return;
     const role = newContactRole === 'custom' ? customRole : newContactRole;
     if (!role.trim()) {
       showSnackbar({ message: 'Please enter a role', type: 'error' });
       return;
     }
-    linkContactMutation.mutate({
-      eventId: id,
-      request: { contact_id: pendingContactId, role: role.trim() },
-    });
+    try {
+      for (const contact of pendingContacts) {
+        await linkContactMutation.mutateAsync({
+          eventId: id,
+          request: { contact_id: contact.id, role: role.trim() },
+        });
+      }
+      const count = pendingContacts.length;
+      setPendingContacts([]);
+      setNewContactRole('attendee');
+      setCustomRole('');
+      showSnackbar({
+        message: count === 1 ? 'Contact linked' : `${count} contacts linked`,
+        type: 'success',
+      });
+    } catch {
+      // onError in mutation already shows snackbar
+    }
   };
 
   const handleContactSelected = (contactId: number, contactName: string) => {
-    setPendingContactId(contactId);
-    setPendingContactName(contactName);
+    setPendingContacts((prev) => [...prev, { id: contactId, name: contactName }]);
+  };
+
+  const handleRemovePendingContact = (contactId: number) => {
+    setPendingContacts((prev) => prev.filter((c) => c.id !== contactId));
   };
 
   const handleStartEditRole = (contactEventId: number, currentRole: string) => {
@@ -242,6 +253,7 @@ export default function EventDetailPage() {
   }
 
   const linkedContactIds = event?.contacts?.map((c) => c.id) || [];
+  const excludedContactIds = [...linkedContactIds, ...pendingContacts.map((c) => c.id)];
 
   return (
     <Layout>
@@ -497,59 +509,70 @@ export default function EventDetailPage() {
               {/* Add Contact Section */}
               <div className="p-4 rounded-[var(--radius-md)] bg-surface-container">
                 <label className="block text-sm font-medium text-on-surface-variant mb-2">
-                  Add Contact
+                  Add Contacts
                 </label>
                 <ContactAutocomplete
-                  excludeContactIds={linkedContactIds}
+                  excludeContactIds={excludedContactIds}
                   onSelect={handleContactSelected}
                 />
 
-                {/* Pending contact role assignment */}
-                {pendingContactId !== null && (
-                  <div className="mt-3 flex items-center gap-3 flex-wrap">
-                    <span className="text-sm font-medium text-on-surface">{pendingContactName}</span>
-                    <label className="text-sm font-medium text-on-surface-variant">Role:</label>
-                    <select
-                      value={newContactRole}
-                      onChange={(e) => {
-                        setNewContactRole(e.target.value);
-                        if (e.target.value !== 'custom') {
-                          setCustomRole('');
-                        }
-                      }}
-                      className="h-8 px-2 rounded-[var(--radius-xs)] border border-outline text-sm bg-surface text-on-surface focus:outline-none focus:border-primary"
-                    >
-                      {EVENT_ROLE_PRESETS.map((preset) => (
-                        <option key={preset} value={preset}>
-                          {preset}
-                        </option>
+                {/* Pending contacts list with role assignment */}
+                {pendingContacts.length > 0 && (
+                  <div className="mt-3 space-y-3">
+                    <div className="flex flex-wrap gap-1.5">
+                      {pendingContacts.map((contact) => (
+                        <Chip
+                          key={contact.id}
+                          label={contact.name}
+                          variant="tonal"
+                          size="sm"
+                          onRemove={() => handleRemovePendingContact(contact.id)}
+                        />
                       ))}
-                      <option value="custom">Custom...</option>
-                    </select>
-                    {newContactRole === 'custom' && (
-                      <input
-                        value={customRole}
-                        onChange={(e) => setCustomRole(e.target.value)}
-                        placeholder="Custom role"
-                        className="h-8 w-36 px-2 rounded-[var(--radius-xs)] border border-outline text-sm bg-surface text-on-surface focus:outline-none focus:border-primary"
-                      />
-                    )}
-                    <Button size="sm" variant="tonal" onClick={handleLinkContact}>
-                      <PlusIcon size={16} />
-                      Add
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="text"
-                      onClick={() => {
-                        setPendingContactId(null);
-                        setPendingContactName('');
-                        setNewContactRole('attendee');
-                        setCustomRole('');
-                      }}
-                    >
-                      Cancel
-                    </Button>
+                    </div>
+                    <div className="flex items-center gap-3 flex-wrap">
+                      <label className="text-sm font-medium text-on-surface-variant">Role:</label>
+                      <select
+                        value={newContactRole}
+                        onChange={(e) => {
+                          setNewContactRole(e.target.value);
+                          if (e.target.value !== 'custom') {
+                            setCustomRole('');
+                          }
+                        }}
+                        className="h-8 px-2 rounded-[var(--radius-xs)] border border-outline text-sm bg-surface text-on-surface focus:outline-none focus:border-primary"
+                      >
+                        {EVENT_ROLE_PRESETS.map((preset) => (
+                          <option key={preset} value={preset}>
+                            {preset}
+                          </option>
+                        ))}
+                        <option value="custom">Custom...</option>
+                      </select>
+                      {newContactRole === 'custom' && (
+                        <input
+                          value={customRole}
+                          onChange={(e) => setCustomRole(e.target.value)}
+                          placeholder="Custom role"
+                          className="h-8 w-36 px-2 rounded-[var(--radius-xs)] border border-outline text-sm bg-surface text-on-surface focus:outline-none focus:border-primary"
+                        />
+                      )}
+                      <Button size="sm" variant="tonal" onClick={handleLinkContact}>
+                        <PlusIcon size={16} />
+                        {pendingContacts.length === 1 ? 'Add' : `Add ${pendingContacts.length}`}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="text"
+                        onClick={() => {
+                          setPendingContacts([]);
+                          setNewContactRole('attendee');
+                          setCustomRole('');
+                        }}
+                      >
+                        Cancel
+                      </Button>
+                    </div>
                   </div>
                 )}
               </div>

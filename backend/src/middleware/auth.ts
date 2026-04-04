@@ -121,7 +121,7 @@ export async function authenticateRequest(
         `SELECT * FROM sessions 
          WHERE id = ? AND token_hash = ? AND expires_at > datetime('now')`
       )
-      .get(payload.sessionId, tokenHash);
+      .get(payload.sessionId, tokenHash) as { id: number; ip_address_hash: string } | undefined;
 
     if (!session) {
       res.status(401).json({

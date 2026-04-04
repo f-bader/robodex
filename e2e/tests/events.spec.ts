@@ -148,6 +148,54 @@ test.describe('Events CRUD', () => {
     await expect(page.getByText('Contact removed')).toBeVisible();
   });
 
+  test('links multiple contacts to an event at once', async ({ page }) => {
+    await seedContact(page, { firstname: 'Alice', lastname: 'Smith' });
+    await seedContact(page, { firstname: 'Bob', lastname: 'Jones' });
+    await seedContact(page, { firstname: 'Carol', lastname: 'Lee' });
+    const eventId = await seedEvent(page, { name: 'Multi Link Event' });
+
+    await page.goto(`/events/${eventId}`);
+
+    const searchInput = page.getByPlaceholder('Search contacts to add...');
+
+    // Select first contact
+    await searchInput.fill('Alice');
+    const aliceSuggestion = page.locator('ul li button', { hasText: 'Alice Smith' });
+    await expect(aliceSuggestion).toBeVisible();
+    await aliceSuggestion.dispatchEvent('mousedown');
+    await searchInput.blur();
+    await expect(aliceSuggestion).toBeHidden();
+
+    // Alice should appear as a chip
+    await expect(page.getByText('Alice Smith')).toBeVisible();
+
+    // Select second contact
+    await searchInput.fill('Bob');
+    const bobSuggestion = page.locator('ul li button', { hasText: 'Bob Jones' });
+    await expect(bobSuggestion).toBeVisible();
+    await bobSuggestion.dispatchEvent('mousedown');
+    await searchInput.blur();
+    await expect(bobSuggestion).toBeHidden();
+
+    // Both should appear as chips
+    await expect(page.getByText('Alice Smith')).toBeVisible();
+    await expect(page.getByText('Bob Jones')).toBeVisible();
+
+    // Alice should NOT appear in dropdown anymore
+    await searchInput.fill('Alice');
+    await expect(page.getByText('No matching contacts found')).toBeVisible();
+    await searchInput.clear();
+
+    // Add both with the default role
+    await page.getByRole('button', { name: 'Add 2' }).click();
+
+    await expect(page.getByText('2 contacts linked')).toBeVisible();
+
+    // Verify both contacts are now in the linked list
+    await expect(page.locator('button', { hasText: 'Alice Smith' })).toBeVisible();
+    await expect(page.locator('button', { hasText: 'Bob Jones' })).toBeVisible();
+  });
+
   test('navigates to new event page from events page', async ({ page }) => {
     await page.goto('/events/new');
     await expect(page.getByLabel('Event Name')).toBeVisible();

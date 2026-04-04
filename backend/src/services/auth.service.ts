@@ -260,7 +260,10 @@ export class AuthService {
     const token = await this.createSession(passkey.user_id, req);
 
     // Get user info
-    const user = db.prepare('SELECT id, username FROM users WHERE id = ?').get(passkey.user_id);
+    const user = db.prepare('SELECT id, username FROM users WHERE id = ?').get(passkey.user_id) as { id: number; username: string } | undefined;
+    if (!user) {
+      throw new Error('User not found');
+    }
 
     logger.info(`User ${user.username} authenticated via passkey`);
 
@@ -290,7 +293,10 @@ export class AuthService {
     const sessionId = sessionResult.lastInsertRowid as number;
 
     // Get username
-    const user = db.prepare('SELECT username FROM users WHERE id = ?').get(userId);
+    const user = db.prepare('SELECT username FROM users WHERE id = ?').get(userId) as { username: string } | undefined;
+    if (!user) {
+      throw new Error('User not found');
+    }
 
     // Generate JWT with session ID
     const token = jwt.sign(
