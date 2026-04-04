@@ -187,12 +187,18 @@ export class NoteService {
   static createNote(userId: number, contactId: number, content: string, noteDate?: string) {
     const db = getDatabase();
     // Verify contact belongs to user
-    const contact = db.prepare('SELECT id FROM contacts WHERE id = ? AND user_id = ? AND deleted_at IS NULL').get(contactId, userId);
+    const contact = db.prepare('SELECT id, last_contact FROM contacts WHERE id = ? AND user_id = ? AND deleted_at IS NULL').get(contactId, userId) as { id: number; last_contact: string | null } | undefined;
     if (!contact) return null;
     const date = noteDate || new Date().toISOString().split('T')[0];
     const result = db
       .prepare('INSERT INTO notes (contact_id, content, note_date) VALUES (?, ?, ?)')
       .run(contactId, content, date);
+
+    // Update last_contact if the note date is more recent
+    if (!contact.last_contact || date > contact.last_contact) {
+      db.prepare('UPDATE contacts SET last_contact = ? WHERE id = ?').run(date, contactId);
+    }
+
     return result.lastInsertRowid as number;
   }
 

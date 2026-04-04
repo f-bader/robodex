@@ -155,6 +155,7 @@ export default function ContactDetailPage() {
     mutationFn: () => noteApi.create(id!, { content: newNote, note_date: newNoteDate }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['notes', id] });
+      queryClient.invalidateQueries({ queryKey: ['contact', id] });
       setNewNote('');
       setNewNoteDate(new Date().toISOString().split('T')[0]);
       showSnackbar({ message: 'Note added', type: 'success' });
