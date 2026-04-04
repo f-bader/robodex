@@ -248,7 +248,7 @@ See `API_DOCUMENTATION.md` for full spec. Key patterns:
 ## Search
 
 Contact search (`GET /api/contacts/search?q=<term>`) matches against:
-- Contact fields: `firstname`, `lastname`, `company`, `email`
+- Contact fields: `firstname`, `lastname`, `title`, `company`, `email`
 - **Tag names** associated with the contact (via `contact_tags` + `tags` join)
 - **Attribute names** associated with the contact (via `contact_attributes` + `personal_attributes` join)
 - **Note content** on the contact (via `notes` table)

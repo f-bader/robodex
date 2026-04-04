@@ -69,6 +69,35 @@ export class TagService {
       .run(contactId, tagId);
     return result.changes > 0;
   }
+
+  /**
+   * Find a tag by name (case-insensitive) or create it if it doesn't exist.
+   * Returns the tag ID.
+   */
+  static findOrCreateTag(userId: number, name: string): number {
+    const db = getDatabase();
+
+    // Case-insensitive lookup
+    const existing = db
+      .prepare('SELECT id FROM tags WHERE user_id = ? AND LOWER(name) = LOWER(?)')
+      .get(userId, name) as { id: number } | undefined;
+
+    if (existing) {
+      return existing.id;
+    }
+
+    // Generate a random color from a curated MD3 palette
+    const colors = [
+      '#6750A4', '#625B71', '#7D5260', '#006C4C', '#006590',
+      '#984061', '#5B6300', '#8B5000', '#006B5E', '#6A5FA0',
+    ];
+    const color = colors[Math.floor(Math.random() * colors.length)];
+
+    const result = db
+      .prepare('INSERT INTO tags (user_id, name, color) VALUES (?, ?, ?)')
+      .run(userId, name, color);
+    return result.lastInsertRowid as number;
+  }
 }
 
 export class AttributeService {

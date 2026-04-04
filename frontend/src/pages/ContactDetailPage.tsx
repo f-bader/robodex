@@ -16,6 +16,7 @@ import Divider from '@/components/ui/Divider';
 import { showSnackbar } from '@/components/ui/Snackbar';
 import TagAutocomplete from '@/components/TagAutocomplete';
 import AttributeAutocomplete from '@/components/AttributeAutocomplete';
+import CompanyAutocomplete from '@/components/CompanyAutocomplete';
 import {
   EditIcon, DeleteIcon, SaveIcon, PlusIcon,
   MailIcon, LinkIcon, NoteIcon, CakeIcon, ClockIcon,
@@ -43,6 +44,7 @@ export default function ContactDetailPage() {
   const [formData, setFormData] = useState<Partial<CreateContactRequest>>({
     firstname: '',
     lastname: '',
+    title: '',
     company: '',
     email: '',
     twitter: '',
@@ -166,6 +168,7 @@ export default function ContactDetailPage() {
       setFormData({
         firstname: contact.firstname,
         lastname: contact.lastname || '',
+        title: contact.title || '',
         company: contact.company || '',
         email: contact.email || '',
         twitter: contact.twitter || '',
@@ -215,6 +218,7 @@ export default function ContactDetailPage() {
       setFormData({
         firstname: contact.firstname,
         lastname: contact.lastname || '',
+        title: contact.title || '',
         company: contact.company || '',
         email: contact.email || '',
         twitter: contact.twitter || '',
@@ -324,10 +328,14 @@ export default function ContactDetailPage() {
                       onChange={(e) => setFormData({ ...formData, lastname: (e.target as HTMLInputElement).value })}
                     />
                     <TextField
-                      label="Company"
-                      value={formData.company}
-                      onChange={(e) => setFormData({ ...formData, company: (e.target as HTMLInputElement).value })}
-                      startIcon={<BuildingIcon />}
+                      label="Title"
+                      value={formData.title}
+                      onChange={(e) => setFormData({ ...formData, title: (e.target as HTMLInputElement).value })}
+                      placeholder="e.g. CEO, Software Engineer"
+                    />
+                    <CompanyAutocomplete
+                      value={formData.company || ''}
+                      onChange={(value) => setFormData({ ...formData, company: value })}
                     />
                     <TextField
                       label="Email"
@@ -342,6 +350,11 @@ export default function ContactDetailPage() {
                     <h2 className="text-2xl font-medium text-on-surface">
                       {contact?.firstname} {contact?.lastname}
                     </h2>
+                    {contact?.title && (
+                      <p className="text-on-surface-variant text-sm mt-0.5 justify-center sm:justify-start">
+                        {contact.title}
+                      </p>
+                    )}
                     {contact?.company && (
                       <p className="text-on-surface-variant flex items-center gap-1.5 justify-center sm:justify-start mt-1">
                         <BuildingIcon size={16} />
@@ -701,12 +714,22 @@ export default function ContactDetailPage() {
         </div>
       </main>
 
-      {/* Edit FAB (view mode only) */}
+      {/* Edit FAB (view mode, mobile only) */}
       {!isNew && !isEditing && (
         <FAB
           icon={<EditIcon />}
           onClick={() => setIsEditing(true)}
-          className="fixed right-4 bottom-20 lg:bottom-6 z-20"
+          className="fixed right-4 bottom-20 z-20 lg:hidden"
+        />
+      )}
+
+      {/* Save FAB (edit mode, mobile only) */}
+      {isEditing && (
+        <FAB
+          icon={<SaveIcon />}
+          label={isNew ? 'Create' : 'Save'}
+          onClick={handleSave}
+          className="fixed right-4 bottom-20 z-20 lg:hidden"
         />
       )}
 

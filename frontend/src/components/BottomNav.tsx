@@ -1,11 +1,12 @@
 import { useNavigate, useLocation } from 'react-router-dom';
 import { cn } from '@/lib/utils';
-import { HomeIcon, PeopleIcon, EventIcon, SettingsIcon } from './ui/icons';
+import { HomeIcon, PeopleIcon, EventIcon, InsightsIcon, SettingsIcon } from './ui/icons';
 
 const navItems = [
   { path: '/', label: 'Home', icon: HomeIcon },
   { path: '/contacts', label: 'Contacts', icon: PeopleIcon },
   { path: '/events', label: 'Events', icon: EventIcon },
+  { path: '/insights', label: 'Insights', icon: InsightsIcon },
   { path: '/settings', label: 'Settings', icon: SettingsIcon },
 ];
 

@@ -1,6 +1,9 @@
 import { Request, Response } from 'express';
 import { ContactService } from '../services/contact.service';
+import { TagService } from '../services/common.service';
+import { downloadAndSavePhoto } from '../utils/photo-download';
 import logger from '../utils/logger';
+import type { ImportContactItem, ImportContactsResponse } from '@robodex/shared';
 
 export class ContactController {
   /**
@@ -136,6 +139,152 @@ export class ContactController {
     } catch (error) {
       logger.error('Search contacts error:', error);
       res.status(500).json({ error: 'Failed to search contacts' });
+    }
+  }
+
+  /**
+   * Get distinct company names for autocomplete
+   */
+  static async getCompanies(req: Request, res: Response) {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: 'Not authenticated' });
+      }
+
+      const companies = ContactService.getDistinctCompanies(req.user.userId);
+      res.json(companies);
+    } catch (error) {
+      logger.error('Get companies error:', error);
+      res.status(500).json({ error: 'Failed to get companies' });
+    }
+  }
+
+  /**
+   * Import contacts from parsed CSV data (e.g. Google Contacts export)
+   */
+  static async importContacts(req: Request, res: Response) {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: 'Not authenticated' });
+      }
+
+      const { contacts } = req.body as { contacts: ImportContactItem[] };
+
+      if (!contacts || !Array.isArray(contacts) || contacts.length === 0) {
+        return res.status(400).json({ error: 'No contacts provided' });
+      }
+
+      if (contacts.length > 1000) {
+        return res.status(400).json({ error: 'Maximum 1000 contacts per import' });
+      }
+
+      const userId = req.user.userId;
+      const result: ImportContactsResponse = {
+        imported: 0,
+        failed: 0,
+        photos_queued: 0,
+        tags_created: [],
+        errors: [],
+      };
+
+      // Track which tag names have been created (to avoid duplicates in response)
+      const createdTagNames = new Set<string>();
+
+      // Pre-resolve all unique tag names to IDs
+      const allTagNames = new Set<string>();
+      for (const item of contacts) {
+        if (item.tag_names) {
+          for (const name of item.tag_names) {
+            allTagNames.add(name);
+          }
+        }
+      }
+
+      // Get existing tags to determine which are new
+      const existingTags = TagService.getTags(userId) as { id: number; name: string }[];
+      const existingTagNamesLower = new Set(existingTags.map(t => t.name.toLowerCase()));
+
+      const tagNameToId = new Map<string, number>();
+      for (const tagName of allTagNames) {
+        const tagId = TagService.findOrCreateTag(userId, tagName);
+        tagNameToId.set(tagName, tagId);
+
+        if (!existingTagNamesLower.has(tagName.toLowerCase())) {
+          createdTagNames.add(tagName);
+        }
+      }
+
+      // Import contacts
+      const photoDownloads: { userId: number; contactId: number; photoUrl: string }[] = [];
+
+      for (const item of contacts) {
+        try {
+          if (!item.firstname || item.firstname.trim() === '') {
+            result.failed++;
+            result.errors!.push(`Skipped contact with no first name`);
+            continue;
+          }
+
+          // Resolve tag names to IDs
+          const tagIds: number[] = [];
+          if (item.tag_names) {
+            for (const name of item.tag_names) {
+              const id = tagNameToId.get(name);
+              if (id) tagIds.push(id);
+            }
+          }
+
+          const contactId = ContactService.createContact(userId, {
+            firstname: item.firstname.trim(),
+            lastname: item.lastname?.trim() || null,
+            title: item.title?.trim() || null,
+            company: item.company?.trim() || null,
+            email: item.email?.trim() || null,
+            birthday: item.birthday || null,
+            tag_ids: tagIds,
+          });
+
+          result.imported++;
+
+          // Queue photo download (done after response)
+          if (item.photo_url) {
+            photoDownloads.push({ userId, contactId, photoUrl: item.photo_url });
+            result.photos_queued++;
+          }
+        } catch (error) {
+          result.failed++;
+          const name = `${item.firstname || ''} ${item.lastname || ''}`.trim();
+          result.errors!.push(`Failed to import: ${name}`);
+          logger.error('Import contact error for "%s":', name, error);
+        }
+      }
+
+      result.tags_created = Array.from(createdTagNames).sort();
+
+      // Remove empty errors array
+      if (result.errors!.length === 0) {
+        delete result.errors;
+      }
+
+      // Send response immediately, then download photos in background
+      res.status(201).json(result);
+
+      // Download photos in background (non-blocking)
+      if (photoDownloads.length > 0) {
+        (async () => {
+          for (const dl of photoDownloads) {
+            try {
+              await downloadAndSavePhoto(dl.userId, dl.contactId, dl.photoUrl);
+            } catch (error) {
+              logger.warn('Background photo download failed for contact %d: %s', dl.contactId, error);
+            }
+          }
+          logger.info('Finished downloading %d photos for import', photoDownloads.length);
+        })();
+      }
+    } catch (error) {
+      logger.error('Import contacts error:', error);
+      res.status(500).json({ error: 'Failed to import contacts' });
     }
   }
 }

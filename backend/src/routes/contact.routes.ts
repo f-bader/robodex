@@ -9,6 +9,8 @@ router.use(authenticateRequest);
 
 router.get('/', ContactController.getContacts);
 router.get('/search', ContactController.searchContacts);
+router.get('/companies', ContactController.getCompanies);
+router.post('/import', ContactController.importContacts);
 router.get('/:id', ContactController.getContact);
 router.post('/', ContactController.createContact);
 router.put('/:id', ContactController.updateContact);

@@ -4,6 +4,8 @@ import type {
   CreateContactRequest,
   UpdateContactRequest,
   SearchContactsResponse,
+  ImportContactsRequest,
+  ImportContactsResponse,
 } from '@robodex/shared';
 
 export const contactApi = {
@@ -55,5 +57,17 @@ export const contactApi = {
   // Delete photo
   deletePhoto: async (id: string): Promise<void> => {
     await apiClient.delete(`/contacts/${id}/photo`);
+  },
+
+  // Get distinct company names for autocomplete
+  getCompanies: async (): Promise<string[]> => {
+    const { data } = await apiClient.get('/contacts/companies');
+    return data;
+  },
+
+  // Import contacts from parsed CSV data
+  importContacts: async (request: ImportContactsRequest): Promise<ImportContactsResponse> => {
+    const { data } = await apiClient.post('/contacts/import', request);
+    return data;
   },
 };

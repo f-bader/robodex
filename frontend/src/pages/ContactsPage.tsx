@@ -10,7 +10,7 @@ import FAB from '@/components/ui/FAB';
 import EmptyState from '@/components/ui/EmptyState';
 import IconButton from '@/components/ui/IconButton';
 import TagCloud from '@/components/TagCloud';
-import { PlusIcon, GridIcon, ListIcon, PeopleIcon, CloseIcon } from '@/components/ui/icons';
+import { PlusIcon, GridIcon, ListIcon, PeopleIcon, CloseIcon, UploadIcon } from '@/components/ui/icons';
 
 export default function ContactsPage() {
   const [searchParams] = useSearchParams();
@@ -66,6 +66,14 @@ export default function ContactsPage() {
         onSearchChange={setSearchQuery}
         actions={
           <div className="flex items-center gap-1">
+            <IconButton
+              variant="standard"
+              size="sm"
+              onClick={() => navigate('/contacts/import')}
+              title="Import contacts"
+            >
+              <UploadIcon />
+            </IconButton>
             <IconButton
               variant={viewMode === 'grid' ? 'tonal' : 'standard'}
               size="sm"
@@ -145,6 +153,11 @@ export default function ContactsPage() {
                   <h3 className="font-medium text-on-surface text-sm leading-tight">
                     {contact.firstname} {contact.lastname}
                   </h3>
+                  {contact.title && (
+                    <p className="text-[11px] text-on-surface-variant mt-0.5 truncate max-w-full">
+                      {contact.title}
+                    </p>
+                  )}
                   {contact.company && (
                     <p className="text-xs text-on-surface-variant mt-0.5 truncate max-w-full">
                       {contact.company}
@@ -204,6 +217,11 @@ export default function ContactsPage() {
                       </span>
                     )}
                   </div>
+                  {contact.title && (
+                    <p className="text-xs text-on-surface-variant truncate">
+                      {contact.title}
+                    </p>
+                  )}
                   {contact.email && (
                     <p className="text-xs text-on-surface-variant truncate">
                       {contact.email}

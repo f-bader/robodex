@@ -12,6 +12,8 @@ import SettingsPage from '@/pages/SettingsPage';
 import RecycleBinPage from '@/pages/RecycleBinPage';
 import EventsPage from '@/pages/EventsPage';
 import EventDetailPage from '@/pages/EventDetailPage';
+import InsightsPage from '@/pages/InsightsPage';
+import ImportContactsPage from '@/pages/ImportContactsPage';
 
 const AUTH_BYPASS = import.meta.env.VITE_AUTH_BYPASS === 'true';
 
@@ -115,6 +117,14 @@ function App() {
               }
             />
             <Route
+              path="/contacts/import"
+              element={
+                <ProtectedRoute>
+                  <ImportContactsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/contacts/:id"
               element={
                 <ProtectedRoute>
@@ -151,6 +161,14 @@ function App() {
               element={
                 <ProtectedRoute>
                   <RecycleBinPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/insights"
+              element={
+                <ProtectedRoute>
+                  <InsightsPage />
                 </ProtectedRoute>
               }
             />

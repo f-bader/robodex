@@ -254,6 +254,7 @@ Get all contacts.
       "user_id": 1,
       "firstname": "John",
       "lastname": "Doe",
+      "title": "Software Engineer",
       "company": "Acme Corp",
       "email": "john@example.com",
       "twitter": "@johndoe",
@@ -301,6 +302,7 @@ Get single contact by ID.
   "user_id": 1,
   "firstname": "John",
   "lastname": "Doe",
+  "title": "Software Engineer",
   "company": "Acme Corp",
   "email": "john@example.com",
   "twitter": "@johndoe",
@@ -328,6 +330,7 @@ Create a new contact.
 {
   "firstname": "Jane",
   "lastname": "Smith",
+  "title": "Product Manager",
   "company": "Tech Inc",
   "email": "jane@example.com",
   "twitter": "@janesmith",
@@ -349,6 +352,7 @@ Create a new contact.
   "user_id": 1,
   "firstname": "Jane",
   "lastname": "Smith",
+  "title": "Product Manager",
   "company": "Tech Inc",
   "email": "jane@example.com",
   "twitter": "@janesmith",
@@ -368,6 +372,52 @@ Create a new contact.
 }
 ```
 
+### POST /contacts/import
+Bulk import contacts (e.g. from a Google Contacts CSV export). Tags are resolved by name (case-insensitive) and created if they don't exist. Photos are downloaded in the background after the response is sent.
+
+**Request:**
+```json
+{
+  "contacts": [
+    {
+      "firstname": "Jane",
+      "lastname": "Smith",
+      "title": "Product Manager",
+      "company": "Tech Inc",
+      "email": "jane@example.com",
+      "birthday": "1992-08-20",
+      "tag_names": ["Friends", "Colleagues"],
+      "photo_url": "https://example.com/photo.jpg"
+    }
+  ]
+}
+```
+
+| Field | Type | Required | Notes |
+|-------|------|----------|-------|
+| `contacts` | `ImportContactItem[]` | Yes | Max 1000 items |
+| `firstname` | `string` | Yes | Must be non-empty |
+| `lastname` | `string` | No | |
+| `title` | `string` | No | Job title |
+| `company` | `string` | No | |
+| `email` | `string` | No | |
+| `birthday` | `string` | No | `YYYY-MM-DD` format |
+| `tag_names` | `string[]` | No | Tag names (created if missing) |
+| `photo_url` | `string` | No | URL to download photo from |
+
+**Response (201):**
+```json
+{
+  "imported": 1,
+  "failed": 0,
+  "photos_queued": 1,
+  "tags_created": ["Friends", "Colleagues"]
+}
+```
+
+**Error responses:**
+- `400` if no contacts provided, empty array, or more than 1000 contacts
+
 ### PUT /contacts/:id
 Update a contact.
 
@@ -376,6 +426,7 @@ Update a contact.
 {
   "firstname": "Jane",
   "lastname": "Smith-Johnson",
+  "title": "Senior Product Manager",
   "company": "Tech Inc"
 }
 ```
@@ -387,6 +438,7 @@ Update a contact.
   "user_id": 1,
   "firstname": "Jane",
   "lastname": "Smith-Johnson",
+  "title": "Senior Product Manager",
   "company": "Tech Inc",
   "email": "jane@example.com",
   "twitter": "@janesmith",
@@ -420,7 +472,7 @@ Soft delete a contact.
 Search contacts with optional filters.
 
 **Query Parameters:**
-- `q` - Search query (searches firstname, lastname, company, email, tag names, attribute names, note content)
+- `q` - Search query (searches firstname, lastname, title, company, email, tag names, attribute names, note content)
 - `tags` - Comma-separated tag IDs
 - `attributes` - Comma-separated attribute IDs
 
@@ -433,6 +485,7 @@ Search contacts with optional filters.
       "user_id": 1,
       "firstname": "John",
       "lastname": "Doe",
+      "title": "Software Engineer",
       "company": "Acme Corp",
       "email": "john@example.com",
       "twitter": "@johndoe",
@@ -453,6 +506,14 @@ Search contacts with optional filters.
   ],
   "total": 1
 }
+```
+
+### GET /contacts/companies
+Get distinct company names across all contacts (for autocomplete).
+
+**Response (array of strings):**
+```json
+["Acme Corp", "Design Co", "StartupXYZ", "Tech Inc"]
 ```
 
 ---
@@ -978,6 +1039,7 @@ Get dashboard data including reminders, birthdays, stats, and recent contacts.
       "user_id": 1,
       "firstname": "Alice",
       "lastname": "Johnson",
+      "title": null,
       "company": "StartupXYZ",
       "email": "alice@startupxyz.com",
       "twitter": null,
@@ -1001,6 +1063,7 @@ Get dashboard data including reminders, birthdays, stats, and recent contacts.
       "user_id": 1,
       "firstname": "Bob",
       "lastname": "Smith",
+      "title": null,
       "company": "Design Co",
       "email": "bob@design.co",
       "twitter": "@bobsmith",
@@ -1032,6 +1095,7 @@ Get dashboard data including reminders, birthdays, stats, and recent contacts.
       "user_id": 1,
       "firstname": "Jane",
       "lastname": "Smith",
+      "title": "Product Manager",
       "company": "Tech Inc",
       "email": "jane@example.com",
       "twitter": "@janesmith",
@@ -1068,6 +1132,7 @@ Get all soft-deleted contacts.
     "user_id": 1,
     "firstname": "Deleted",
     "lastname": "Contact",
+    "title": null,
     "company": null,
     "email": "deleted@example.com",
     "twitter": null,

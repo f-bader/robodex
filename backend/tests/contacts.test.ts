@@ -42,6 +42,7 @@ describe('Contacts API', () => {
         .send({
           firstname: 'Bob',
           lastname: 'Smith',
+          title: 'CEO',
           company: 'Acme Corp',
           email: 'bob@acme.com',
           twitter: '@bob',
@@ -55,6 +56,7 @@ describe('Contacts API', () => {
       expect(res.status).toBe(201);
       expect(res.body.firstname).toBe('Bob');
       expect(res.body.lastname).toBe('Smith');
+      expect(res.body.title).toBe('CEO');
       expect(res.body.company).toBe('Acme Corp');
       expect(res.body.email).toBe('bob@acme.com');
       expect(res.body.twitter).toBe('@bob');
@@ -136,10 +138,11 @@ describe('Contacts API', () => {
 
       const res = await request(ctx.app)
         .put(`/api/contacts/${alice.id}`)
-        .send({ lastname: 'Anderson', company: 'Tech Co' });
+        .send({ lastname: 'Anderson', title: 'CTO', company: 'Tech Co' });
       expect(res.status).toBe(200);
       expect(res.body.firstname).toBe('Alice');
       expect(res.body.lastname).toBe('Anderson');
+      expect(res.body.title).toBe('CTO');
       expect(res.body.company).toBe('Tech Co');
     });
 
@@ -235,6 +238,32 @@ describe('Contacts API', () => {
       expect(res.status).toBe(200);
       expect(res.body.results.length).toBeGreaterThanOrEqual(1);
       expect(res.body.results.some((c: any) => c.firstname === 'Alice')).toBe(true);
+    });
+
+    it('searches by title', async () => {
+      const res = await request(ctx.app)
+        .get('/api/contacts/search')
+        .query({ q: 'CEO' });
+      expect(res.status).toBe(200);
+      expect(res.body.results.length).toBeGreaterThanOrEqual(1);
+      expect(res.body.results.some((c: any) => c.firstname === 'Bob')).toBe(true);
+    });
+  });
+
+  describe('GET /api/contacts/companies', () => {
+    it('returns distinct company names', async () => {
+      const res = await request(ctx.app).get('/api/contacts/companies');
+      expect(res.status).toBe(200);
+      expect(Array.isArray(res.body)).toBe(true);
+      expect(res.body).toContain('Acme Corp');
+    });
+
+    it('does not include empty or null companies', async () => {
+      // Alice has no company by default
+      const res = await request(ctx.app).get('/api/contacts/companies');
+      expect(res.status).toBe(200);
+      expect(res.body).not.toContain('');
+      expect(res.body).not.toContain(null);
     });
   });
 

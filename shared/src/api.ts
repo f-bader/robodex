@@ -101,6 +101,7 @@ export interface RevokeOtherSessionsResponse {
 export interface CreateContactRequest {
   firstname: string;
   lastname?: string;
+  title?: string;
   company?: string;
   email?: string;
   twitter?: string;
@@ -218,6 +219,30 @@ export interface UpdateSettingsRequest {
   emailEnabled?: boolean;
   dailyReminderTime?: string;
   timezone?: string;
+}
+
+// Import
+export interface ImportContactItem {
+  firstname: string;
+  lastname?: string;
+  title?: string;
+  company?: string;
+  email?: string;
+  birthday?: string;
+  tag_names?: string[];
+  photo_url?: string;
+}
+
+export interface ImportContactsRequest {
+  contacts: ImportContactItem[];
+}
+
+export interface ImportContactsResponse {
+  imported: number;
+  failed: number;
+  photos_queued: number;
+  tags_created: string[];
+  errors?: string[];
 }
 
 // Error Response

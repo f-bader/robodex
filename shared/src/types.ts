@@ -44,6 +44,7 @@ export interface Contact {
   user_id: number;
   firstname: string;
   lastname?: string;
+  title?: string;
   company?: string;
   email?: string;
   twitter?: string;

@@ -7,6 +7,7 @@ const desktopNavItems = [
   { path: '/', label: 'Home' },
   { path: '/contacts', label: 'Contacts' },
   { path: '/events', label: 'Events' },
+  { path: '/insights', label: 'Insights' },
   { path: '/settings', label: 'Settings' },
 ];
 

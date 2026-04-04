@@ -21,6 +21,7 @@ export function runMigrations(): void {
 
   const migrations = [
     { name: '001_initial_schema', up: migration_001_initial_schema },
+    { name: '002_add_contact_title', up: migration_002_add_contact_title },
   ];
 
   for (const migration of migrations) {
@@ -89,6 +90,7 @@ function migration_001_initial_schema(db: any): void {
       user_id INTEGER NOT NULL,
       firstname TEXT NOT NULL,
       lastname TEXT,
+      title TEXT,
       company TEXT,
       email TEXT,
       twitter TEXT,
@@ -226,4 +228,14 @@ function migration_001_initial_schema(db: any): void {
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     );
   `);
+}
+
+// Migration 002: Add title column to contacts
+function migration_002_add_contact_title(db: any): void {
+  // Check if column already exists (it will if 001 was run fresh with updated schema)
+  const columns = db.prepare("PRAGMA table_info(contacts)").all() as { name: string }[];
+  const hasTitle = columns.some((col: { name: string }) => col.name === 'title');
+  if (!hasTitle) {
+    db.exec(`ALTER TABLE contacts ADD COLUMN title TEXT;`);
+  }
 }

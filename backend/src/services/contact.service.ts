@@ -34,13 +34,14 @@ export class ContactService {
     const today = new Date().toISOString().split('T')[0];
     const result = db
       .prepare(
-        `INSERT INTO contacts (user_id, firstname, lastname, company, email, twitter, linkedin, bsky, mastodon, last_contact, contact_frequency, birthday, photo_path)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO contacts (user_id, firstname, lastname, title, company, email, twitter, linkedin, bsky, mastodon, last_contact, contact_frequency, birthday, photo_path)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         userId,
         data.firstname,
         data.lastname || null,
+        data.title || null,
         data.company || null,
         data.email || null,
         data.twitter || null,
@@ -85,6 +86,7 @@ export class ContactService {
 
     if (data.firstname !== undefined) { fields.push('firstname = ?'); values.push(data.firstname); }
     if (data.lastname !== undefined) { fields.push('lastname = ?'); values.push(data.lastname); }
+    if (data.title !== undefined) { fields.push('title = ?'); values.push(data.title); }
     if (data.company !== undefined) { fields.push('company = ?'); values.push(data.company); }
     if (data.email !== undefined) { fields.push('email = ?'); values.push(data.email); }
     if (data.twitter !== undefined) { fields.push('twitter = ?'); values.push(data.twitter); }
@@ -195,13 +197,13 @@ export class ContactService {
 
     if (query) {
       sql += ` AND (
-        c.firstname LIKE ? OR c.lastname LIKE ? OR c.company LIKE ? OR c.email LIKE ?
+        c.firstname LIKE ? OR c.lastname LIKE ? OR c.title LIKE ? OR c.company LIKE ? OR c.email LIKE ?
         OR EXISTS (SELECT 1 FROM contact_tags ct JOIN tags t ON t.id = ct.tag_id WHERE ct.contact_id = c.id AND t.name LIKE ?)
         OR EXISTS (SELECT 1 FROM contact_attributes ca JOIN personal_attributes pa ON pa.id = ca.attribute_id WHERE ca.contact_id = c.id AND pa.name LIKE ?)
         OR EXISTS (SELECT 1 FROM notes n WHERE n.contact_id = c.id AND n.content LIKE ?)
       )`;
       const searchTerm = `%${query}%`;
-      params.push(searchTerm, searchTerm, searchTerm, searchTerm, searchTerm, searchTerm, searchTerm);
+      params.push(searchTerm, searchTerm, searchTerm, searchTerm, searchTerm, searchTerm, searchTerm, searchTerm);
     }
 
     if (tags && tags.length > 0) {
@@ -218,5 +220,20 @@ export class ContactService {
 
     const contacts = db.prepare(sql).all(...params) as Contact[];
     return contacts.map(contact => this.enrichContact(contact));
+  }
+
+  /**
+   * Get distinct company names for autocomplete
+   */
+  static getDistinctCompanies(userId: number): string[] {
+    const db = getDatabase();
+    const rows = db
+      .prepare(
+        `SELECT DISTINCT company FROM contacts
+         WHERE user_id = ? AND company IS NOT NULL AND company != '' AND deleted_at IS NULL
+         ORDER BY company ASC`
+      )
+      .all(userId) as { company: string }[];
+    return rows.map(row => row.company);
   }
 }
