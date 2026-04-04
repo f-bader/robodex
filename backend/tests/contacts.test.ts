@@ -199,6 +199,43 @@ describe('Contacts API', () => {
       expect(res.body.total).toBe(0);
       expect(res.body.results.length).toBe(0);
     });
+
+    it('searches by tag name', async () => {
+      // Charlie has the "Colleague" tag from earlier test
+      const res = await request(ctx.app)
+        .get('/api/contacts/search')
+        .query({ q: 'Colleague' });
+      expect(res.status).toBe(200);
+      expect(res.body.results.length).toBeGreaterThanOrEqual(1);
+      expect(res.body.results.some((c: any) => c.firstname === 'Charlie')).toBe(true);
+    });
+
+    it('searches by attribute name', async () => {
+      // Charlie has the "Speaker" attribute from creation
+      const res = await request(ctx.app)
+        .get('/api/contacts/search')
+        .query({ q: 'Speaker' });
+      expect(res.status).toBe(200);
+      expect(res.body.results.length).toBeGreaterThanOrEqual(1);
+      expect(res.body.results.some((c: any) => c.firstname === 'Charlie')).toBe(true);
+    });
+
+    it('searches by note content', async () => {
+      // First add a note to Alice
+      const listRes = await request(ctx.app).get('/api/contacts');
+      const alice = listRes.body.contacts.find((c: any) => c.firstname === 'Alice');
+
+      await request(ctx.app)
+        .post(`/api/contacts/${alice.id}/notes`)
+        .send({ content: 'Met at the annual blockchain conference', note_date: '2025-03-01' });
+
+      const res = await request(ctx.app)
+        .get('/api/contacts/search')
+        .query({ q: 'blockchain conference' });
+      expect(res.status).toBe(200);
+      expect(res.body.results.length).toBeGreaterThanOrEqual(1);
+      expect(res.body.results.some((c: any) => c.firstname === 'Alice')).toBe(true);
+    });
   });
 
   describe('DELETE /api/contacts/:id', () => {

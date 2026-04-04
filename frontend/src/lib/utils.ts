@@ -16,7 +16,7 @@ export function cn(...inputs: ClassValue[]) {
  * injection of external URLs or unexpected paths.
  */
 export function getPhotoUrl(photoPath: string): string | null {
-  if (!/^\/photos\/[\w.\-]+$/.test(photoPath)) {
+  if (!/^\/photos\/[\w.-]+$/.test(photoPath)) {
     return null;
   }
   const base = import.meta.env.VITE_API_URL || '/api';

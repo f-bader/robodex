@@ -1,14 +1,27 @@
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
-import { contactApi, noteApi } from '@/lib/api';
+import { contactApi, noteApi, eventApi } from '@/lib/api';
 import { getPhotoUrl } from '@/lib/utils';
-import { Input } from '@/components/ui/input';
+import Layout from '@/components/Layout';
+import AppBar from '@/components/AppBar';
+import Avatar from '@/components/ui/Avatar';
+import Chip from '@/components/ui/Chip';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Dialog, DialogTitle, DialogContent, DialogActions } from '@/components/ui/Dialog';
+import TextField from '@/components/ui/TextField';
+import FAB from '@/components/ui/FAB';
+import Divider from '@/components/ui/Divider';
+import { showSnackbar } from '@/components/ui/Snackbar';
 import TagAutocomplete from '@/components/TagAutocomplete';
 import AttributeAutocomplete from '@/components/AttributeAutocomplete';
-import type { CreateContactRequest, UpdateContactRequest } from '@robodex/shared';
+import {
+  EditIcon, DeleteIcon, SaveIcon, PlusIcon,
+  MailIcon, LinkIcon, NoteIcon, CakeIcon, ClockIcon,
+  BuildingIcon, PersonIcon, EventIcon, PhotoIcon,
+} from '@/components/ui/icons';
+import type { CreateContactRequest, UpdateContactRequest, EventWithRole } from '@robodex/shared';
 
 const CONTACT_FREQUENCY_PRESETS = [
   { label: 'Weekly', value: 7 },
@@ -16,7 +29,6 @@ const CONTACT_FREQUENCY_PRESETS = [
   { label: 'Monthly', value: 30 },
   { label: 'Quarterly', value: 90 },
   { label: 'Yearly', value: 365 },
-  { label: 'Custom', value: null },
 ];
 
 export default function ContactDetailPage() {
@@ -26,6 +38,8 @@ export default function ContactDetailPage() {
   const isNew = id === 'new';
 
   const [isEditing, setIsEditing] = useState(isNew);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deleteNoteId, setDeleteNoteId] = useState<number | null>(null);
   const [formData, setFormData] = useState<Partial<CreateContactRequest>>({
     firstname: '',
     lastname: '',
@@ -50,17 +64,21 @@ export default function ContactDetailPage() {
   const [editingNoteContent, setEditingNoteContent] = useState('');
   const [editingNoteDate, setEditingNoteDate] = useState('');
 
-  // Fetch contact data
   const { data: contact, isLoading } = useQuery({
     queryKey: ['contact', id],
     queryFn: () => contactApi.getById(id!),
     enabled: !isNew,
   });
 
-  // Fetch notes
   const { data: notes } = useQuery({
     queryKey: ['notes', id],
     queryFn: () => noteApi.getByContact(id!),
+    enabled: !isNew,
+  });
+
+  const { data: contactEvents } = useQuery({
+    queryKey: ['contact-events', id],
+    queryFn: () => eventApi.getContactEvents(id!),
     enabled: !isNew,
   });
 
@@ -68,18 +86,17 @@ export default function ContactDetailPage() {
   const createMutation = useMutation({
     mutationFn: (data: CreateContactRequest) => contactApi.create(data),
     onSuccess: async (newContact) => {
-      // Upload pending photo if the user selected one during creation
       if (photoFile) {
         try {
           await contactApi.uploadPhoto(String(newContact.id), photoFile);
         } catch {
-          // Photo upload failed but contact was created -- continue to the
-          // new contact page where the user can retry the upload.
+          // Photo upload failed but contact was created
         }
         setPhotoFile(null);
         setPhotoPreview(null);
       }
       queryClient.invalidateQueries({ queryKey: ['contacts'] });
+      showSnackbar({ message: 'Contact created', type: 'success' });
       navigate(`/contacts/${newContact.id}`);
       setIsEditing(false);
     },
@@ -90,6 +107,7 @@ export default function ContactDetailPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['contact', id] });
       queryClient.invalidateQueries({ queryKey: ['contacts'] });
+      showSnackbar({ message: 'Contact updated', type: 'success' });
       setIsEditing(false);
     },
   });
@@ -98,6 +116,7 @@ export default function ContactDetailPage() {
     mutationFn: () => contactApi.delete(id!),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['contacts'] });
+      showSnackbar({ message: 'Contact deleted' });
       navigate('/contacts');
     },
   });
@@ -108,33 +127,26 @@ export default function ContactDetailPage() {
       queryClient.invalidateQueries({ queryKey: ['contact', id] });
       setPhotoFile(null);
       setPhotoPreview(null);
+      showSnackbar({ message: 'Photo updated', type: 'success' });
     },
   });
 
   const addNoteMutation = useMutation({
-    mutationFn: () =>
-      noteApi.create(id!, {
-        content: newNote,
-        note_date: newNoteDate,
-      }),
+    mutationFn: () => noteApi.create(id!, { content: newNote, note_date: newNoteDate }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['notes', id] });
       setNewNote('');
       setNewNoteDate(new Date().toISOString().split('T')[0]);
+      showSnackbar({ message: 'Note added', type: 'success' });
     },
   });
 
   const updateNoteMutation = useMutation({
-    mutationFn: (noteId: number) =>
-      noteApi.update(id!, String(noteId), {
-        content: editingNoteContent,
-        note_date: editingNoteDate,
-      }),
+    mutationFn: (noteId: number) => noteApi.update(id!, String(noteId), { content: editingNoteContent, note_date: editingNoteDate }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['notes', id] });
       setEditingNoteId(null);
-      setEditingNoteContent('');
-      setEditingNoteDate('');
+      showSnackbar({ message: 'Note updated', type: 'success' });
     },
   });
 
@@ -142,18 +154,15 @@ export default function ContactDetailPage() {
     mutationFn: (noteId: number) => noteApi.delete(id!, String(noteId)),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['notes', id] });
+      setDeleteNoteId(null);
+      showSnackbar({ message: 'Note deleted' });
     },
   });
 
   // Initialize form data from contact
   useEffect(() => {
     if (contact) {
-      console.log('[ContactDetailPage] Loading contact:', {
-        contactId: contact.id,
-        contactTags: contact.tags,
-        contactAttributes: contact.attributes,
-      });
-      
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setFormData({
         firstname: contact.firstname,
         lastname: contact.lastname || '',
@@ -167,17 +176,8 @@ export default function ContactDetailPage() {
         contact_frequency: contact.contact_frequency || undefined,
         birthday: contact.birthday || '',
       });
-      
-      const tagIds = contact.tags?.map((t) => t.id) || [];
-      const attrIds = contact.attributes?.map((a) => a.id) || [];
-      
-      console.log('[ContactDetailPage] Setting tags and attributes:', {
-        tagIds,
-        attrIds,
-      });
-      
-      setSelectedTags(tagIds);
-      setSelectedAttributes(attrIds);
+      setSelectedTags(contact.tags?.map((t) => t.id) || []);
+      setSelectedAttributes(contact.attributes?.map((a) => a.id) || []);
     }
   }, [contact]);
 
@@ -186,26 +186,22 @@ export default function ContactDetailPage() {
     if (file) {
       setPhotoFile(file);
       const reader = new FileReader();
-      reader.onloadend = () => {
-        setPhotoPreview(reader.result as string);
-      };
+      reader.onloadend = () => setPhotoPreview(reader.result as string);
       reader.readAsDataURL(file);
     }
   };
 
   const handleSave = () => {
     if (!formData.firstname) {
-      alert('First name is required');
+      showSnackbar({ message: 'First name is required', type: 'error' });
       return;
     }
-
-    const data: CreateContactRequest | UpdateContactRequest = {
+    const data = {
       ...formData,
       firstname: formData.firstname!,
       tag_ids: selectedTags,
       attribute_ids: selectedAttributes,
     };
-
     if (isNew) {
       createMutation.mutate(data as CreateContactRequest);
     } else {
@@ -213,172 +209,176 @@ export default function ContactDetailPage() {
     }
   };
 
-  const handleDelete = () => {
-    if (confirm('Are you sure you want to delete this contact?')) {
-      deleteMutation.mutate();
+  const handleCancelEdit = () => {
+    setIsEditing(false);
+    if (contact) {
+      setFormData({
+        firstname: contact.firstname,
+        lastname: contact.lastname || '',
+        company: contact.company || '',
+        email: contact.email || '',
+        twitter: contact.twitter || '',
+        linkedin: contact.linkedin || '',
+        bsky: contact.bsky || '',
+        mastodon: contact.mastodon || '',
+        last_contact: contact.last_contact || '',
+        contact_frequency: contact.contact_frequency || undefined,
+        birthday: contact.birthday || '',
+      });
+      setSelectedTags(contact.tags?.map((t) => t.id) || []);
+      setSelectedAttributes(contact.attributes?.map((a) => a.id) || []);
     }
   };
 
-  const handlePhotoUpload = () => {
-    if (photoFile) {
-      uploadPhotoMutation.mutate(photoFile);
-    }
-  };
-
-  const getInitials = (firstname: string, lastname?: string) => {
-    if (lastname) {
-      return `${firstname[0]}${lastname[0]}`.toUpperCase();
-    }
-    return firstname.slice(0, 2).toUpperCase();
-  };
+  const photoUrl = photoPreview || (contact?.photo_path ? getPhotoUrl(contact.photo_path) : null);
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        Loading contact...
-      </div>
+      <Layout>
+        <div className="flex items-center justify-center min-h-screen">
+          <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+        </div>
+      </Layout>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Header */}
-      <header className="bg-white border-b sticky top-0 z-10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <button
-                onClick={() => navigate('/')}
-                className="text-xl font-bold text-gray-900 hover:text-primary"
-              >
-                Robodex
-              </button>
-              <span className="text-gray-400">→</span>
-              <button
-                onClick={() => navigate('/contacts')}
-                className="text-xl text-gray-600 hover:text-primary"
-              >
-                Contacts
-              </button>
-              <span className="text-gray-400">→</span>
-              <h1 className="text-xl font-bold text-gray-900">
-                {isNew ? 'New Contact' : contact?.firstname}
-              </h1>
-            </div>
+    <Layout>
+      <AppBar
+        title={isNew ? 'New Contact' : `${contact?.firstname || ''} ${contact?.lastname || ''}`.trim()}
+        showBack
+        onBack={() => navigate('/contacts')}
+        actions={
+          isEditing ? (
             <div className="flex items-center gap-2">
-              {!isNew && !isEditing && (
-                <>
-                  <Button variant="outline" onClick={() => setIsEditing(true)}>
-                    Edit
-                  </Button>
-                  <Button variant="destructive" onClick={handleDelete}>
-                    Delete
-                  </Button>
-                </>
+              {!isNew && (
+                <Button variant="text" size="sm" onClick={handleCancelEdit}>
+                  Cancel
+                </Button>
               )}
-              {isEditing && (
-                <>
-                  {!isNew && (
-                    <Button
-                      variant="outline"
-                      onClick={() => {
-                        setIsEditing(false);
-                        if (contact) {
-                          setFormData({
-                            firstname: contact.firstname,
-                            lastname: contact.lastname || '',
-                            company: contact.company || '',
-                            email: contact.email || '',
-                            twitter: contact.twitter || '',
-                            linkedin: contact.linkedin || '',
-                            bsky: contact.bsky || '',
-                            mastodon: contact.mastodon || '',
-                            last_contact: contact.last_contact || '',
-                            contact_frequency: contact.contact_frequency || undefined,
-                            birthday: contact.birthday || '',
-                          });
-                        }
-                      }}
-                    >
-                      Cancel
-                    </Button>
-                  )}
-                  <Button onClick={handleSave}>
-                    {isNew ? 'Create' : 'Save'}
-                  </Button>
-                </>
-              )}
+              <Button variant="filled" size="sm" onClick={handleSave}>
+                <SaveIcon size={16} />
+                {isNew ? 'Create' : 'Save'}
+              </Button>
             </div>
-          </div>
-        </div>
-      </header>
+          ) : (
+            <div className="flex items-center gap-1">
+              <Button variant="text" size="sm" onClick={() => setIsEditing(true)}>
+                <EditIcon size={16} />
+                Edit
+              </Button>
+              <Button variant="text" size="sm" onClick={() => setDeleteDialogOpen(true)} className="text-error">
+                <DeleteIcon size={16} />
+              </Button>
+            </div>
+          )
+        }
+      />
 
-      <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Left Column - Photo and Basic Info */}
-          <div className="lg:col-span-1">
-            <Card>
-              <CardContent className="p-6">
-                {/* Photo */}
-                <div className="flex flex-col items-center mb-6">
-                  {photoPreview || (contact?.photo_path && getPhotoUrl(contact.photo_path)) ? (
-                    <img
-                      src={photoPreview || getPhotoUrl(contact!.photo_path!)!}
-                      alt={formData.firstname}
-                      className="w-32 h-32 rounded-full object-cover mb-4"
+      <main className="max-w-5xl mx-auto px-4 sm:px-6 py-4 sm:py-6 space-y-4">
+        {/* Hero: Photo + Name */}
+        <Card variant="filled" elevation={0}>
+          <CardContent className="pt-6">
+            <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 sm:gap-6">
+              {/* Photo */}
+              <div className="relative flex-shrink-0">
+                {photoUrl ? (
+                  <img src={photoUrl} alt="" className="w-24 h-24 sm:w-28 sm:h-28 rounded-full object-cover" />
+                ) : (
+                  <Avatar
+                    firstname={formData.firstname || '?'}
+                    lastname={formData.lastname}
+                    size="xl"
+                    className="w-24 h-24 sm:w-28 sm:h-28 text-3xl"
+                  />
+                )}
+                {isEditing && (
+                  <label className="absolute bottom-0 right-0 w-9 h-9 rounded-full bg-primary text-on-primary flex items-center justify-center cursor-pointer shadow-[var(--shadow-elevation-2)] hover:shadow-[var(--shadow-elevation-3)] transition-shadow">
+                    <PhotoIcon size={16} />
+                    <input type="file" accept="image/*" onChange={handlePhotoChange} className="hidden" />
+                  </label>
+                )}
+                {photoFile && !isNew && (
+                  <button
+                    onClick={() => uploadPhotoMutation.mutate(photoFile)}
+                    className="absolute -bottom-2 left-1/2 -translate-x-1/2 text-xs bg-primary text-on-primary px-3 py-1 rounded-full shadow-sm whitespace-nowrap cursor-pointer"
+                  >
+                    Upload
+                  </button>
+                )}
+              </div>
+
+              {/* Name + Basic Info */}
+              <div className="flex-1 min-w-0 text-center sm:text-left">
+                {isEditing ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <TextField
+                      label="First Name *"
+                      value={formData.firstname}
+                      onChange={(e) => setFormData({ ...formData, firstname: (e.target as HTMLInputElement).value })}
+                      required
                     />
-                  ) : (
-                    <div className="w-32 h-32 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-4xl font-medium mb-4">
-                      {formData.firstname
-                        ? getInitials(formData.firstname, formData.lastname)
-                        : '?'}
-                    </div>
-                  )}
-
-                  {isEditing && (
-                    <div className="w-full">
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={handlePhotoChange}
-                        className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-primary file:text-primary-foreground hover:file:bg-primary/90"
-                      />
-                      {photoFile && !isNew && (
-                        <Button
-                          size="sm"
-                          className="w-full mt-2"
-                          onClick={handlePhotoUpload}
-                        >
-                          Upload Photo
-                        </Button>
-                      )}
-                      {photoFile && isNew && (
-                        <p className="text-xs text-gray-500 mt-2 text-center">
-                          Photo will be uploaded when you create the contact.
-                        </p>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                {/* Name (view mode) */}
-                {!isEditing && (
-                  <div className="text-center">
-                    <h2 className="text-2xl font-bold mb-1">
+                    <TextField
+                      label="Last Name"
+                      value={formData.lastname}
+                      onChange={(e) => setFormData({ ...formData, lastname: (e.target as HTMLInputElement).value })}
+                    />
+                    <TextField
+                      label="Company"
+                      value={formData.company}
+                      onChange={(e) => setFormData({ ...formData, company: (e.target as HTMLInputElement).value })}
+                      startIcon={<BuildingIcon />}
+                    />
+                    <TextField
+                      label="Email"
+                      type="email"
+                      value={formData.email}
+                      onChange={(e) => setFormData({ ...formData, email: (e.target as HTMLInputElement).value })}
+                      startIcon={<MailIcon />}
+                    />
+                  </div>
+                ) : (
+                  <>
+                    <h2 className="text-2xl font-medium text-on-surface">
                       {contact?.firstname} {contact?.lastname}
                     </h2>
                     {contact?.company && (
-                      <p className="text-muted-foreground mb-4">{contact.company}</p>
+                      <p className="text-on-surface-variant flex items-center gap-1.5 justify-center sm:justify-start mt-1">
+                        <BuildingIcon size={16} />
+                        {contact.company}
+                      </p>
                     )}
-                  </div>
+                    {contact?.email && (
+                      <a
+                        href={`mailto:${contact.email}`}
+                        className="text-sm text-primary hover:underline flex items-center gap-1.5 justify-center sm:justify-start mt-1"
+                      >
+                        <MailIcon size={16} />
+                        {contact.email}
+                      </a>
+                    )}
+                    {/* Tags */}
+                    {contact?.tags && contact.tags.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 justify-center sm:justify-start mt-3">
+                        {contact.tags.map((tag) => (
+                          <Chip key={tag.id} label={tag.name} variant="tonal" size="sm" />
+                        ))}
+                      </div>
+                    )}
+                  </>
                 )}
-              </CardContent>
-            </Card>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
 
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          {/* Left: Tags, Attributes, Social, Dates */}
+          <div className="space-y-4">
             {/* Tags */}
-            <Card className="mt-6">
-              <CardHeader>
-                <CardTitle className="text-lg">Tags</CardTitle>
+            <Card variant="outlined" elevation={0}>
+              <CardHeader className="pb-1">
+                <CardTitle className="text-sm uppercase tracking-wide text-on-surface-variant font-medium">Tags</CardTitle>
               </CardHeader>
               <CardContent>
                 <TagAutocomplete
@@ -389,10 +389,10 @@ export default function ContactDetailPage() {
               </CardContent>
             </Card>
 
-            {/* Personal Attributes */}
-            <Card className="mt-6">
-              <CardHeader>
-                <CardTitle className="text-lg">Personal Attributes</CardTitle>
+            {/* Attributes */}
+            <Card variant="outlined" elevation={0}>
+              <CardHeader className="pb-1">
+                <CardTitle className="text-sm uppercase tracking-wide text-on-surface-variant font-medium">Attributes</CardTitle>
               </CardHeader>
               <CardContent>
                 <AttributeAutocomplete
@@ -402,325 +402,270 @@ export default function ContactDetailPage() {
                 />
               </CardContent>
             </Card>
+
+            {/* Social Links */}
+            {isEditing ? (
+              <Card variant="outlined" elevation={0}>
+                <CardHeader className="pb-1">
+                  <CardTitle className="text-sm uppercase tracking-wide text-on-surface-variant font-medium">Social</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <TextField label="Twitter" value={formData.twitter} onChange={(e) => setFormData({ ...formData, twitter: (e.target as HTMLInputElement).value })} placeholder="@username" startIcon={<LinkIcon />} />
+                  <TextField label="LinkedIn" value={formData.linkedin} onChange={(e) => setFormData({ ...formData, linkedin: (e.target as HTMLInputElement).value })} placeholder="username" startIcon={<LinkIcon />} />
+                  <TextField label="Bluesky" value={formData.bsky} onChange={(e) => setFormData({ ...formData, bsky: (e.target as HTMLInputElement).value })} placeholder="@user.bsky.social" startIcon={<LinkIcon />} />
+                  <TextField label="Mastodon" value={formData.mastodon} onChange={(e) => setFormData({ ...formData, mastodon: (e.target as HTMLInputElement).value })} placeholder="@user@instance" startIcon={<LinkIcon />} />
+                </CardContent>
+              </Card>
+            ) : (
+              (contact?.twitter || contact?.linkedin || contact?.bsky || contact?.mastodon) && (
+                <Card variant="outlined" elevation={0}>
+                  <CardHeader className="pb-1">
+                    <CardTitle className="text-sm uppercase tracking-wide text-on-surface-variant font-medium">Social</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-2">
+                      {contact?.twitter && <InfoRow icon={<LinkIcon size={16} />} label="Twitter" value={contact.twitter} />}
+                      {contact?.linkedin && <InfoRow icon={<LinkIcon size={16} />} label="LinkedIn" value={contact.linkedin} />}
+                      {contact?.bsky && <InfoRow icon={<LinkIcon size={16} />} label="Bluesky" value={contact.bsky} />}
+                      {contact?.mastodon && <InfoRow icon={<LinkIcon size={16} />} label="Mastodon" value={contact.mastodon} />}
+                    </div>
+                  </CardContent>
+                </Card>
+              )
+            )}
+
+            {/* Events */}
+            {!isNew && contactEvents && contactEvents.length > 0 && (
+              <Card variant="outlined" elevation={0}>
+                <CardHeader className="pb-1">
+                  <CardTitle className="text-sm uppercase tracking-wide text-on-surface-variant font-medium">Events</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-1">
+                    {contactEvents.map((event: EventWithRole) => (
+                      <button
+                        key={event.id}
+                        onClick={() => navigate(`/events/${event.id}`)}
+                        className="flex items-center gap-2 w-full p-2 rounded-[var(--radius-sm)] hover:bg-on-surface/4 transition-colors text-left cursor-pointer"
+                      >
+                        <EventIcon size={16} className="text-on-surface-variant flex-shrink-0" />
+                        <span className="text-sm text-on-surface truncate flex-1">{event.name}</span>
+                        {event.role && (
+                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container flex-shrink-0">
+                            {event.role}
+                          </span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
           </div>
 
-          {/* Right Column - Details and Notes */}
-          <div className="lg:col-span-2">
-            <Card>
-              <CardHeader>
-                <CardTitle>Contact Information</CardTitle>
+          {/* Right: Dates + Notes */}
+          <div className="lg:col-span-2 space-y-4">
+            {/* Dates & Frequency */}
+            <Card variant="outlined" elevation={0}>
+              <CardHeader className="pb-1">
+                <CardTitle className="text-sm uppercase tracking-wide text-on-surface-variant font-medium">Tracking</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-4">
-                {/* Basic Info */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium mb-1">
-                      First Name <span className="text-red-500">*</span>
-                    </label>
-                    {isEditing ? (
-                      <Input
-                        value={formData.firstname}
-                        onChange={(e) =>
-                          setFormData({ ...formData, firstname: e.target.value })
-                        }
-                        required
-                      />
-                    ) : (
-                      <p className="text-gray-900">{contact?.firstname}</p>
-                    )}
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium mb-1">Last Name</label>
-                    {isEditing ? (
-                      <Input
-                        value={formData.lastname}
-                        onChange={(e) =>
-                          setFormData({ ...formData, lastname: e.target.value })
-                        }
-                      />
-                    ) : (
-                      <p className="text-gray-900">{contact?.lastname || '—'}</p>
-                    )}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium mb-1">Company</label>
-                  {isEditing ? (
-                    <Input
-                      value={formData.company}
-                      onChange={(e) => setFormData({ ...formData, company: e.target.value })}
-                    />
-                  ) : (
-                    <p className="text-gray-900">{contact?.company || '—'}</p>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium mb-1">Email</label>
-                  {isEditing ? (
-                    <Input
-                      type="email"
-                      value={formData.email}
-                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    />
-                  ) : (
-                    <p className="text-gray-900">
-                      {contact?.email ? (
-                        <a
-                          href={`mailto:${contact.email}`}
-                          className="text-primary hover:underline"
-                        >
-                          {contact.email}
-                        </a>
-                      ) : (
-                        '—'
-                      )}
-                    </p>
-                  )}
-                </div>
-
-                {/* Social Links */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium mb-1">Twitter</label>
-                    {isEditing ? (
-                      <Input
-                        value={formData.twitter}
-                        onChange={(e) =>
-                          setFormData({ ...formData, twitter: e.target.value })
-                        }
-                        placeholder="@username"
-                      />
-                    ) : (
-                      <p className="text-gray-900">{contact?.twitter || '—'}</p>
-                    )}
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium mb-1">LinkedIn</label>
-                    {isEditing ? (
-                      <Input
-                        value={formData.linkedin}
-                        onChange={(e) =>
-                          setFormData({ ...formData, linkedin: e.target.value })
-                        }
-                        placeholder="username"
-                      />
-                    ) : (
-                      <p className="text-gray-900">{contact?.linkedin || '—'}</p>
-                    )}
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium mb-1">Bluesky</label>
-                    {isEditing ? (
-                      <Input
-                        value={formData.bsky}
-                        onChange={(e) => setFormData({ ...formData, bsky: e.target.value })}
-                        placeholder="@username.bsky.social"
-                      />
-                    ) : (
-                      <p className="text-gray-900">{contact?.bsky || '—'}</p>
-                    )}
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium mb-1">Mastodon</label>
-                    {isEditing ? (
-                      <Input
-                        value={formData.mastodon}
-                        onChange={(e) =>
-                          setFormData({ ...formData, mastodon: e.target.value })
-                        }
-                        placeholder="@username@instance.social"
-                      />
-                    ) : (
-                      <p className="text-gray-900">{contact?.mastodon || '—'}</p>
-                    )}
-                  </div>
-                </div>
-
-                {/* Contact Tracking */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium mb-1">Last Contact</label>
-                    {isEditing ? (
-                      <Input
+              <CardContent>
+                {isEditing ? (
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <TextField
+                        label="Last Contact"
                         type="date"
                         value={formData.last_contact}
-                        onChange={(e) =>
-                          setFormData({ ...formData, last_contact: e.target.value })
-                        }
+                        onChange={(e) => setFormData({ ...formData, last_contact: (e.target as HTMLInputElement).value })}
+                        startIcon={<ClockIcon />}
                       />
-                    ) : (
-                      <p className="text-gray-900">
-                        {contact?.last_contact
-                          ? new Date(contact.last_contact).toLocaleDateString()
-                          : '—'}
-                      </p>
-                    )}
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium mb-1">Birthday</label>
-                    {isEditing ? (
-                      <Input
+                      <TextField
+                        label="Birthday"
                         type="date"
                         value={formData.birthday}
-                        onChange={(e) =>
-                          setFormData({ ...formData, birthday: e.target.value })
-                        }
+                        onChange={(e) => setFormData({ ...formData, birthday: (e.target as HTMLInputElement).value })}
+                        startIcon={<CakeIcon />}
                       />
-                    ) : (
-                      <p className="text-gray-900">
-                        {contact?.birthday
-                          ? new Date(contact.birthday).toLocaleDateString()
-                          : '—'}
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium mb-1">Contact Frequency</label>
-                  {isEditing ? (
-                    <div className="space-y-2">
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-on-surface-variant mb-2">Contact Frequency</label>
                       <div className="flex flex-wrap gap-2">
                         {CONTACT_FREQUENCY_PRESETS.map((preset) => (
-                          <button
+                          <Chip
                             key={preset.label}
-                            type="button"
+                            label={preset.label}
+                            variant="outlined"
+                            size="sm"
+                            selected={formData.contact_frequency === preset.value}
                             onClick={() => {
-                              if (preset.value === null) {
-                                setFormData({ ...formData, contact_frequency: undefined });
-                              } else {
-                                setFormData({ ...formData, contact_frequency: preset.value });
-                                setCustomFrequency('');
-                              }
+                              setFormData({ ...formData, contact_frequency: preset.value });
+                              setCustomFrequency('');
                             }}
-                            className={`px-3 py-1 text-sm rounded-full border ${
-                              formData.contact_frequency === preset.value
-                                ? 'bg-primary text-primary-foreground border-primary'
-                                : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
-                            }`}
-                          >
-                            {preset.label}
-                          </button>
+                          />
                         ))}
+                        <Chip
+                          label="Custom"
+                          variant="outlined"
+                          size="sm"
+                          selected={
+                            formData.contact_frequency !== undefined &&
+                            !CONTACT_FREQUENCY_PRESETS.some(p => p.value === formData.contact_frequency)
+                          }
+                          onClick={() => setFormData({ ...formData, contact_frequency: undefined })}
+                        />
+                        <Chip
+                          label="None"
+                          variant="outlined"
+                          size="sm"
+                          selected={formData.contact_frequency === undefined || formData.contact_frequency === null}
+                          onClick={() => {
+                            setFormData({ ...formData, contact_frequency: undefined });
+                            setCustomFrequency('');
+                          }}
+                        />
                       </div>
                       {formData.contact_frequency !== undefined &&
-                        !CONTACT_FREQUENCY_PRESETS.some(
-                          (p) => p.value === formData.contact_frequency
-                        ) && (
-                          <Input
+                        formData.contact_frequency !== null &&
+                        !CONTACT_FREQUENCY_PRESETS.some(p => p.value === formData.contact_frequency) && (
+                        <div className="mt-2 max-w-[200px]">
+                          <TextField
+                            label="Days"
                             type="number"
-                            value={customFrequency || formData.contact_frequency}
+                            value={customFrequency || String(formData.contact_frequency || '')}
                             onChange={(e) => {
-                              const val = parseInt(e.target.value);
-                              setCustomFrequency(e.target.value);
-                              if (!isNaN(val)) {
-                                setFormData({ ...formData, contact_frequency: val });
-                              }
+                              const val = parseInt((e.target as HTMLInputElement).value);
+                              setCustomFrequency((e.target as HTMLInputElement).value);
+                              if (!isNaN(val)) setFormData({ ...formData, contact_frequency: val });
                             }}
                             placeholder="Days"
                           />
-                        )}
+                        </div>
+                      )}
                     </div>
-                  ) : (
-                    <p className="text-gray-900">
-                      {contact?.contact_frequency
-                        ? `Every ${contact.contact_frequency} days`
-                        : '—'}
-                    </p>
-                  )}
-                </div>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-full bg-surface-container-high flex items-center justify-center text-on-surface-variant">
+                        <ClockIcon size={18} />
+                      </div>
+                      <div>
+                        <div className="text-xs text-on-surface-variant">Last Contact</div>
+                        <div className="text-sm font-medium text-on-surface">
+                          {contact?.last_contact ? new Date(contact.last_contact).toLocaleDateString() : 'Not set'}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-full bg-surface-container-high flex items-center justify-center text-on-surface-variant">
+                        <CakeIcon size={18} />
+                      </div>
+                      <div>
+                        <div className="text-xs text-on-surface-variant">Birthday</div>
+                        <div className="text-sm font-medium text-on-surface">
+                          {contact?.birthday ? new Date(contact.birthday + 'T00:00:00').toLocaleDateString() : 'Not set'}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-full bg-surface-container-high flex items-center justify-center text-on-surface-variant">
+                        <PersonIcon size={18} />
+                      </div>
+                      <div>
+                        <div className="text-xs text-on-surface-variant">Frequency</div>
+                        <div className="text-sm font-medium text-on-surface">
+                          {contact?.contact_frequency ? `Every ${contact.contact_frequency} days` : 'Not set'}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </CardContent>
             </Card>
 
-            {/* Notes Section */}
+            {/* Notes */}
             {!isNew && (
-              <Card className="mt-6">
-                <CardHeader>
-                  <CardTitle>Notes & Journal</CardTitle>
+              <Card variant="outlined" elevation={0}>
+                <CardHeader className="pb-1">
+                  <div className="flex items-center gap-2">
+                    <NoteIcon size={18} className="text-on-surface-variant" />
+                    <CardTitle className="text-sm uppercase tracking-wide text-on-surface-variant font-medium">Notes</CardTitle>
+                  </div>
                 </CardHeader>
                 <CardContent>
-                  {/* Add Note Form */}
-                  <div className="mb-6 p-4 bg-gray-50 rounded-lg">
-                    <label className="block text-sm font-medium mb-2">Add Note</label>
+                  {/* Add Note */}
+                  <div className="p-3 bg-surface-container rounded-[var(--radius-sm)] mb-4">
                     <textarea
                       value={newNote}
                       onChange={(e) => setNewNote(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md mb-2 min-h-[80px]"
+                      className="w-full bg-transparent text-sm text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none min-h-[60px] resize-y"
                       placeholder="Write a note..."
                     />
-                    <div className="flex items-center gap-2">
-                      <Input
+                    <div className="flex items-center gap-2 mt-2">
+                      <input
                         type="date"
                         value={newNoteDate}
                         onChange={(e) => setNewNoteDate(e.target.value)}
-                        className="max-w-[160px]"
+                        className="text-xs text-on-surface-variant bg-transparent border border-outline-variant rounded px-2 py-1 focus:outline-none focus:border-primary"
                       />
+                      <div className="flex-1" />
                       <Button
+                        variant="tonal"
                         size="sm"
                         onClick={() => addNoteMutation.mutate()}
                         disabled={!newNote.trim()}
                       >
-                        Add Note
+                        <PlusIcon size={14} />
+                        Add
                       </Button>
                     </div>
                   </div>
 
-                  {/* Notes Timeline */}
+                  {/* Notes list */}
                   {notes && notes.length > 0 ? (
-                    <div className="space-y-4">
-                      {notes.map((note) => (
-                        <div key={note.id} className="border-l-2 border-primary pl-4 py-2">
+                    <div className="space-y-0">
+                      {notes.map((note, index) => (
+                        <div key={note.id}>
+                          {index > 0 && <Divider className="my-2" />}
                           {editingNoteId === note.id ? (
-                            <div>
+                            <div className="py-2">
                               <textarea
                                 value={editingNoteContent}
                                 onChange={(e) => setEditingNoteContent(e.target.value)}
-                                className="w-full px-3 py-2 border border-gray-300 rounded-md mb-2 min-h-[80px]"
+                                className="w-full bg-surface-container rounded-[var(--radius-xs)] px-3 py-2 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/20 min-h-[60px] resize-y"
                               />
-                              <div className="flex items-center gap-2">
-                                <Input
+                              <div className="flex items-center gap-2 mt-2">
+                                <input
                                   type="date"
                                   value={editingNoteDate}
                                   onChange={(e) => setEditingNoteDate(e.target.value)}
-                                  className="max-w-[160px]"
+                                  className="text-xs text-on-surface-variant bg-transparent border border-outline-variant rounded px-2 py-1 focus:outline-none focus:border-primary"
                                 />
-                                <Button
-                                  size="sm"
-                                  onClick={() => updateNoteMutation.mutate(note.id)}
-                                  disabled={!editingNoteContent.trim()}
-                                >
-                                  Save
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => {
-                                    setEditingNoteId(null);
-                                    setEditingNoteContent('');
-                                    setEditingNoteDate('');
-                                  }}
-                                >
+                                <div className="flex-1" />
+                                <Button variant="text" size="sm" onClick={() => setEditingNoteId(null)}>
                                   Cancel
+                                </Button>
+                                <Button variant="tonal" size="sm" onClick={() => updateNoteMutation.mutate(note.id)} disabled={!editingNoteContent.trim()}>
+                                  Save
                                 </Button>
                               </div>
                             </div>
                           ) : (
-                            <div>
-                              <div className="flex items-center justify-between mb-1">
-                                <div className="text-sm text-muted-foreground">
-                                  {new Date(note.note_date).toLocaleDateString('en-US', {
-                                    month: 'long',
-                                    day: 'numeric',
-                                    year: 'numeric',
-                                  })}
+                            <div className="py-2 group">
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="flex-1">
+                                  <p className="text-sm text-on-surface whitespace-pre-wrap">{note.content}</p>
+                                  <p className="text-xs text-on-surface-variant mt-1">
+                                    {new Date(note.note_date).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })}
+                                  </p>
                                 </div>
-                                <div className="flex items-center gap-1">
+                                <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0">
                                   <Button
+                                    variant="text"
                                     size="sm"
-                                    variant="ghost"
-                                    className="h-7 px-2 text-muted-foreground hover:text-foreground"
+                                    className="h-7 px-2 text-xs"
                                     onClick={() => {
                                       setEditingNoteId(note.id);
                                       setEditingNoteContent(note.content);
@@ -730,27 +675,22 @@ export default function ContactDetailPage() {
                                     Edit
                                   </Button>
                                   <Button
+                                    variant="text"
                                     size="sm"
-                                    variant="ghost"
-                                    className="h-7 px-2 text-muted-foreground hover:text-destructive"
-                                    onClick={() => {
-                                      if (confirm('Are you sure you want to delete this note?')) {
-                                        deleteNoteMutation.mutate(note.id);
-                                      }
-                                    }}
+                                    className="h-7 px-2 text-xs text-error"
+                                    onClick={() => setDeleteNoteId(note.id)}
                                   >
                                     Delete
                                   </Button>
                                 </div>
                               </div>
-                              <p className="text-gray-900">{note.content}</p>
                             </div>
                           )}
                         </div>
                       ))}
                     </div>
                   ) : (
-                    <p className="text-sm text-muted-foreground text-center py-4">
+                    <p className="text-sm text-on-surface-variant text-center py-4">
                       No notes yet
                     </p>
                   )}
@@ -760,6 +700,47 @@ export default function ContactDetailPage() {
           </div>
         </div>
       </main>
+
+      {/* Edit FAB (view mode only) */}
+      {!isNew && !isEditing && (
+        <FAB
+          icon={<EditIcon />}
+          onClick={() => setIsEditing(true)}
+          className="fixed right-4 bottom-20 lg:bottom-6 z-20"
+        />
+      )}
+
+      {/* Delete dialog */}
+      <Dialog open={deleteDialogOpen} onClose={() => setDeleteDialogOpen(false)}>
+        <DialogTitle>Delete Contact</DialogTitle>
+        <DialogContent>
+          Are you sure you want to delete {contact?.firstname} {contact?.lastname}? This contact will be moved to the recycle bin.
+        </DialogContent>
+        <DialogActions>
+          <Button variant="text" onClick={() => setDeleteDialogOpen(false)}>Cancel</Button>
+          <Button variant="destructive" onClick={() => { deleteMutation.mutate(); setDeleteDialogOpen(false); }}>Delete</Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Delete note dialog */}
+      <Dialog open={deleteNoteId !== null} onClose={() => setDeleteNoteId(null)}>
+        <DialogTitle>Delete Note</DialogTitle>
+        <DialogContent>Are you sure you want to delete this note?</DialogContent>
+        <DialogActions>
+          <Button variant="text" onClick={() => setDeleteNoteId(null)}>Cancel</Button>
+          <Button variant="destructive" onClick={() => { if (deleteNoteId) deleteNoteMutation.mutate(deleteNoteId); }}>Delete</Button>
+        </DialogActions>
+      </Dialog>
+    </Layout>
+  );
+}
+
+function InfoRow({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
+  return (
+    <div className="flex items-center gap-2">
+      <span className="text-on-surface-variant">{icon}</span>
+      <span className="text-xs text-on-surface-variant w-16">{label}</span>
+      <span className="text-sm text-on-surface">{value}</span>
     </div>
   );
 }

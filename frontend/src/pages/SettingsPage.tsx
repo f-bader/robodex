@@ -3,14 +3,27 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { authApi, settingsApi, backupApi, tagApi, attributeApi } from '@/lib/api';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import TextField from '@/components/ui/TextField';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import Chip from '@/components/ui/Chip';
+import { Dialog, DialogTitle, DialogContent, DialogActions } from '@/components/ui/Dialog';
+import { showSnackbar } from '@/components/ui/Snackbar';
+import EmptyState from '@/components/ui/EmptyState';
+import Layout from '@/components/Layout';
+import AppBar from '@/components/AppBar';
 import { useAuth } from '@/contexts/AuthContext';
+import {
+  KeyIcon, ShieldIcon, MailIcon, DatabaseIcon, TrashIcon,
+  TagIcon, PlusIcon, DeleteIcon, DownloadIcon, LogOutIcon,
+} from '@/components/ui/icons';
 
 export default function SettingsPage() {
   const navigate = useNavigate();
   const { logout } = useAuth();
   const queryClient = useQueryClient();
+
+  // Delete confirmations
+  const [deleteTarget, setDeleteTarget] = useState<{ type: string; id: string; name: string } | null>(null);
 
   // Passkeys
   const [newPasskeyName, setNewPasskeyName] = useState('');
@@ -24,6 +37,10 @@ export default function SettingsPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['passkeys'] });
       setNewPasskeyName('');
+      showSnackbar({ message: 'Passkey added', type: 'success' });
+    },
+    onError: () => {
+      showSnackbar({ message: 'Failed to add passkey', type: 'error' });
     },
   });
 
@@ -31,6 +48,10 @@ export default function SettingsPage() {
     mutationFn: (id: string) => authApi.deletePasskey(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['passkeys'] });
+      showSnackbar({ message: 'Passkey deleted', type: 'success' });
+    },
+    onError: () => {
+      showSnackbar({ message: 'Failed to delete passkey', type: 'error' });
     },
   });
 
@@ -44,6 +65,7 @@ export default function SettingsPage() {
     mutationFn: (id: string) => authApi.revokeSession(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['sessions'] });
+      showSnackbar({ message: 'Session revoked', type: 'success' });
     },
   });
 
@@ -51,6 +73,7 @@ export default function SettingsPage() {
     mutationFn: () => authApi.revokeOtherSessions(),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['sessions'] });
+      showSnackbar({ message: 'All other sessions revoked', type: 'success' });
     },
   });
 
@@ -70,7 +93,6 @@ export default function SettingsPage() {
   };
 
   const [emailConfig, setEmailConfig] = useState(defaultEmailConfig);
-  // Reset form when settings are first loaded from the server
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   if (existingSettings && !settingsLoaded) {
     setSettingsLoaded(true);
@@ -81,7 +103,10 @@ export default function SettingsPage() {
     mutationFn: () => settingsApi.update(emailConfig),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['settings'] });
-      alert('Settings saved successfully');
+      showSnackbar({ message: 'Settings saved', type: 'success' });
+    },
+    onError: () => {
+      showSnackbar({ message: 'Failed to save settings', type: 'error' });
     },
   });
 
@@ -95,6 +120,10 @@ export default function SettingsPage() {
     mutationFn: () => backupApi.create(),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['backups'] });
+      showSnackbar({ message: 'Backup created', type: 'success' });
+    },
+    onError: () => {
+      showSnackbar({ message: 'Failed to create backup', type: 'error' });
     },
   });
 
@@ -102,6 +131,7 @@ export default function SettingsPage() {
     mutationFn: (id: number) => backupApi.delete(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['backups'] });
+      showSnackbar({ message: 'Backup deleted', type: 'success' });
     },
   });
 
@@ -116,6 +146,7 @@ export default function SettingsPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tags'] });
       queryClient.invalidateQueries({ queryKey: ['contacts'] });
+      showSnackbar({ message: 'Tag deleted', type: 'success' });
     },
   });
 
@@ -130,6 +161,7 @@ export default function SettingsPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['attributes'] });
       queryClient.invalidateQueries({ queryKey: ['contacts'] });
+      showSnackbar({ message: 'Attribute deleted', type: 'success' });
     },
   });
 
@@ -149,154 +181,132 @@ export default function SettingsPage() {
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   };
 
-  return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Header */}
-      <header className="bg-white border-b sticky top-0 z-10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <button
-                onClick={() => navigate('/')}
-                className="text-xl font-bold text-gray-900 hover:text-primary"
-              >
-                Robodex
-              </button>
-              <span className="text-gray-400">→</span>
-              <h1 className="text-xl font-bold text-gray-900">Settings</h1>
-            </div>
-            <div className="flex items-center gap-2">
-              <Button variant="outline" onClick={() => navigate('/contacts')}>
-                All Contacts
-              </Button>
-              <Button variant="outline" onClick={() => navigate('/events')}>
-                Events
-              </Button>
-              <Button variant="destructive" onClick={logout}>
-                Sign Out
-              </Button>
-            </div>
-          </div>
-        </div>
-      </header>
+  const handleDeleteConfirm = () => {
+    if (!deleteTarget) return;
+    const { type, id } = deleteTarget;
+    if (type === 'passkey') deletePasskeyMutation.mutate(id);
+    else if (type === 'backup') deleteBackupMutation.mutate(parseInt(id));
+    else if (type === 'tag') deleteTagMutation.mutate(id);
+    else if (type === 'attribute') deleteAttributeMutation.mutate(id);
+    setDeleteTarget(null);
+  };
 
-      <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+  return (
+    <Layout>
+      <AppBar
+        title="Settings"
+        actions={
+          <Button variant="text" size="sm" className="text-error" onClick={logout}>
+            <LogOutIcon size={16} />
+            Sign Out
+          </Button>
+        }
+      />
+
+      <main className="max-w-3xl mx-auto px-4 sm:px-6 py-6 space-y-6">
         {/* Passkeys */}
-        <Card>
+        <Card variant="outlined">
           <CardHeader>
-            <CardTitle>Passkeys</CardTitle>
+            <CardTitle className="flex items-center gap-2">
+              <KeyIcon size={20} />
+              Passkeys
+            </CardTitle>
             <CardDescription>
               Manage your passkeys for secure authentication
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="space-y-4">
+            <div className="space-y-2">
               {passkeys && passkeys.length > 0 ? (
-                <div className="space-y-2">
-                  {passkeys.map((passkey) => (
-                    <div
-                      key={passkey.id}
-                      className="flex items-center justify-between p-3 border rounded-lg"
-                    >
-                      <div>
-                        <p className="font-medium">{passkey.device_name || 'Unnamed Passkey'}</p>
-                        <p className="text-sm text-muted-foreground">
-                          Created: {formatDate(passkey.created_at)}
-                        </p>
-                        {passkey.last_used_at && (
-                          <p className="text-sm text-muted-foreground">
-                            Last used: {formatDate(passkey.last_used_at)}
-                          </p>
-                        )}
-                      </div>
-                      <Button
-                        variant="destructive"
-                        size="sm"
-                        onClick={() => {
-                          if (
-                            confirm(
-                              'Are you sure you want to delete this passkey? You may lose access to your account if you delete all passkeys.'
-                            )
-                          ) {
-                            deletePasskeyMutation.mutate(passkey.id.toString());
-                          }
-                        }}
-                      >
-                        Delete
-                      </Button>
+                passkeys.map((passkey) => (
+                  <div
+                    key={passkey.id}
+                    className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-[var(--radius-md)] bg-surface-container"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-medium text-sm text-on-surface truncate">
+                        {passkey.device_name || 'Unnamed Passkey'}
+                      </p>
+                      <p className="text-xs text-on-surface-variant">
+                        Created {formatDate(passkey.created_at)}
+                        {passkey.last_used_at && ` -- Last used ${formatDate(passkey.last_used_at)}`}
+                      </p>
                     </div>
-                  ))}
-                </div>
+                    <button
+                      onClick={() => setDeleteTarget({ type: 'passkey', id: passkey.id.toString(), name: passkey.device_name || 'this passkey' })}
+                      className="flex items-center justify-center w-8 h-8 rounded-full hover:bg-error/8 text-on-surface-variant hover:text-error transition-colors cursor-pointer flex-shrink-0"
+                      title="Delete passkey"
+                    >
+                      <DeleteIcon size={16} />
+                    </button>
+                  </div>
+                ))
               ) : (
-                <p className="text-muted-foreground">No passkeys registered</p>
+                <p className="text-sm text-on-surface-variant py-2">No passkeys registered</p>
               )}
+            </div>
 
-              <div className="flex gap-2 pt-4 border-t">
-                <Input
+            <div className="flex gap-2 pt-4 mt-4 border-t border-outline-variant/50">
+              <div className="flex-1">
+                <input
                   placeholder="Passkey name (optional)"
                   value={newPasskeyName}
                   onChange={(e) => setNewPasskeyName(e.target.value)}
+                  className="w-full h-10 px-3 rounded-[var(--radius-xs)] border border-outline text-sm bg-surface text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-colors"
                 />
-                <Button onClick={() => addPasskeyMutation.mutate(newPasskeyName)}>
-                  Add Passkey
-                </Button>
               </div>
+              <Button variant="tonal" onClick={() => addPasskeyMutation.mutate(newPasskeyName)}>
+                <PlusIcon size={16} />
+                Add
+              </Button>
             </div>
           </CardContent>
         </Card>
 
         {/* Active Sessions */}
-        <Card>
+        <Card variant="outlined">
           <CardHeader>
-            <CardTitle>Active Sessions</CardTitle>
+            <CardTitle className="flex items-center gap-2">
+              <ShieldIcon size={20} />
+              Active Sessions
+            </CardTitle>
             <CardDescription>
               Manage your active login sessions across devices
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="space-y-4">
+            <div className="space-y-2">
               {sessions && sessions.length > 0 ? (
                 <>
-                  <div className="space-y-2">
-                    {sessions.map((session) => (
-                      <div
-                        key={session.id}
-                        className="flex items-center justify-between p-3 border rounded-lg"
-                      >
-                        <div>
-                          <p className="font-medium">
-                            {session.device_info || 'Unknown Device'}
-                          </p>
-                          <p className="text-sm text-muted-foreground">
-                            Last activity: {formatDate(session.last_activity)}
-                          </p>
-                          <p className="text-sm text-muted-foreground">
-                            Created: {formatDate(session.created_at)}
-                          </p>
-                        </div>
-                        <Button
-                          variant="destructive"
-                          size="sm"
-                          onClick={() => revokeSessionMutation.mutate(session.id.toString())}
-                        >
-                          Revoke
-                        </Button>
+                  {sessions.map((session) => (
+                    <div
+                      key={session.id}
+                      className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-[var(--radius-md)] bg-surface-container"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-medium text-sm text-on-surface truncate">
+                          {session.device_info || 'Unknown Device'}
+                        </p>
+                        <p className="text-xs text-on-surface-variant">
+                          Last active {formatDate(session.last_activity)}
+                        </p>
                       </div>
-                    ))}
-                  </div>
-                  {sessions.length > 1 && (
-                    <div className="pt-4 border-t">
                       <Button
-                        variant="outline"
-                        onClick={() => {
-                          if (
-                            confirm(
-                              'Are you sure you want to revoke all other sessions? This will sign out all other devices.'
-                            )
-                          ) {
-                            revokeOtherSessionsMutation.mutate();
-                          }
-                        }}
+                        variant="text"
+                        size="sm"
+                        className="text-error flex-shrink-0"
+                        onClick={() => revokeSessionMutation.mutate(session.id.toString())}
+                      >
+                        Revoke
+                      </Button>
+                    </div>
+                  ))}
+                  {sessions.length > 1 && (
+                    <div className="pt-3 mt-2 border-t border-outline-variant/50">
+                      <Button
+                        variant="outlined"
+                        size="sm"
+                        onClick={() => revokeOtherSessionsMutation.mutate()}
                       >
                         Revoke All Other Sessions
                       </Button>
@@ -304,268 +314,258 @@ export default function SettingsPage() {
                   )}
                 </>
               ) : (
-                <p className="text-muted-foreground">No active sessions</p>
+                <p className="text-sm text-on-surface-variant py-2">No active sessions</p>
               )}
             </div>
           </CardContent>
         </Card>
 
         {/* Email Notifications */}
-        <Card>
+        <Card variant="outlined">
           <CardHeader>
-            <CardTitle>Email Notifications</CardTitle>
+            <CardTitle className="flex items-center gap-2">
+              <MailIcon size={20} />
+              Email Notifications
+            </CardTitle>
             <CardDescription>
               Configure email notifications for reconnect reminders
             </CardDescription>
           </CardHeader>
           <CardContent>
             <div className="space-y-4">
-              <div className="flex items-center space-x-2">
-                <input
-                  type="checkbox"
-                  id="emailEnabled"
-                  checked={emailConfig.emailEnabled}
-                  onChange={(e) =>
-                    setEmailConfig({ ...emailConfig, emailEnabled: e.target.checked })
-                  }
-                  className="h-4 w-4"
-                />
-                <label htmlFor="emailEnabled" className="text-sm font-medium">
+              <label className="flex items-center gap-3 cursor-pointer select-none">
+                <div className="relative">
+                  <input
+                    type="checkbox"
+                    checked={emailConfig.emailEnabled}
+                    onChange={(e) => setEmailConfig({ ...emailConfig, emailEnabled: e.target.checked })}
+                    className="sr-only peer"
+                  />
+                  <div className="w-11 h-6 rounded-full bg-outline/40 peer-checked:bg-primary transition-colors" />
+                  <div className="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-surface shadow-sm transition-transform peer-checked:translate-x-5 peer-checked:bg-on-primary" />
+                </div>
+                <span className="text-sm font-medium text-on-surface">
                   Enable email notifications
-                </label>
-              </div>
+                </span>
+              </label>
 
               {emailConfig.emailEnabled && (
                 <>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-sm font-medium mb-1">SMTP Host</label>
-                      <Input
-                        value={emailConfig.smtpHost}
-                        onChange={(e) =>
-                          setEmailConfig({ ...emailConfig, smtpHost: e.target.value })
-                        }
-                        placeholder="smtp.gmail.com"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium mb-1">SMTP Port</label>
-                      <Input
-                        type="number"
-                        value={emailConfig.smtpPort}
-                        onChange={(e) =>
-                          setEmailConfig({ ...emailConfig, smtpPort: parseInt(e.target.value) })
-                        }
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium mb-1">SMTP Username</label>
-                    <Input
-                      value={emailConfig.smtpUser}
-                      onChange={(e) =>
-                        setEmailConfig({ ...emailConfig, smtpUser: e.target.value })
-                      }
-                      placeholder="your-email@gmail.com"
+                    <TextField
+                      label="SMTP Host"
+                      value={emailConfig.smtpHost}
+                      onChange={(e) => setEmailConfig({ ...emailConfig, smtpHost: (e.target as HTMLInputElement).value })}
+                      placeholder="smtp.gmail.com"
+                    />
+                    <TextField
+                      label="SMTP Port"
+                      type="number"
+                      value={emailConfig.smtpPort}
+                      onChange={(e) => setEmailConfig({ ...emailConfig, smtpPort: parseInt((e.target as HTMLInputElement).value) })}
                     />
                   </div>
 
-                  <div>
-                    <label className="block text-sm font-medium mb-1">SMTP Password</label>
-                    <Input
-                      type="password"
-                      value={emailConfig.smtpPassword}
-                      onChange={(e) =>
-                        setEmailConfig({ ...emailConfig, smtpPassword: e.target.value })
-                      }
-                      placeholder="App password"
-                    />
-                  </div>
+                  <TextField
+                    label="SMTP Username"
+                    value={emailConfig.smtpUser}
+                    onChange={(e) => setEmailConfig({ ...emailConfig, smtpUser: (e.target as HTMLInputElement).value })}
+                    placeholder="your-email@gmail.com"
+                  />
 
-                  <div>
-                    <label className="block text-sm font-medium mb-1">From Email</label>
-                    <Input
-                      type="email"
-                      value={emailConfig.emailFrom}
-                      onChange={(e) =>
-                        setEmailConfig({ ...emailConfig, emailFrom: e.target.value })
-                      }
-                      placeholder="noreply@yourdomain.com"
-                    />
-                  </div>
+                  <TextField
+                    label="SMTP Password"
+                    type="password"
+                    value={emailConfig.smtpPassword}
+                    onChange={(e) => setEmailConfig({ ...emailConfig, smtpPassword: (e.target as HTMLInputElement).value })}
+                    placeholder="App password"
+                  />
+
+                  <TextField
+                    label="From Email"
+                    type="email"
+                    value={emailConfig.emailFrom}
+                    onChange={(e) => setEmailConfig({ ...emailConfig, emailFrom: (e.target as HTMLInputElement).value })}
+                    placeholder="noreply@yourdomain.com"
+                  />
                 </>
               )}
 
-              <Button onClick={() => updateSettingsMutation.mutate()}>Save Settings</Button>
+              <Button variant="tonal" onClick={() => updateSettingsMutation.mutate()}>
+                Save Settings
+              </Button>
             </div>
           </CardContent>
         </Card>
 
         {/* Backups */}
-        <Card>
+        <Card variant="outlined">
           <CardHeader>
-            <CardTitle>Backups</CardTitle>
+            <CardTitle className="flex items-center gap-2">
+              <DatabaseIcon size={20} />
+              Backups
+            </CardTitle>
             <CardDescription>
               Manage database backups (automatic daily backups at 3 AM)
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="space-y-4">
-              <Button onClick={() => createBackupMutation.mutate()}>
+            <div className="space-y-2">
+              <Button variant="tonal" onClick={() => createBackupMutation.mutate()}>
+                <PlusIcon size={16} />
                 Create Backup Now
               </Button>
 
               {backups && backups.length > 0 ? (
-                <div className="space-y-2">
+                <div className="space-y-2 pt-3 mt-2 border-t border-outline-variant/50">
                   {backups.map((backup) => (
                     <div
                       key={backup.filename}
-                      className="flex items-center justify-between p-3 border rounded-lg"
+                      className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-[var(--radius-md)] bg-surface-container"
                     >
-                      <div>
-                        <p className="font-medium">{backup.filename}</p>
-                        <p className="text-sm text-muted-foreground">
-                          {formatDate(backup.created_at)} • {formatFileSize(backup.size_bytes)}
+                      <div className="min-w-0">
+                        <p className="font-medium text-sm text-on-surface truncate">
+                          {backup.filename}
+                        </p>
+                        <p className="text-xs text-on-surface-variant">
+                          {formatDate(backup.created_at)} -- {formatFileSize(backup.size_bytes)}
                         </p>
                       </div>
-                      <div className="flex gap-2">
-                        <Button
-                          variant="outline"
-                          size="sm"
+                      <div className="flex items-center gap-1 flex-shrink-0">
+                        <button
                           onClick={() => backupApi.download(backup.id, backup.filename)}
+                          className="flex items-center justify-center w-8 h-8 rounded-full hover:bg-on-surface/8 text-on-surface-variant transition-colors cursor-pointer"
+                          title="Download"
                         >
-                          Download
-                        </Button>
-                        <Button
-                          variant="destructive"
-                          size="sm"
-                          onClick={() => {
-                            if (confirm('Are you sure you want to delete this backup?')) {
-                              deleteBackupMutation.mutate(backup.id);
-                            }
-                          }}
+                          <DownloadIcon size={16} />
+                        </button>
+                        <button
+                          onClick={() => setDeleteTarget({ type: 'backup', id: backup.id.toString(), name: backup.filename })}
+                          className="flex items-center justify-center w-8 h-8 rounded-full hover:bg-error/8 text-on-surface-variant hover:text-error transition-colors cursor-pointer"
+                          title="Delete backup"
                         >
-                          Delete
-                        </Button>
+                          <DeleteIcon size={16} />
+                        </button>
                       </div>
                     </div>
                   ))}
                 </div>
               ) : (
-                <p className="text-muted-foreground">No backups available</p>
+                <p className="text-sm text-on-surface-variant py-2">No backups available</p>
               )}
             </div>
           </CardContent>
         </Card>
 
         {/* Recycle Bin */}
-        <Card>
+        <Card variant="outlined">
           <CardHeader>
-            <CardTitle>Recycle Bin</CardTitle>
+            <CardTitle className="flex items-center gap-2">
+              <TrashIcon size={20} />
+              Recycle Bin
+            </CardTitle>
             <CardDescription>
               View and restore deleted contacts (auto-deleted after 90 days)
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <Button onClick={() => navigate('/recycle-bin')}>Open Recycle Bin</Button>
+            <Button variant="tonal" onClick={() => navigate('/recycle-bin')}>
+              Open Recycle Bin
+            </Button>
           </CardContent>
         </Card>
 
         {/* Tags Management */}
-        <Card>
+        <Card variant="outlined">
           <CardHeader>
-            <CardTitle>Manage Tags</CardTitle>
+            <CardTitle className="flex items-center gap-2">
+              <TagIcon size={20} />
+              Manage Tags
+            </CardTitle>
             <CardDescription>
               Delete tags that you no longer need
             </CardDescription>
           </CardHeader>
           <CardContent>
             {tags && tags.length > 0 ? (
-              <div className="space-y-2">
+              <div className="flex flex-wrap gap-2">
                 {tags.map((tag) => (
-                  <div
+                  <Chip
                     key={tag.id}
-                    className="flex items-center justify-between p-3 border rounded-lg"
-                  >
-                    <div className="flex items-center gap-3">
-                      <span
-                        className="inline-block px-3 py-1 text-sm bg-gray-100 text-gray-700 rounded-full"
-                      >
-                        {tag.name}
-                      </span>
-                    </div>
-                    <Button
-                      variant="destructive"
-                      size="sm"
-                      onClick={() => {
-                        if (
-                          confirm(
-                            `Are you sure you want to delete the tag "${tag.name}"? This will remove it from all contacts.`
-                          )
-                        ) {
-                          deleteTagMutation.mutate(tag.id.toString());
-                        }
-                      }}
-                    >
-                      Delete
-                    </Button>
-                  </div>
+                    label={tag.name}
+                    variant="tonal"
+                    onRemove={() => setDeleteTarget({ type: 'tag', id: tag.id.toString(), name: tag.name })}
+                  />
                 ))}
               </div>
             ) : (
-              <p className="text-muted-foreground">No tags created yet</p>
+              <EmptyState
+                icon={<TagIcon />}
+                title="No tags"
+                description="Tags will appear here when you add them to contacts"
+                className="py-8"
+              />
             )}
           </CardContent>
         </Card>
 
         {/* Personal Attributes Management */}
-        <Card>
+        <Card variant="outlined">
           <CardHeader>
-            <CardTitle>Manage Personal Attributes</CardTitle>
+            <CardTitle className="flex items-center gap-2">
+              <TagIcon size={20} />
+              Manage Personal Attributes
+            </CardTitle>
             <CardDescription>
               Delete personal attributes that you no longer need
             </CardDescription>
           </CardHeader>
           <CardContent>
             {attributes && attributes.length > 0 ? (
-              <div className="space-y-2">
+              <div className="flex flex-wrap gap-2">
                 {attributes.map((attr) => (
-                  <div
+                  <Chip
                     key={attr.id}
-                    className="flex items-center justify-between p-3 border rounded-lg"
-                  >
-                    <div className="flex items-center gap-3">
-                      <span
-                        className="inline-block px-3 py-1 text-sm bg-blue-100 text-blue-700 rounded-full"
-                      >
-                        {attr.name}
-                      </span>
-                    </div>
-                    <Button
-                      variant="destructive"
-                      size="sm"
-                      onClick={() => {
-                        if (
-                          confirm(
-                            `Are you sure you want to delete the attribute "${attr.name}"? This will remove it from all contacts.`
-                          )
-                        ) {
-                          deleteAttributeMutation.mutate(attr.id.toString());
-                        }
-                      }}
-                    >
-                      Delete
-                    </Button>
-                  </div>
+                    label={attr.name}
+                    variant="outlined"
+                    onRemove={() => setDeleteTarget({ type: 'attribute', id: attr.id.toString(), name: attr.name })}
+                  />
                 ))}
               </div>
             ) : (
-              <p className="text-muted-foreground">No personal attributes created yet</p>
+              <EmptyState
+                icon={<TagIcon />}
+                title="No personal attributes"
+                description="Attributes will appear here when you add them to contacts"
+                className="py-8"
+              />
             )}
           </CardContent>
         </Card>
       </main>
-    </div>
+
+      {/* Delete Confirmation Dialog */}
+      <Dialog open={!!deleteTarget} onClose={() => setDeleteTarget(null)}>
+        <DialogTitle>Delete {deleteTarget?.type}?</DialogTitle>
+        <DialogContent>
+          {deleteTarget?.type === 'passkey' && (
+            <>Are you sure you want to delete {deleteTarget.name}? You may lose access to your account if you delete all passkeys.</>
+          )}
+          {deleteTarget?.type === 'backup' && (
+            <>Are you sure you want to delete the backup "{deleteTarget.name}"?</>
+          )}
+          {deleteTarget?.type === 'tag' && (
+            <>Are you sure you want to delete the tag "{deleteTarget.name}"? This will remove it from all contacts.</>
+          )}
+          {deleteTarget?.type === 'attribute' && (
+            <>Are you sure you want to delete the attribute "{deleteTarget.name}"? This will remove it from all contacts.</>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button variant="text" onClick={() => setDeleteTarget(null)}>Cancel</Button>
+          <Button variant="destructive" onClick={handleDeleteConfirm}>Delete</Button>
+        </DialogActions>
+      </Dialog>
+    </Layout>
   );
 }

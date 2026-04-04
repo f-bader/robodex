@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { tagApi } from '@/lib/api';
-import { Input } from '@/components/ui/input';
+import Chip from '@/components/ui/Chip';
 import type { Tag } from '@robodex/shared';
 
 interface TagAutocompleteProps {
@@ -13,6 +13,7 @@ interface TagAutocompleteProps {
 export default function TagAutocomplete({ selectedTags, onTagsChange, disabled }: TagAutocompleteProps) {
   const [inputValue, setInputValue] = useState('');
   const [showSuggestions, setShowSuggestions] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const queryClient = useQueryClient();
 
@@ -49,25 +50,21 @@ export default function TagAutocomplete({ selectedTags, onTagsChange, disabled }
   };
 
   const handleInputBlur = () => {
-    // Delay to allow click on suggestions
     setTimeout(() => setShowSuggestions(false), 250);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' && inputValue.trim()) {
       e.preventDefault();
-      
-      // Check if exact match exists
+
       const exactMatch = unselectedTags.find(
         (tag) => tag.name.toLowerCase() === inputValue.trim().toLowerCase()
       );
 
       if (exactMatch) {
-        // Add existing tag
         onTagsChange([...selectedTags, exactMatch.id]);
         setInputValue('');
       } else {
-        // Create new tag
         createTagMutation.mutate(inputValue.trim());
       }
       setShowSuggestions(false);
@@ -87,7 +84,7 @@ export default function TagAutocomplete({ selectedTags, onTagsChange, disabled }
   // Close suggestions when clicking outside
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (inputRef.current && !inputRef.current.contains(e.target as Node)) {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setShowSuggestions(false);
       }
     };
@@ -97,41 +94,32 @@ export default function TagAutocomplete({ selectedTags, onTagsChange, disabled }
   }, []);
 
   if (isLoading) {
-    return <div className="text-sm text-muted-foreground">Loading tags...</div>;
+    return <div className="text-sm text-on-surface-variant">Loading tags...</div>;
   }
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-2" ref={containerRef}>
       {/* Selected Tags */}
       {selectedTagObjects.length > 0 ? (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-1.5">
           {selectedTagObjects.map((tag) => (
-            <span
+            <Chip
               key={tag.id}
-              className="inline-flex items-center gap-1 px-3 py-1 text-sm bg-gray-100 text-gray-700 rounded-full"
-            >
-              {tag.name}
-              {!disabled && (
-                <button
-                  type="button"
-                  onClick={() => handleRemoveTag(tag.id)}
-                  className="ml-1 hover:text-red-600 focus:outline-none"
-                  aria-label={`Remove ${tag.name}`}
-                >
-                  ×
-                </button>
-              )}
-            </span>
+              label={tag.name}
+              variant="tonal"
+              size="sm"
+              onRemove={!disabled ? () => handleRemoveTag(tag.id) : undefined}
+            />
           ))}
         </div>
       ) : disabled ? (
-        <p className="text-sm text-muted-foreground">No tags</p>
+        <p className="text-sm text-on-surface-variant">No tags</p>
       ) : null}
 
       {/* Input Field */}
       {!disabled && (
         <div className="relative">
-          <Input
+          <input
             ref={inputRef}
             type="text"
             value={inputValue}
@@ -140,45 +128,45 @@ export default function TagAutocomplete({ selectedTags, onTagsChange, disabled }
             onBlur={handleInputBlur}
             onKeyDown={handleKeyDown}
             placeholder="Add tag..."
-            className="w-full"
+            className="w-full h-10 px-3 rounded-[var(--radius-xs)] border border-outline text-sm bg-surface text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-colors"
           />
 
           {/* Suggestions Dropdown */}
           {showSuggestions && (filteredSuggestions.length > 0 || inputValue.trim()) && (
-            <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-md shadow-lg max-h-60 overflow-y-auto">
-              {filteredSuggestions.length > 0 ? (
+            <div className="absolute z-10 w-full mt-1 bg-surface-container rounded-[var(--radius-sm)] shadow-[var(--shadow-elevation-2)] max-h-60 overflow-y-auto border border-outline-variant/50">
+              {filteredSuggestions.length > 0 && (
                 <ul className="py-1">
                   {filteredSuggestions.map((tag) => (
                     <li key={tag.id}>
                       <button
                         type="button"
                         onMouseDown={(e) => {
-                          e.preventDefault(); // Prevent input blur
+                          e.preventDefault();
                           handleSelectTag(tag);
                         }}
-                        className="w-full text-left px-4 py-2 hover:bg-gray-100 focus:bg-gray-100 focus:outline-none"
+                        className="w-full text-left px-4 py-2.5 text-sm text-on-surface hover:bg-on-surface/8 focus:bg-on-surface/8 focus:outline-none transition-colors cursor-pointer"
                       >
                         {tag.name}
                       </button>
                     </li>
                   ))}
                 </ul>
-              ) : null}
+              )}
 
               {/* Create new tag option */}
               {inputValue.trim() &&
                 !unselectedTags.some(
                   (tag) => tag.name.toLowerCase() === inputValue.trim().toLowerCase()
                 ) && (
-                  <div className="border-t border-gray-200">
+                  <div className="border-t border-outline-variant/50">
                     <button
                       type="button"
                       onMouseDown={(e) => {
-                        e.preventDefault(); // Prevent input blur
+                        e.preventDefault();
                         createTagMutation.mutate(inputValue.trim());
                         setShowSuggestions(false);
                       }}
-                      className="w-full text-left px-4 py-2 text-sm text-primary hover:bg-gray-100 focus:bg-gray-100 focus:outline-none"
+                      className="w-full text-left px-4 py-2.5 text-sm text-primary hover:bg-primary/8 focus:bg-primary/8 focus:outline-none transition-colors cursor-pointer"
                     >
                       Create "{inputValue.trim()}"
                     </button>

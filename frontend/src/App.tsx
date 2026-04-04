@@ -5,7 +5,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { authApi } from '@/lib/api';
 import SetupPage from '@/pages/SetupPage';
 import LoginPage from '@/pages/LoginPage';
-import DashboardPage from '@/pages/DashboardPage';
+import HomePage from '@/pages/HomePage';
 import ContactsPage from '@/pages/ContactsPage';
 import ContactDetailPage from '@/pages/ContactDetailPage';
 import SettingsPage from '@/pages/SettingsPage';
@@ -32,7 +32,11 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
   if (AUTH_BYPASS) return <>{children}</>;
 
   if (isLoading) {
-    return <div className="flex items-center justify-center min-h-screen">Loading...</div>;
+    return (
+      <div className="flex items-center justify-center min-h-screen bg-surface">
+        <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
   }
 
   if (!isAuthenticated) {
@@ -63,7 +67,11 @@ function SetupCheckWrapper({ children }: { children: ReactNode }) {
   }, []);
 
   if (isChecking) {
-    return <div className="flex items-center justify-center min-h-screen">Checking setup...</div>;
+    return (
+      <div className="flex items-center justify-center min-h-screen bg-surface">
+        <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
   }
 
   if (needsSetup) {
@@ -93,7 +101,7 @@ function App() {
               element={
                 <SetupCheckWrapper>
                   <ProtectedRoute>
-                    <DashboardPage />
+                    <HomePage />
                   </ProtectedRoute>
                 </SetupCheckWrapper>
               }

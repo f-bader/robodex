@@ -1,40 +1,40 @@
-import * as React from "react"
-import { cn } from "@/lib/utils"
+import * as React from "react";
+import { cn } from "@/lib/utils";
 
 export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: 'default' | 'destructive' | 'outline' | 'secondary' | 'ghost' | 'link'
-  size?: 'default' | 'sm' | 'lg' | 'icon'
+  variant?: 'filled' | 'outlined' | 'text' | 'tonal' | 'elevated' | 'destructive';
+  size?: 'default' | 'sm' | 'lg' | 'icon';
 }
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant = 'default', size = 'default', ...props }, ref) => {
+  ({ className, variant = 'filled', size = 'default', ...props }, ref) => {
     return (
       <button
         className={cn(
-          "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+          "inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition-all duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-38 [&_svg]:pointer-events-none [&_svg]:size-[18px] [&_svg]:shrink-0 select-none cursor-pointer",
           {
-            'bg-primary text-primary-foreground hover:bg-primary/90': variant === 'default',
-            'bg-destructive text-destructive-foreground hover:bg-destructive/90': variant === 'destructive',
-            'border border-input bg-background hover:bg-accent hover:text-accent-foreground': variant === 'outline',
-            'bg-secondary text-secondary-foreground hover:bg-secondary/80': variant === 'secondary',
-            'hover:bg-accent hover:text-accent-foreground': variant === 'ghost',
-            'text-primary underline-offset-4 hover:underline': variant === 'link',
+            'bg-primary text-on-primary rounded-full shadow-[var(--shadow-elevation-1)] hover:shadow-[var(--shadow-elevation-2)] hover:bg-primary-dark active:shadow-[var(--shadow-elevation-1)]': variant === 'filled',
+            'border border-outline text-primary rounded-full hover:bg-primary/8 active:bg-primary/12': variant === 'outlined',
+            'text-primary rounded-full hover:bg-primary/8 active:bg-primary/12': variant === 'text',
+            'bg-secondary-container text-on-secondary-container rounded-full shadow-none hover:shadow-[var(--shadow-elevation-1)] hover:bg-secondary-container/90': variant === 'tonal',
+            'bg-surface-container-low text-primary rounded-full shadow-[var(--shadow-elevation-1)] hover:shadow-[var(--shadow-elevation-2)]': variant === 'elevated',
+            'bg-error text-error-foreground rounded-full shadow-[var(--shadow-elevation-1)] hover:shadow-[var(--shadow-elevation-2)] hover:bg-error/90': variant === 'destructive',
           },
           {
-            'h-10 px-4 py-2': size === 'default',
-            'h-9 rounded-md px-3': size === 'sm',
-            'h-11 rounded-md px-8': size === 'lg',
-            'h-10 w-10': size === 'icon',
+            'h-10 px-6 text-sm': size === 'default',
+            'h-8 px-4 text-xs': size === 'sm',
+            'h-12 px-8 text-base': size === 'lg',
+            'h-10 w-10 rounded-full p-0': size === 'icon',
           },
           className
         )}
         ref={ref}
         {...props}
       />
-    )
+    );
   }
-)
-Button.displayName = "Button"
+);
+Button.displayName = "Button";
 
-export { Button }
+export { Button };

@@ -2,11 +2,19 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
 import { eventApi } from '@/lib/api';
-import { getPhotoUrl } from '@/lib/utils';
-import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
+import Layout from '@/components/Layout';
+import AppBar from '@/components/AppBar';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import TextField from '@/components/ui/TextField';
+import FAB from '@/components/ui/FAB';
+import Chip from '@/components/ui/Chip';
+import Avatar from '@/components/ui/Avatar';
+import { Dialog, DialogTitle, DialogContent, DialogActions } from '@/components/ui/Dialog';
+import { showSnackbar } from '@/components/ui/Snackbar';
+import EmptyState from '@/components/ui/EmptyState';
 import ContactAutocomplete from '@/components/ContactAutocomplete';
+import { EditIcon, DeleteIcon, PlusIcon, PeopleIcon, CloseIcon, SaveIcon, EventIcon, MapPinIcon } from '@/components/ui/icons';
 import type { CreateEventRequest, UpdateEventRequest } from '@robodex/shared';
 import { EVENT_ROLE_PRESETS } from '@robodex/shared';
 
@@ -26,6 +34,8 @@ export default function EventDetailPage() {
     country: '',
   });
   const [formLoaded, setFormLoaded] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [unlinkDialog, setUnlinkDialog] = useState<{ contactEventId: number; name: string } | null>(null);
 
   // Role assignment state for adding new contact
   const [pendingContactId, setPendingContactId] = useState<number | null>(null);
@@ -44,7 +54,7 @@ export default function EventDetailPage() {
     enabled: !isNew,
   });
 
-  // Initialize form data from event (sync pattern avoids useEffect setState)
+  // Initialize form data from event
   if (event && !formLoaded) {
     setFormLoaded(true);
     setFormData({
@@ -64,6 +74,10 @@ export default function EventDetailPage() {
       queryClient.invalidateQueries({ queryKey: ['events'] });
       navigate(`/events/${newEvent.id}`);
       setIsEditing(false);
+      showSnackbar({ message: 'Event created', type: 'success' });
+    },
+    onError: () => {
+      showSnackbar({ message: 'Failed to create event', type: 'error' });
     },
   });
 
@@ -73,6 +87,10 @@ export default function EventDetailPage() {
       queryClient.invalidateQueries({ queryKey: ['event', id] });
       queryClient.invalidateQueries({ queryKey: ['events'] });
       setIsEditing(false);
+      showSnackbar({ message: 'Event updated', type: 'success' });
+    },
+    onError: () => {
+      showSnackbar({ message: 'Failed to update event', type: 'error' });
     },
   });
 
@@ -81,6 +99,10 @@ export default function EventDetailPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['events'] });
       navigate('/events');
+      showSnackbar({ message: 'Event deleted', type: 'success' });
+    },
+    onError: () => {
+      showSnackbar({ message: 'Failed to delete event', type: 'error' });
     },
   });
 
@@ -93,6 +115,10 @@ export default function EventDetailPage() {
       setPendingContactId(null);
       setNewContactRole('attendee');
       setCustomRole('');
+      showSnackbar({ message: 'Contact linked', type: 'success' });
+    },
+    onError: () => {
+      showSnackbar({ message: 'Failed to link contact', type: 'error' });
     },
   });
 
@@ -102,6 +128,10 @@ export default function EventDetailPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['event', id] });
       queryClient.invalidateQueries({ queryKey: ['events'] });
+      showSnackbar({ message: 'Contact removed', type: 'success' });
+    },
+    onError: () => {
+      showSnackbar({ message: 'Failed to remove contact', type: 'error' });
     },
   });
 
@@ -113,12 +143,16 @@ export default function EventDetailPage() {
       setEditingRoleId(null);
       setEditingRoleValue('');
       setEditingRoleCustom('');
+      showSnackbar({ message: 'Role updated', type: 'success' });
+    },
+    onError: () => {
+      showSnackbar({ message: 'Failed to update role', type: 'error' });
     },
   });
 
   const handleSave = () => {
     if (!formData.name) {
-      alert('Event name is required');
+      showSnackbar({ message: 'Event name is required', type: 'error' });
       return;
     }
 
@@ -138,17 +172,11 @@ export default function EventDetailPage() {
     }
   };
 
-  const handleDelete = () => {
-    if (confirm('Are you sure you want to delete this event?')) {
-      deleteMutation.mutate();
-    }
-  };
-
   const handleLinkContact = () => {
     if (!pendingContactId || !id) return;
     const role = newContactRole === 'custom' ? customRole : newContactRole;
     if (!role.trim()) {
-      alert('Please enter a role');
+      showSnackbar({ message: 'Please enter a role', type: 'error' });
       return;
     }
     linkContactMutation.mutate({
@@ -185,231 +213,211 @@ export default function EventDetailPage() {
   };
 
   const formatDate = (date?: string) => {
-    if (!date) return 'No date';
+    if (!date) return 'No date set';
     return new Date(date).toLocaleDateString('en-US', {
+      weekday: 'long',
       month: 'long',
       day: 'numeric',
       year: 'numeric',
     });
   };
 
-  const getInitials = (firstname: string, lastname?: string) => {
-    if (lastname) {
-      return `${firstname[0]}${lastname[0]}`.toUpperCase();
-    }
-    return firstname.slice(0, 2).toUpperCase();
+  const getLocationLine = (e: { location?: string; city?: string; country?: string }) => {
+    const parts = [e.location, e.city, e.country].filter(Boolean);
+    return parts.length > 0 ? parts.join(', ') : null;
   };
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        Loading event...
-      </div>
+      <Layout>
+        <AppBar title="Event" showBack />
+        <div className="flex items-center justify-center py-16">
+          <div className="w-8 h-8 border-4 border-primary/30 border-t-primary rounded-full animate-spin" />
+        </div>
+      </Layout>
     );
   }
 
   const linkedContactIds = event?.contacts?.map((c) => c.id) || [];
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Header */}
-      <header className="bg-white border-b sticky top-0 z-10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <button
-                onClick={() => navigate('/')}
-                className="text-xl font-bold text-gray-900 hover:text-primary"
-              >
-                Robodex
-              </button>
-              <span className="text-gray-400">&rarr;</span>
-              <button
-                onClick={() => navigate('/events')}
-                className="text-xl text-gray-600 hover:text-primary"
-              >
-                Events
-              </button>
-              <span className="text-gray-400">&rarr;</span>
-              <h1 className="text-xl font-bold text-gray-900">
-                {isNew ? 'New Event' : event?.name}
-              </h1>
-            </div>
-            <div className="flex items-center gap-2">
-              {!isNew && !isEditing && (
-                <>
-                  <Button variant="outline" onClick={() => setIsEditing(true)}>
-                    Edit
+    <Layout>
+      <AppBar
+        title={isNew ? 'New Event' : event?.name || 'Event'}
+        showBack
+        onBack={() => navigate(isNew ? '/events' : -1 as unknown as string)}
+        actions={
+          <div className="flex items-center gap-1">
+            {isEditing ? (
+              <>
+                {!isNew && (
+                  <Button
+                    variant="text"
+                    size="sm"
+                    onClick={() => {
+                      setIsEditing(false);
+                      if (event) {
+                        setFormData({
+                          name: event.name,
+                          event_date: event.event_date || '',
+                          description: event.description || '',
+                          location: event.location || '',
+                          city: event.city || '',
+                          country: event.country || '',
+                        });
+                      }
+                    }}
+                  >
+                    Cancel
                   </Button>
-                  <Button variant="destructive" onClick={handleDelete}>
-                    Delete
-                  </Button>
-                </>
-              )}
-              {isEditing && (
-                <>
-                  {!isNew && (
-                    <Button
-                      variant="outline"
-                      onClick={() => {
-                        setIsEditing(false);
-                        if (event) {
-                          setFormData({
-                            name: event.name,
-                            event_date: event.event_date || '',
-                            description: event.description || '',
-                            location: event.location || '',
-                            city: event.city || '',
-                            country: event.country || '',
-                          });
-                        }
-                      }}
-                    >
-                      Cancel
-                    </Button>
-                  )}
-                  <Button onClick={handleSave}>
-                    {isNew ? 'Create' : 'Save'}
-                  </Button>
-                </>
-              )}
-            </div>
+                )}
+                <Button variant="filled" size="sm" onClick={handleSave}>
+                  <SaveIcon size={16} />
+                  {isNew ? 'Create' : 'Save'}
+                </Button>
+              </>
+            ) : (
+              !isNew && (
+                <Button
+                  variant="text"
+                  size="sm"
+                  className="text-error"
+                  onClick={() => setDeleteDialogOpen(true)}
+                >
+                  <DeleteIcon size={16} />
+                  Delete
+                </Button>
+              )
+            )}
           </div>
-        </div>
-      </header>
+        }
+      />
 
-      <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Event Details */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Event Details</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium mb-1">
-                Event Name <span className="text-red-500">*</span>
-              </label>
-              {isEditing ? (
-                <Input
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  required
+      <main className="max-w-3xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+        {/* Event Hero (view mode) */}
+        {!isEditing && event && (
+          <Card variant="filled">
+            <CardContent className="p-5 sm:p-6">
+              <div className="flex items-start gap-4">
+                <div className="w-12 h-12 rounded-[var(--radius-md)] bg-tertiary-container text-on-tertiary-container flex items-center justify-center flex-shrink-0">
+                  <EventIcon size={24} />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <h1 className="text-xl font-medium text-on-surface">{event.name}</h1>
+                  <p className="text-sm text-on-surface-variant mt-1">
+                    {formatDate(event.event_date)}
+                  </p>
+                  {getLocationLine(event) && (
+                    <div className="flex items-center gap-1.5 mt-2 text-sm text-on-surface-variant">
+                      <MapPinIcon size={16} />
+                      <span>{getLocationLine(event)}</span>
+                    </div>
+                  )}
+                  {event.description && (
+                    <p className="text-sm text-on-surface-variant mt-3 whitespace-pre-wrap">
+                      {event.description}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Event Form (edit mode) */}
+        {isEditing && (
+          <Card variant="outlined">
+            <CardHeader>
+              <CardTitle>Event Details</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <TextField
+                label="Event Name"
+                value={formData.name || ''}
+                onChange={(e) => setFormData({ ...formData, name: (e.target as HTMLInputElement).value })}
+                required
+                placeholder="e.g., Tech Conference 2024"
+              />
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <TextField
+                  label="Event Date"
+                  type="date"
+                  value={formData.event_date || ''}
+                  onChange={(e) => setFormData({ ...formData, event_date: (e.target as HTMLInputElement).value })}
                 />
-              ) : (
-                <p className="text-gray-900">{event?.name}</p>
-              )}
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium mb-1">Event Date</label>
-                {isEditing ? (
-                  <Input
-                    type="date"
-                    value={formData.event_date}
-                    onChange={(e) => setFormData({ ...formData, event_date: e.target.value })}
-                  />
-                ) : (
-                  <p className="text-gray-900">{formatDate(event?.event_date)}</p>
-                )}
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">Location</label>
-                {isEditing ? (
-                  <Input
-                    value={formData.location}
-                    onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-                    placeholder="Venue name"
-                  />
-                ) : (
-                  <p className="text-gray-900">{event?.location || '\u2014'}</p>
-                )}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium mb-1">City</label>
-                {isEditing ? (
-                  <Input
-                    value={formData.city}
-                    onChange={(e) => setFormData({ ...formData, city: e.target.value })}
-                  />
-                ) : (
-                  <p className="text-gray-900">{event?.city || '\u2014'}</p>
-                )}
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">Country</label>
-                {isEditing ? (
-                  <Input
-                    value={formData.country}
-                    onChange={(e) => setFormData({ ...formData, country: e.target.value })}
-                  />
-                ) : (
-                  <p className="text-gray-900">{event?.country || '\u2014'}</p>
-                )}
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium mb-1">Description</label>
-              {isEditing ? (
-                <textarea
-                  value={formData.description}
-                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md min-h-[80px]"
-                  placeholder="Event description..."
+                <TextField
+                  label="Location"
+                  value={formData.location || ''}
+                  onChange={(e) => setFormData({ ...formData, location: (e.target as HTMLInputElement).value })}
+                  placeholder="Venue name"
                 />
-              ) : (
-                <p className="text-gray-900 whitespace-pre-wrap">
-                  {event?.description || '\u2014'}
-                </p>
-              )}
-            </div>
-          </CardContent>
-        </Card>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <TextField
+                  label="City"
+                  value={formData.city || ''}
+                  onChange={(e) => setFormData({ ...formData, city: (e.target as HTMLInputElement).value })}
+                />
+                <TextField
+                  label="Country"
+                  value={formData.country || ''}
+                  onChange={(e) => setFormData({ ...formData, country: (e.target as HTMLInputElement).value })}
+                />
+              </div>
+
+              <TextField
+                label="Description"
+                multiline
+                value={formData.description || ''}
+                onChange={(e) => setFormData({ ...formData, description: (e.target as HTMLTextAreaElement).value })}
+                placeholder="Event description..."
+              />
+            </CardContent>
+          </Card>
+        )}
 
         {/* Linked Contacts (only for existing events) */}
         {!isNew && (
-          <Card className="mt-6">
+          <Card variant="outlined">
             <CardHeader>
-              <CardTitle>Linked Contacts</CardTitle>
+              <CardTitle className="flex items-center gap-2">
+                <PeopleIcon size={20} />
+                Linked Contacts
+                {event?.contacts && event.contacts.length > 0 && (
+                  <span className="text-sm font-normal text-on-surface-variant">
+                    ({event.contacts.length})
+                  </span>
+                )}
+              </CardTitle>
             </CardHeader>
             <CardContent>
               {/* Existing linked contacts */}
               {event?.contacts && event.contacts.length > 0 ? (
-                <div className="space-y-3 mb-6">
+                <div className="space-y-2 mb-6">
                   {event.contacts.map((contact) => (
                     <div
                       key={contact.contact_event_id}
-                      className="flex items-center gap-3 p-3 border rounded-lg"
+                      className="flex items-center gap-3 px-3 py-2.5 rounded-[var(--radius-md)] bg-surface-container hover:bg-surface-container-high transition-colors"
                     >
-                      {/* Avatar */}
-                      {contact.photo_path && getPhotoUrl(contact.photo_path) ? (
-                        <img
-                          src={getPhotoUrl(contact.photo_path)!}
-                          alt={contact.firstname}
-                          className="w-10 h-10 rounded-full object-cover flex-shrink-0"
-                        />
-                      ) : (
-                        <div className="w-10 h-10 rounded-full bg-primary text-primary-foreground flex items-center justify-center font-medium flex-shrink-0">
-                          {getInitials(contact.firstname, contact.lastname)}
-                        </div>
-                      )}
+                      <Avatar
+                        firstname={contact.firstname}
+                        lastname={contact.lastname}
+                        photoPath={contact.photo_path}
+                        size="sm"
+                      />
 
-                      {/* Name */}
                       <button
                         onClick={() => navigate(`/contacts/${contact.id}`)}
-                        className="font-medium hover:text-primary text-left"
+                        className="font-medium text-sm text-on-surface hover:text-primary transition-colors text-left cursor-pointer"
                       >
                         {contact.firstname} {contact.lastname}
                       </button>
 
-                      {/* Role */}
                       <div className="ml-auto flex items-center gap-2">
                         {editingRoleId === contact.contact_event_id ? (
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-2 flex-wrap">
                             <select
                               value={editingRoleValue}
                               onChange={(e) => {
@@ -418,7 +426,7 @@ export default function EventDetailPage() {
                                   setEditingRoleCustom('');
                                 }
                               }}
-                              className="px-2 py-1 border border-gray-300 rounded text-sm"
+                              className="h-8 px-2 rounded-[var(--radius-xs)] border border-outline text-sm bg-surface text-on-surface focus:outline-none focus:border-primary"
                             >
                               {EVENT_ROLE_PRESETS.map((preset) => (
                                 <option key={preset} value={preset}>
@@ -428,22 +436,23 @@ export default function EventDetailPage() {
                               <option value="custom">Custom...</option>
                             </select>
                             {editingRoleValue === 'custom' && (
-                              <Input
+                              <input
                                 value={editingRoleCustom}
                                 onChange={(e) => setEditingRoleCustom(e.target.value)}
                                 placeholder="Custom role"
-                                className="h-8 w-32"
+                                className="h-8 w-28 px-2 rounded-[var(--radius-xs)] border border-outline text-sm bg-surface text-on-surface focus:outline-none focus:border-primary"
                               />
                             )}
                             <Button
                               size="sm"
+                              variant="tonal"
                               onClick={() => handleSaveRole(contact.contact_event_id)}
                             >
                               Save
                             </Button>
                             <Button
                               size="sm"
-                              variant="outline"
+                              variant="text"
                               onClick={() => {
                                 setEditingRoleId(null);
                                 setEditingRoleValue('');
@@ -454,43 +463,39 @@ export default function EventDetailPage() {
                             </Button>
                           </div>
                         ) : (
-                          <button
+                          <Chip
+                            label={contact.role}
+                            variant="tonal"
+                            size="sm"
                             onClick={() => handleStartEditRole(contact.contact_event_id, contact.role)}
-                            className="inline-block px-2 py-1 text-xs bg-blue-100 text-blue-700 rounded-full hover:bg-blue-200 transition-colors"
-                            title="Click to edit role"
-                          >
-                            {contact.role}
-                          </button>
+                          />
                         )}
 
-                        {/* Unlink button */}
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => {
-                            if (confirm(`Remove ${contact.firstname} from this event?`)) {
-                              unlinkContactMutation.mutate({
-                                eventId: id!,
-                                contactEventId: contact.contact_event_id.toString(),
-                              });
-                            }
-                          }}
+                        <button
+                          onClick={() => setUnlinkDialog({ contactEventId: contact.contact_event_id, name: `${contact.firstname} ${contact.lastname || ''}`.trim() })}
+                          className="flex items-center justify-center w-8 h-8 rounded-full hover:bg-error/8 text-on-surface-variant hover:text-error transition-colors cursor-pointer flex-shrink-0"
+                          title="Remove from event"
                         >
-                          Remove
-                        </Button>
+                          <CloseIcon size={16} />
+                        </button>
                       </div>
                     </div>
                   ))}
                 </div>
               ) : (
-                <p className="text-sm text-muted-foreground mb-6">
-                  No contacts linked to this event yet.
-                </p>
+                <EmptyState
+                  icon={<PeopleIcon />}
+                  title="No contacts linked"
+                  description="Add contacts who attended this event"
+                  className="py-8"
+                />
               )}
 
               {/* Add Contact Section */}
-              <div className="p-4 bg-gray-50 rounded-lg">
-                <label className="block text-sm font-medium mb-2">Add Contact</label>
+              <div className="p-4 rounded-[var(--radius-md)] bg-surface-container">
+                <label className="block text-sm font-medium text-on-surface-variant mb-2">
+                  Add Contact
+                </label>
                 <ContactAutocomplete
                   excludeContactIds={linkedContactIds}
                   onSelect={handleContactSelected}
@@ -498,8 +503,8 @@ export default function EventDetailPage() {
 
                 {/* Pending contact role assignment */}
                 {pendingContactId !== null && (
-                  <div className="mt-3 flex items-center gap-3">
-                    <label className="text-sm font-medium">Role:</label>
+                  <div className="mt-3 flex items-center gap-3 flex-wrap">
+                    <label className="text-sm font-medium text-on-surface-variant">Role:</label>
                     <select
                       value={newContactRole}
                       onChange={(e) => {
@@ -508,7 +513,7 @@ export default function EventDetailPage() {
                           setCustomRole('');
                         }
                       }}
-                      className="px-2 py-1 border border-gray-300 rounded text-sm"
+                      className="h-8 px-2 rounded-[var(--radius-xs)] border border-outline text-sm bg-surface text-on-surface focus:outline-none focus:border-primary"
                     >
                       {EVENT_ROLE_PRESETS.map((preset) => (
                         <option key={preset} value={preset}>
@@ -518,19 +523,20 @@ export default function EventDetailPage() {
                       <option value="custom">Custom...</option>
                     </select>
                     {newContactRole === 'custom' && (
-                      <Input
+                      <input
                         value={customRole}
                         onChange={(e) => setCustomRole(e.target.value)}
                         placeholder="Custom role"
-                        className="h-8 w-40"
+                        className="h-8 w-36 px-2 rounded-[var(--radius-xs)] border border-outline text-sm bg-surface text-on-surface focus:outline-none focus:border-primary"
                       />
                     )}
-                    <Button size="sm" onClick={handleLinkContact}>
+                    <Button size="sm" variant="tonal" onClick={handleLinkContact}>
+                      <PlusIcon size={16} />
                       Add
                     </Button>
                     <Button
                       size="sm"
-                      variant="outline"
+                      variant="text"
                       onClick={() => {
                         setPendingContactId(null);
                         setNewContactRole('attendee');
@@ -546,6 +552,55 @@ export default function EventDetailPage() {
           </Card>
         )}
       </main>
-    </div>
+
+      {/* Edit FAB (view mode only) */}
+      {!isNew && !isEditing && (
+        <FAB
+          icon={<EditIcon />}
+          variant="primary"
+          className="fixed right-4 bottom-20 lg:bottom-6 z-20"
+          onClick={() => setIsEditing(true)}
+        />
+      )}
+
+      {/* Delete Confirmation Dialog */}
+      <Dialog open={deleteDialogOpen} onClose={() => setDeleteDialogOpen(false)}>
+        <DialogTitle>Delete Event</DialogTitle>
+        <DialogContent>
+          Are you sure you want to delete "{event?.name}"? This action cannot be undone.
+        </DialogContent>
+        <DialogActions>
+          <Button variant="text" onClick={() => setDeleteDialogOpen(false)}>Cancel</Button>
+          <Button variant="destructive" onClick={() => { deleteMutation.mutate(); setDeleteDialogOpen(false); }}>
+            Delete
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Unlink Contact Confirmation Dialog */}
+      <Dialog open={!!unlinkDialog} onClose={() => setUnlinkDialog(null)}>
+        <DialogTitle>Remove Contact</DialogTitle>
+        <DialogContent>
+          Remove {unlinkDialog?.name} from this event?
+        </DialogContent>
+        <DialogActions>
+          <Button variant="text" onClick={() => setUnlinkDialog(null)}>Cancel</Button>
+          <Button
+            variant="destructive"
+            onClick={() => {
+              if (unlinkDialog) {
+                unlinkContactMutation.mutate({
+                  eventId: id!,
+                  contactEventId: unlinkDialog.contactEventId.toString(),
+                });
+                setUnlinkDialog(null);
+              }
+            }}
+          >
+            Remove
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </Layout>
   );
 }

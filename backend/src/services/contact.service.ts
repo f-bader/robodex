@@ -194,9 +194,14 @@ export class ContactService {
     const params: any[] = [userId];
 
     if (query) {
-      sql += ` AND (c.firstname LIKE ? OR c.lastname LIKE ? OR c.company LIKE ? OR c.email LIKE ?)`;
+      sql += ` AND (
+        c.firstname LIKE ? OR c.lastname LIKE ? OR c.company LIKE ? OR c.email LIKE ?
+        OR EXISTS (SELECT 1 FROM contact_tags ct JOIN tags t ON t.id = ct.tag_id WHERE ct.contact_id = c.id AND t.name LIKE ?)
+        OR EXISTS (SELECT 1 FROM contact_attributes ca JOIN personal_attributes pa ON pa.id = ca.attribute_id WHERE ca.contact_id = c.id AND pa.name LIKE ?)
+        OR EXISTS (SELECT 1 FROM notes n WHERE n.contact_id = c.id AND n.content LIKE ?)
+      )`;
       const searchTerm = `%${query}%`;
-      params.push(searchTerm, searchTerm, searchTerm, searchTerm);
+      params.push(searchTerm, searchTerm, searchTerm, searchTerm, searchTerm, searchTerm, searchTerm);
     }
 
     if (tags && tags.length > 0) {

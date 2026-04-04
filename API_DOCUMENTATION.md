@@ -420,7 +420,7 @@ Soft delete a contact.
 Search contacts with optional filters.
 
 **Query Parameters:**
-- `q` - Search query (searches firstname, lastname, company, email)
+- `q` - Search query (searches firstname, lastname, company, email, tag names, attribute names, note content)
 - `tags` - Comma-separated tag IDs
 - `attributes` - Comma-separated attribute IDs
 

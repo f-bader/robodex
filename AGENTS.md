@@ -45,7 +45,7 @@ npm run clean         # Remove dist/
 
 ### Testing (`backend/`)
 ```bash
-npm test              # Run all 156 API tests once (Vitest + Supertest)
+npm test              # Run all 162 API tests once (Vitest + Supertest)
 npm run test:watch    # Watch mode (re-runs on file changes)
 npm run test:coverage # Run with coverage report
 npx vitest run tests/contacts.test.ts  # Run a single test file
@@ -54,6 +54,82 @@ npx vitest run tests/contacts.test.ts  # Run a single test file
 The backend has a comprehensive API test suite covering all 60 endpoints across 14 test files. Tests use temporary SQLite databases for isolation and run sequentially. See the `backend-testing` skill for full details.
 
 No frontend tests or CI/CD pipelines are configured yet.
+
+## Frontend Architecture
+
+The frontend uses a **Material Design 3** aesthetic implemented purely with TailwindCSS v4 (no MUI library). The primary color is purple, defined via MD3 theme tokens in `index.css`.
+
+### Design System
+
+All UI primitives live in `frontend/src/components/ui/`:
+
+| Component | File | Export | Notes |
+|-----------|------|--------|-------|
+| Button | `button.tsx` | Named (`{ Button }`) | Variants: filled, outlined, text, tonal, elevated, destructive |
+| Card | `card.tsx` | Named (`{ Card, CardContent, CardHeader, CardTitle, CardDescription }`) | MD3 elevation levels |
+| Input | `input.tsx` | Named (`{ Input }`) | Basic MD3 input (legacy, prefer TextField) |
+| TextField | `TextField.tsx` | Default | Supports `multiline` prop for textarea, `label`, `helperText`, `error` |
+| Avatar | `Avatar.tsx` | Default | Props: `firstname`, `lastname`, `photoPath`, `size` (NOT `name`/`src`) |
+| Badge | `Badge.tsx` | Default | |
+| Chip | `Chip.tsx` | Default | Variants: filled, outlined, tonal. Supports `selected`, `onRemove` |
+| Dialog | `Dialog.tsx` | Named (`{ Dialog, DialogTitle, DialogContent, DialogActions }`) | Use instead of `confirm()` |
+| Divider | `Divider.tsx` | Default | |
+| EmptyState | `EmptyState.tsx` | Default | Icon + title + description + optional action |
+| FAB | `FAB.tsx` | Default | Floating action button |
+| IconButton | `IconButton.tsx` | Default | |
+| Menu | `Menu.tsx` | Default | Dropdown menu |
+| Snackbar | `Snackbar.tsx` | Named (`{ showSnackbar, SnackbarContainer }`) | Use `showSnackbar()` instead of `alert()` |
+| Tabs | `Tabs.tsx` | Default | |
+| Icons | `icons.tsx` | Named (35+ icons) | Inline SVG icons, e.g. `{ HomeIcon, SearchIcon, PlusIcon, ... }` |
+
+### Layout Components
+
+| Component | File | Purpose |
+|-----------|------|---------|
+| Layout | `components/Layout.tsx` | **Required wrapper** for all pages. Provides BottomNav + SnackbarContainer |
+| AppBar | `components/AppBar.tsx` | Top navigation bar. Supports search, back button, desktop nav links |
+| BottomNav | `components/BottomNav.tsx` | Mobile bottom navigation (Home, Contacts, Events, Settings). Hidden on desktop |
+
+### Autocomplete Components
+
+| Component | File | Purpose |
+|-----------|------|---------|
+| TagAutocomplete | `components/TagAutocomplete.tsx` | Tag selector with create-on-the-fly |
+| AttributeAutocomplete | `components/AttributeAutocomplete.tsx` | Attribute selector with create-on-the-fly |
+| ContactAutocomplete | `components/ContactAutocomplete.tsx` | Contact search/select for event participants |
+| TagCloud | `components/TagCloud.tsx` | Filterable tag cloud for contacts page |
+
+### Page Conventions
+
+- **All pages must use `<Layout>`** as their outermost wrapper (provides BottomNav and SnackbarContainer)
+- **All pages must use `<AppBar>`** for the top navigation bar (not custom headers)
+- **Use `<Dialog>`** instead of browser `confirm()` for delete confirmations
+- **Use `showSnackbar()`** instead of `alert()` for user feedback messages
+- **Use `catch (err: unknown)`** with type assertions instead of `catch (err: any)` in frontend code
+- Mobile: bottom navigation bar with 4 items (Home, Contacts, Events, Settings)
+- Desktop (>=768px): top app bar with inline nav buttons, bottom nav hidden
+
+### Pages
+
+| Page | File | Route | Description |
+|------|------|-------|-------------|
+| HomePage | `pages/HomePage.tsx` | `/` | Google-style search, quick action chips, dashboard cards |
+| ContactsPage | `pages/ContactsPage.tsx` | `/contacts` | Grid/list view, tag filtering, search via AppBar |
+| ContactDetailPage | `pages/ContactDetailPage.tsx` | `/contacts/:id` | View/edit contact, notes, events, photos |
+| EventsPage | `pages/EventsPage.tsx` | `/events` | Event list with tabs (upcoming/past/all) |
+| EventDetailPage | `pages/EventDetailPage.tsx` | `/events/:id` | View/edit event with participants |
+| SettingsPage | `pages/SettingsPage.tsx` | `/settings` | App settings, passkey management, backups |
+| RecycleBinPage | `pages/RecycleBinPage.tsx` | `/recycle-bin` | Soft-deleted contacts, restore/permanent delete |
+| LoginPage | `pages/LoginPage.tsx` | `/login` | Passkey authentication |
+| SetupPage | `pages/SetupPage.tsx` | `/setup` | Initial setup wizard (password, passkey, email) |
+
+### MD3 Theme Tokens
+
+The theme is defined in `frontend/src/index.css` using TailwindCSS v4's `@theme` block. Key token patterns:
+- Colors: `bg-surface`, `text-on-surface`, `bg-primary`, `text-on-primary`, `bg-primary-container`, `text-on-primary-container`, `bg-error-container`, etc.
+- Elevation shadows: `shadow-[var(--shadow-elevation-1)]` through `--shadow-elevation-5`
+- Border radii: `rounded-[var(--radius-xs)]`, `--radius-sm`, `--radius-md`, `--radius-lg`, `--radius-full`
+- Opacity: `opacity-38` (disabled state per MD3 spec)
 
 ## Code Style Guidelines
 
@@ -132,7 +208,7 @@ static async getContact(req: Request, res: Response) {
 }
 ```
 
-**Frontend:** Use React Query (`@tanstack/react-query`) for API error handling. Display user-friendly messages; avoid exposing technical details.
+**Frontend:** Use React Query (`@tanstack/react-query`) for API error handling. Display user-friendly messages; avoid exposing technical details. Use `catch (err: unknown)` with type assertions instead of `catch (err: any)`.
 
 ## API Response Patterns
 
@@ -169,6 +245,16 @@ See `API_DOCUMENTATION.md` for full spec. Key patterns:
 6. No emojis in code or commits unless explicitly requested
 7. Update `API_DOCUMENTATION.md` when adding/modifying endpoints
 
+## Search
+
+Contact search (`GET /api/contacts/search?q=<term>`) matches against:
+- Contact fields: `firstname`, `lastname`, `company`, `email`
+- **Tag names** associated with the contact (via `contact_tags` + `tags` join)
+- **Attribute names** associated with the contact (via `contact_attributes` + `personal_attributes` join)
+- **Note content** on the contact (via `notes` table)
+
+The search uses `LIKE %term%` (case-insensitive in SQLite for ASCII). Results are limited to 100 and enriched with tags, attributes, and notes_count.
+
 ## Key Files
 
 - `API_DOCUMENTATION.md` - Complete API spec with JSON samples
@@ -179,5 +265,10 @@ See `API_DOCUMENTATION.md` for full spec. Key patterns:
 - `backend/vitest.config.ts` - Vitest test runner configuration
 - `backend/tests/helpers.ts` - Test app factory (`createTestApp()`) and data factory functions
 - `backend/tests/setup.ts` - Global test env var setup (runs before imports)
+- `frontend/src/index.css` - MD3 theme tokens (TailwindCSS v4 `@theme` block)
+- `frontend/src/components/Layout.tsx` - Required page wrapper (BottomNav + SnackbarContainer)
+- `frontend/src/components/AppBar.tsx` - Top navigation bar with search support
+- `frontend/src/components/BottomNav.tsx` - Mobile bottom navigation
+- `frontend/src/components/ui/` - All UI primitives (16 components)
 - `frontend/src/lib/api/` - API client functions organized by domain
 - `frontend/eslint.config.js` - ESLint config (flat config, typescript-eslint + react-hooks + react-refresh)

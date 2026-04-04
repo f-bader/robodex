@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import TextField from '@/components/ui/TextField';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { authApi } from '@/lib/api';
 import { useAuth } from '@/contexts/AuthContext';
+import { KeyIcon, MailIcon, ShieldIcon } from '@/components/ui/icons';
 
 type SetupStep = 'password' | 'passkey' | 'email';
 
@@ -49,8 +50,9 @@ export default function SetupPage() {
       setUserId(response.user_id);
       login(response.token);
       setCurrentStep('passkey');
-    } catch (err: any) {
-      setError(err.response?.data?.error || 'Failed to set password');
+    } catch (err: unknown) {
+      const error = err as { response?: { data?: { error?: string } } };
+      setError(error.response?.data?.error || 'Failed to set password');
     } finally {
       setLoading(false);
     }
@@ -59,19 +61,20 @@ export default function SetupPage() {
   const handlePasskeySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    
+
     if (!userId) {
       setError('User ID not found. Please restart setup.');
       return;
     }
-    
+
     setLoading(true);
 
     try {
       await authApi.registerPasskey(userId, passkeyName || undefined);
       setCurrentStep('email');
-    } catch (err: any) {
-      setError(err.response?.data?.error || 'Failed to register passkey');
+    } catch (err: unknown) {
+      const error = err as { response?: { data?: { error?: string } } };
+      setError(error.response?.data?.error || 'Failed to register passkey');
     } finally {
       setLoading(false);
     }
@@ -86,10 +89,10 @@ export default function SetupPage() {
       if (emailConfig.emailEnabled) {
         await authApi.setupEmail(emailConfig);
       }
-      // Setup is already complete after passkey registration
       navigate('/');
-    } catch (err: any) {
-      setError(err.response?.data?.error || 'Failed to save email configuration');
+    } catch (err: unknown) {
+      const error = err as { response?: { data?: { error?: string } } };
+      setError(error.response?.data?.error || 'Failed to save email configuration');
     } finally {
       setLoading(false);
     }
@@ -100,50 +103,64 @@ export default function SetupPage() {
     setLoading(true);
 
     try {
-      // Setup is already complete after passkey registration
       navigate('/');
-    } catch (err: any) {
-      setError(err.response?.data?.error || 'Failed to complete setup');
+    } catch (err: unknown) {
+      const error = err as { response?: { data?: { error?: string } } };
+      setError(error.response?.data?.error || 'Failed to complete setup');
     } finally {
       setLoading(false);
     }
   };
 
+  const stepNum = currentStep === 'password' ? 1 : currentStep === 'passkey' ? 2 : 3;
+
   return (
-    <div className="flex items-center justify-center min-h-screen bg-gray-50">
-      <Card className="w-full max-w-md">
+    <div className="flex items-center justify-center min-h-screen bg-surface px-4">
+      <Card variant="elevated" elevation={2} className="w-full max-w-md">
         {currentStep === 'password' && (
           <>
-            <CardHeader>
-              <CardTitle>Welcome to Robodex</CardTitle>
-              <CardDescription>
-                Step 1 of 3: Create a master password
-              </CardDescription>
+            <CardHeader className="text-center pb-2">
+              <div className="mx-auto w-16 h-16 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center mb-4">
+                <ShieldIcon size={28} />
+              </div>
+              <CardTitle className="text-2xl">Welcome to Robodex</CardTitle>
+              <CardDescription>Step {stepNum} of 3: Create a master password</CardDescription>
+              {/* Progress indicator */}
+              <div className="flex gap-2 justify-center mt-4">
+                {[1, 2, 3].map((s) => (
+                  <div
+                    key={s}
+                    className={`h-1 w-12 rounded-full transition-colors ${
+                      s <= stepNum ? 'bg-primary' : 'bg-outline/30'
+                    }`}
+                  />
+                ))}
+              </div>
             </CardHeader>
             <CardContent>
               <form onSubmit={handlePasswordSubmit} className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium mb-2">Password</label>
-                  <Input
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Enter password (min 8 characters)"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium mb-2">Confirm Password</label>
-                  <Input
-                    type="password"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="Confirm password"
-                    required
-                  />
-                </div>
-                {error && <p className="text-sm text-destructive">{error}</p>}
-                <Button type="submit" className="w-full" disabled={loading}>
+                <TextField
+                  label="Password"
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword((e.target as HTMLInputElement).value)}
+                  placeholder="Enter password (min 8 characters)"
+                  required
+                />
+                <TextField
+                  label="Confirm Password"
+                  type="password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword((e.target as HTMLInputElement).value)}
+                  placeholder="Confirm password"
+                  required
+                />
+                {error && (
+                  <div className="p-3 rounded-[var(--radius-sm)] bg-error-container">
+                    <p className="text-sm text-on-error-container">{error}</p>
+                  </div>
+                )}
+                <Button type="submit" className="w-full" disabled={loading} size="lg">
                   {loading ? 'Setting up...' : 'Continue'}
                 </Button>
               </form>
@@ -153,31 +170,49 @@ export default function SetupPage() {
 
         {currentStep === 'passkey' && (
           <>
-            <CardHeader>
-              <CardTitle>Set up Passkey</CardTitle>
-              <CardDescription>
-                Step 2 of 3: Register a passkey for secure login
-              </CardDescription>
+            <CardHeader className="text-center pb-2">
+              <div className="mx-auto w-16 h-16 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center mb-4">
+                <KeyIcon size={28} />
+              </div>
+              <CardTitle className="text-2xl">Set up Passkey</CardTitle>
+              <CardDescription>Step {stepNum} of 3: Register a passkey for secure login</CardDescription>
+              <div className="flex gap-2 justify-center mt-4">
+                {[1, 2, 3].map((s) => (
+                  <div
+                    key={s}
+                    className={`h-1 w-12 rounded-full transition-colors ${
+                      s <= stepNum ? 'bg-primary' : 'bg-outline/30'
+                    }`}
+                  />
+                ))}
+              </div>
             </CardHeader>
             <CardContent>
               <form onSubmit={handlePasskeySubmit} className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium mb-2">
-                    Passkey Name (optional)
-                  </label>
-                  <Input
-                    type="text"
-                    value={passkeyName}
-                    onChange={(e) => setPasskeyName(e.target.value)}
-                    placeholder="e.g., My Laptop, iPhone"
-                  />
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Give your passkey a name to identify it later
-                  </p>
-                </div>
-                {error && <p className="text-sm text-destructive">{error}</p>}
-                <Button type="submit" className="w-full" disabled={loading}>
-                  {loading ? 'Registering...' : 'Register Passkey'}
+                <TextField
+                  label="Passkey Name (optional)"
+                  value={passkeyName}
+                  onChange={(e) => setPasskeyName((e.target as HTMLInputElement).value)}
+                  placeholder="e.g., My Laptop, iPhone"
+                  helperText="Give your passkey a name to identify it later"
+                />
+                {error && (
+                  <div className="p-3 rounded-[var(--radius-sm)] bg-error-container">
+                    <p className="text-sm text-on-error-container">{error}</p>
+                  </div>
+                )}
+                <Button type="submit" className="w-full" disabled={loading} size="lg">
+                  {loading ? (
+                    <>
+                      <div className="w-4 h-4 border-2 border-on-primary/30 border-t-on-primary rounded-full animate-spin" />
+                      Registering...
+                    </>
+                  ) : (
+                    <>
+                      <KeyIcon size={18} />
+                      Register Passkey
+                    </>
+                  )}
                 </Button>
               </form>
             </CardContent>
@@ -186,107 +221,101 @@ export default function SetupPage() {
 
         {currentStep === 'email' && (
           <>
-            <CardHeader>
-              <CardTitle>Email Notifications</CardTitle>
-              <CardDescription>
-                Step 3 of 3: Configure email notifications (optional)
-              </CardDescription>
+            <CardHeader className="text-center pb-2">
+              <div className="mx-auto w-16 h-16 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center mb-4">
+                <MailIcon size={28} />
+              </div>
+              <CardTitle className="text-2xl">Email Notifications</CardTitle>
+              <CardDescription>Step {stepNum} of 3: Configure email notifications (optional)</CardDescription>
+              <div className="flex gap-2 justify-center mt-4">
+                {[1, 2, 3].map((s) => (
+                  <div
+                    key={s}
+                    className={`h-1 w-12 rounded-full transition-colors ${
+                      s <= stepNum ? 'bg-primary' : 'bg-outline/30'
+                    }`}
+                  />
+                ))}
+              </div>
             </CardHeader>
             <CardContent>
               <form onSubmit={handleEmailSubmit} className="space-y-4">
-                <div className="flex items-center space-x-2">
-                  <input
-                    type="checkbox"
-                    id="emailEnabled"
-                    checked={emailConfig.emailEnabled}
-                    onChange={(e) =>
-                      setEmailConfig({ ...emailConfig, emailEnabled: e.target.checked })
-                    }
-                    className="h-4 w-4"
-                  />
-                  <label htmlFor="emailEnabled" className="text-sm font-medium">
+                <label className="flex items-center gap-3 cursor-pointer select-none">
+                  <div className="relative">
+                    <input
+                      type="checkbox"
+                      checked={emailConfig.emailEnabled}
+                      onChange={(e) => setEmailConfig({ ...emailConfig, emailEnabled: e.target.checked })}
+                      className="sr-only peer"
+                    />
+                    <div className="w-11 h-6 rounded-full bg-outline/40 peer-checked:bg-primary transition-colors" />
+                    <div className="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-surface shadow-sm transition-transform peer-checked:translate-x-5 peer-checked:bg-on-primary" />
+                  </div>
+                  <span className="text-sm font-medium text-on-surface">
                     Enable email notifications
-                  </label>
-                </div>
+                  </span>
+                </label>
 
                 {emailConfig.emailEnabled && (
                   <>
-                    <div>
-                      <label className="block text-sm font-medium mb-2">SMTP Host</label>
-                      <Input
-                        type="text"
-                        value={emailConfig.smtpHost}
-                        onChange={(e) =>
-                          setEmailConfig({ ...emailConfig, smtpHost: e.target.value })
-                        }
-                        placeholder="smtp.gmail.com"
-                        required={emailConfig.emailEnabled}
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium mb-2">SMTP Port</label>
-                      <Input
-                        type="number"
-                        value={emailConfig.smtpPort}
-                        onChange={(e) =>
-                          setEmailConfig({ ...emailConfig, smtpPort: parseInt(e.target.value) })
-                        }
-                        placeholder="587"
-                        required={emailConfig.emailEnabled}
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium mb-2">SMTP Username</label>
-                      <Input
-                        type="text"
-                        value={emailConfig.smtpUser}
-                        onChange={(e) =>
-                          setEmailConfig({ ...emailConfig, smtpUser: e.target.value })
-                        }
-                        placeholder="your-email@gmail.com"
-                        required={emailConfig.emailEnabled}
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium mb-2">SMTP Password</label>
-                      <Input
-                        type="password"
-                        value={emailConfig.smtpPassword}
-                        onChange={(e) =>
-                          setEmailConfig({ ...emailConfig, smtpPassword: e.target.value })
-                        }
-                        placeholder="App password"
-                        required={emailConfig.emailEnabled}
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium mb-2">From Email</label>
-                      <Input
-                        type="email"
-                        value={emailConfig.emailFrom}
-                        onChange={(e) =>
-                          setEmailConfig({ ...emailConfig, emailFrom: e.target.value })
-                        }
-                        placeholder="noreply@yourdomain.com"
-                        required={emailConfig.emailEnabled}
-                      />
-                    </div>
+                    <TextField
+                      label="SMTP Host"
+                      value={emailConfig.smtpHost}
+                      onChange={(e) => setEmailConfig({ ...emailConfig, smtpHost: (e.target as HTMLInputElement).value })}
+                      placeholder="smtp.gmail.com"
+                      required={emailConfig.emailEnabled}
+                    />
+                    <TextField
+                      label="SMTP Port"
+                      type="number"
+                      value={emailConfig.smtpPort}
+                      onChange={(e) => setEmailConfig({ ...emailConfig, smtpPort: parseInt((e.target as HTMLInputElement).value) })}
+                      required={emailConfig.emailEnabled}
+                    />
+                    <TextField
+                      label="SMTP Username"
+                      value={emailConfig.smtpUser}
+                      onChange={(e) => setEmailConfig({ ...emailConfig, smtpUser: (e.target as HTMLInputElement).value })}
+                      placeholder="your-email@gmail.com"
+                      required={emailConfig.emailEnabled}
+                    />
+                    <TextField
+                      label="SMTP Password"
+                      type="password"
+                      value={emailConfig.smtpPassword}
+                      onChange={(e) => setEmailConfig({ ...emailConfig, smtpPassword: (e.target as HTMLInputElement).value })}
+                      placeholder="App password"
+                      required={emailConfig.emailEnabled}
+                    />
+                    <TextField
+                      label="From Email"
+                      type="email"
+                      value={emailConfig.emailFrom}
+                      onChange={(e) => setEmailConfig({ ...emailConfig, emailFrom: (e.target as HTMLInputElement).value })}
+                      placeholder="noreply@yourdomain.com"
+                      required={emailConfig.emailEnabled}
+                    />
                   </>
                 )}
 
-                {error && <p className="text-sm text-destructive">{error}</p>}
+                {error && (
+                  <div className="p-3 rounded-[var(--radius-sm)] bg-error-container">
+                    <p className="text-sm text-on-error-container">{error}</p>
+                  </div>
+                )}
 
-                <div className="flex gap-2">
+                <div className="flex gap-3">
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="outlined"
                     className="flex-1"
                     onClick={handleSkipEmail}
                     disabled={loading}
+                    size="lg"
                   >
                     Skip
                   </Button>
-                  <Button type="submit" className="flex-1" disabled={loading}>
+                  <Button type="submit" className="flex-1" disabled={loading} size="lg">
                     {loading ? 'Saving...' : 'Complete Setup'}
                   </Button>
                 </div>

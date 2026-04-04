@@ -2,9 +2,13 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { eventApi } from '@/lib/api';
-import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
+import Layout from '@/components/Layout';
+import AppBar from '@/components/AppBar';
 import { Card, CardContent } from '@/components/ui/card';
+import FAB from '@/components/ui/FAB';
+import EmptyState from '@/components/ui/EmptyState';
+import Chip from '@/components/ui/Chip';
+import { EventIcon, PlusIcon, MapPinIcon, PeopleIcon, GridIcon, ListIcon } from '@/components/ui/icons';
 
 export default function EventsPage() {
   const [searchQuery, setSearchQuery] = useState('');
@@ -42,157 +46,173 @@ export default function EventsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Header */}
-      <header className="bg-white border-b sticky top-0 z-10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <button
-                onClick={() => navigate('/')}
-                className="text-2xl font-bold text-gray-900 hover:text-primary"
-              >
-                Robodex
-              </button>
-              <span className="text-gray-400">&rarr;</span>
-              <h1 className="text-2xl font-bold text-gray-900">Events</h1>
-            </div>
-            <div className="flex items-center gap-4">
-              <Button variant="outline" onClick={() => navigate('/contacts')}>
-                All Contacts
-              </Button>
-              <Button variant="outline" onClick={() => navigate('/settings')}>
-                Settings
-              </Button>
-              <Button onClick={() => navigate('/events/new')}>
-                Add Event
-              </Button>
-            </div>
-          </div>
-        </div>
-      </header>
-
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Search and View Controls */}
-        <div className="mb-6 flex items-center gap-4">
-          <div className="flex-1">
-            <Input
-              type="search"
-              placeholder="Search events..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="h-10"
-            />
-          </div>
-          <div className="flex gap-2">
-            <Button
-              variant={viewMode === 'grid' ? 'default' : 'outline'}
-              size="sm"
+    <Layout>
+      <AppBar
+        title="Events"
+        showSearch
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        actions={
+          <div className="hidden sm:flex items-center gap-1">
+            <button
               onClick={() => setViewMode('grid')}
+              className={`flex items-center justify-center w-10 h-10 rounded-full transition-colors cursor-pointer ${
+                viewMode === 'grid'
+                  ? 'bg-secondary-container text-on-secondary-container'
+                  : 'text-on-surface-variant hover:bg-on-surface/8'
+              }`}
+              title="Grid view"
             >
-              Grid
-            </Button>
-            <Button
-              variant={viewMode === 'list' ? 'default' : 'outline'}
-              size="sm"
+              <GridIcon size={20} />
+            </button>
+            <button
               onClick={() => setViewMode('list')}
+              className={`flex items-center justify-center w-10 h-10 rounded-full transition-colors cursor-pointer ${
+                viewMode === 'list'
+                  ? 'bg-secondary-container text-on-secondary-container'
+                  : 'text-on-surface-variant hover:bg-on-surface/8'
+              }`}
+              title="List view"
             >
-              List
-            </Button>
+              <ListIcon size={20} />
+            </button>
           </div>
-        </div>
+        }
+      />
 
-        {/* Loading State */}
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        {/* Loading */}
         {isLoading && (
-          <div className="text-center py-12 text-muted-foreground">
-            Loading events...
+          <div className="flex items-center justify-center py-16">
+            <div className="w-8 h-8 border-4 border-primary/30 border-t-primary rounded-full animate-spin" />
           </div>
         )}
 
         {/* Empty State */}
         {!isLoading && (!filteredEvents || filteredEvents.length === 0) && (
-          <div className="text-center py-12">
-            <h2 className="text-2xl font-semibold text-gray-900 mb-2">
-              {searchQuery ? 'No events found' : 'No events yet'}
-            </h2>
-            <p className="text-muted-foreground mb-6">
-              {searchQuery
+          <EmptyState
+            icon={<EventIcon />}
+            title={searchQuery ? 'No events found' : 'No events yet'}
+            description={
+              searchQuery
                 ? 'Try adjusting your search query'
-                : 'Get started by adding your first event'}
-            </p>
-            {!searchQuery && (
-              <Button onClick={() => navigate('/events/new')}>
-                Add Your First Event
-              </Button>
-            )}
-          </div>
+                : 'Events help you track where you met your contacts'
+            }
+            action={
+              !searchQuery ? (
+                <Chip
+                  label="Add your first event"
+                  variant="tonal"
+                  icon={<PlusIcon size={16} />}
+                  onClick={() => navigate('/events/new')}
+                />
+              ) : undefined
+            }
+          />
         )}
 
         {/* Grid View */}
         {!isLoading && filteredEvents && filteredEvents.length > 0 && viewMode === 'grid' && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {filteredEvents.map((event) => (
-              <Card
-                key={event.id}
-                className="cursor-pointer hover:shadow-lg transition-shadow"
-                onClick={() => navigate(`/events/${event.id}`)}
-              >
-                <CardContent className="p-6">
-                  <div className="flex flex-col">
-                    <h3 className="font-semibold text-lg mb-1 truncate">{event.name}</h3>
-                    <p className="text-sm text-muted-foreground mb-2">
-                      {formatDate(event.event_date)}
-                    </p>
-                    {getLocationLine(event) && (
-                      <p className="text-sm text-muted-foreground mb-3 truncate">
-                        {getLocationLine(event)}
-                      </p>
+            {filteredEvents.map((event) => {
+              const location = getLocationLine(event);
+              const contactCount = event.contacts?.length ?? 0;
+              return (
+                <Card
+                  key={event.id}
+                  variant="filled"
+                  className="cursor-pointer hover:shadow-[var(--shadow-elevation-2)] transition-shadow group"
+                  onClick={() => navigate(`/events/${event.id}`)}
+                >
+                  <CardContent className="p-4">
+                    <div className="flex items-start gap-3">
+                      <div className="w-10 h-10 rounded-[var(--radius-md)] bg-tertiary-container text-on-tertiary-container flex items-center justify-center flex-shrink-0">
+                        <EventIcon size={20} />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <h3 className="font-medium text-on-surface truncate group-hover:text-primary transition-colors">
+                          {event.name}
+                        </h3>
+                        <p className="text-sm text-on-surface-variant mt-0.5">
+                          {formatDate(event.event_date)}
+                        </p>
+                      </div>
+                    </div>
+                    {location && (
+                      <div className="flex items-center gap-1.5 mt-3 text-xs text-on-surface-variant">
+                        <MapPinIcon size={14} />
+                        <span className="truncate">{location}</span>
+                      </div>
                     )}
-                    <span className="inline-block px-2 py-1 text-xs bg-gray-100 text-gray-700 rounded-full self-start">
-                      {event.contacts && event.contacts.length > 0
-                        ? `${event.contacts.length} contact${event.contacts.length !== 1 ? 's' : ''}`
-                        : 'No contacts'}
-                    </span>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
+                    <div className="flex items-center gap-1.5 mt-2 text-xs text-on-surface-variant">
+                      <PeopleIcon size={14} />
+                      <span>
+                        {contactCount > 0
+                          ? `${contactCount} contact${contactCount !== 1 ? 's' : ''}`
+                          : 'No contacts'}
+                      </span>
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
           </div>
         )}
 
         {/* List View */}
         {!isLoading && filteredEvents && filteredEvents.length > 0 && viewMode === 'list' && (
-          <div className="bg-white rounded-lg shadow-sm border divide-y">
-            {filteredEvents.map((event) => (
-              <button
-                key={event.id}
-                onClick={() => navigate(`/events/${event.id}`)}
-                className="w-full p-4 hover:bg-gray-50 transition-colors flex items-center gap-4 text-left"
-              >
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-3 mb-1">
-                    <h3 className="font-semibold text-lg truncate">{event.name}</h3>
-                    <span className="text-gray-400">•</span>
-                    <p className="text-sm text-muted-foreground">
-                      {formatDate(event.event_date)}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                    {getLocationLine(event) && (
-                      <span className="truncate">{getLocationLine(event)}</span>
-                    )}
-                  </div>
-                </div>
-                <span className="inline-block px-2 py-1 text-xs bg-gray-100 text-gray-700 rounded-full flex-shrink-0">
-                  {event.contacts && event.contacts.length > 0
-                    ? `${event.contacts.length} contact${event.contacts.length !== 1 ? 's' : ''}`
-                    : 'No contacts'}
-                </span>
-              </button>
-            ))}
-          </div>
+          <Card variant="filled" className="overflow-hidden">
+            <div className="divide-y divide-outline-variant/50">
+              {filteredEvents.map((event) => {
+                const location = getLocationLine(event);
+                const contactCount = event.contacts?.length ?? 0;
+                return (
+                  <button
+                    key={event.id}
+                    onClick={() => navigate(`/events/${event.id}`)}
+                    className="w-full flex items-center gap-4 px-4 py-3 hover:bg-on-surface/4 transition-colors text-left cursor-pointer"
+                  >
+                    <div className="w-10 h-10 rounded-[var(--radius-md)] bg-tertiary-container text-on-tertiary-container flex items-center justify-center flex-shrink-0">
+                      <EventIcon size={20} />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-3">
+                        <h3 className="font-medium text-on-surface truncate">{event.name}</h3>
+                        <span className="text-sm text-on-surface-variant flex-shrink-0">
+                          {formatDate(event.event_date)}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-4 mt-0.5 text-sm text-on-surface-variant">
+                        {location && (
+                          <span className="flex items-center gap-1 truncate">
+                            <MapPinIcon size={14} />
+                            {location}
+                          </span>
+                        )}
+                        <span className="flex items-center gap-1 flex-shrink-0">
+                          <PeopleIcon size={14} />
+                          {contactCount > 0
+                            ? `${contactCount} contact${contactCount !== 1 ? 's' : ''}`
+                            : 'No contacts'}
+                        </span>
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </Card>
         )}
       </main>
-    </div>
+
+      {/* FAB */}
+      <FAB
+        icon={<PlusIcon />}
+        label="New event"
+        variant="primary"
+        className="fixed right-4 bottom-20 lg:bottom-6 z-20"
+        onClick={() => navigate('/events/new')}
+      />
+    </Layout>
   );
 }

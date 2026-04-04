@@ -23,7 +23,7 @@ function MiniAvatar({ contact, index }: { contact: ContactWithRelations; index: 
   return (
     <div
       className={cn(
-        'w-5 h-5 rounded-full border-2 border-white flex-shrink-0 overflow-hidden',
+        'w-5 h-5 rounded-full border-2 border-surface flex-shrink-0 overflow-hidden',
         index > 0 && '-ml-1.5',
       )}
     >
@@ -88,11 +88,11 @@ export default function TagCloud({ contacts, selectedTagIds, onToggleTag }: TagC
               key={tag.id}
               onClick={() => onToggleTag(tag.id)}
               className={cn(
-                'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-colors',
-                'hover:ring-2 hover:ring-primary/30',
+                'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-all duration-150 cursor-pointer select-none',
+                'hover:shadow-[var(--shadow-elevation-1)]',
                 isSelected
-                  ? 'bg-primary text-primary-foreground shadow-sm'
-                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200',
+                  ? 'bg-primary text-on-primary shadow-sm'
+                  : 'bg-secondary-container text-on-secondary-container hover:bg-secondary-container/80',
               )}
             >
               {/* Mini photo stack */}
@@ -107,11 +107,11 @@ export default function TagCloud({ contacts, selectedTagIds, onToggleTag }: TagC
                 {overflow > 0 && (
                   <div
                     className={cn(
-                      'w-5 h-5 rounded-full border-2 border-white -ml-1.5 flex-shrink-0',
+                      'w-5 h-5 rounded-full border-2 border-surface -ml-1.5 flex-shrink-0',
                       'flex items-center justify-center text-[7px] font-semibold leading-none',
                       isSelected
-                        ? 'bg-primary-foreground/20 text-primary-foreground'
-                        : 'bg-gray-200 text-gray-500',
+                        ? 'bg-on-primary/20 text-on-primary'
+                        : 'bg-on-secondary-container/15 text-on-secondary-container',
                     )}
                   >
                     +{overflow}
@@ -124,7 +124,7 @@ export default function TagCloud({ contacts, selectedTagIds, onToggleTag }: TagC
               <span
                 className={cn(
                   'text-xs',
-                  isSelected ? 'text-primary-foreground/70' : 'text-gray-400',
+                  isSelected ? 'text-on-primary/70' : 'text-on-secondary-container/60',
                 )}
               >
                 ({tag.tagContacts.length})

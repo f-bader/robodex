@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { contactApi } from '@/lib/api';
-import { Input } from '@/components/ui/input';
+import Avatar from '@/components/ui/Avatar';
 
 interface ContactAutocompleteProps {
   excludeContactIds?: number[];
@@ -16,6 +16,7 @@ export default function ContactAutocomplete({
 }: ContactAutocompleteProps) {
   const [inputValue, setInputValue] = useState('');
   const [showSuggestions, setShowSuggestions] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const { data: allContacts, isLoading } = useQuery({
@@ -60,7 +61,7 @@ export default function ContactAutocomplete({
   // Close suggestions when clicking outside
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (inputRef.current && !inputRef.current.contains(e.target as Node)) {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setShowSuggestions(false);
       }
     };
@@ -72,12 +73,12 @@ export default function ContactAutocomplete({
   if (disabled) return null;
 
   if (isLoading) {
-    return <div className="text-sm text-muted-foreground">Loading contacts...</div>;
+    return <div className="text-sm text-on-surface-variant">Loading contacts...</div>;
   }
 
   return (
-    <div className="relative">
-      <Input
+    <div className="relative" ref={containerRef}>
+      <input
         ref={inputRef}
         type="text"
         value={inputValue}
@@ -85,11 +86,11 @@ export default function ContactAutocomplete({
         onFocus={handleInputFocus}
         onBlur={handleInputBlur}
         placeholder="Search contacts to add..."
-        className="w-full"
+        className="w-full h-10 px-3 rounded-[var(--radius-xs)] border border-outline text-sm bg-surface text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-colors"
       />
 
       {showSuggestions && filteredSuggestions.length > 0 && (
-        <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-md shadow-lg max-h-60 overflow-y-auto">
+        <div className="absolute z-10 w-full mt-1 bg-surface-container rounded-[var(--radius-sm)] shadow-[var(--shadow-elevation-2)] max-h-60 overflow-y-auto border border-outline-variant/50">
           <ul className="py-1">
             {filteredSuggestions.map((contact) => (
               <li key={contact.id}>
@@ -99,19 +100,19 @@ export default function ContactAutocomplete({
                     e.preventDefault();
                     handleSelectContact(contact.id);
                   }}
-                  className="w-full text-left px-4 py-2 hover:bg-gray-100 focus:bg-gray-100 focus:outline-none flex items-center gap-3"
+                  className="w-full text-left px-3 py-2 hover:bg-on-surface/8 focus:bg-on-surface/8 focus:outline-none flex items-center gap-3 transition-colors cursor-pointer"
                 >
-                  <div className="w-8 h-8 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-sm font-medium flex-shrink-0">
-                    {contact.lastname
-                      ? `${contact.firstname[0]}${contact.lastname[0]}`.toUpperCase()
-                      : contact.firstname.slice(0, 2).toUpperCase()}
-                  </div>
+                  <Avatar
+                    firstname={contact.firstname}
+                    lastname={contact.lastname}
+                    size="xs"
+                  />
                   <div className="min-w-0">
-                    <div className="font-medium truncate">
+                    <div className="text-sm font-medium text-on-surface truncate">
                       {contact.firstname} {contact.lastname}
                     </div>
                     {contact.company && (
-                      <div className="text-sm text-muted-foreground truncate">
+                      <div className="text-xs text-on-surface-variant truncate">
                         {contact.company}
                       </div>
                     )}
@@ -124,8 +125,8 @@ export default function ContactAutocomplete({
       )}
 
       {showSuggestions && inputValue.trim() && filteredSuggestions.length === 0 && (
-        <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-md shadow-lg">
-          <div className="px-4 py-3 text-sm text-muted-foreground">
+        <div className="absolute z-10 w-full mt-1 bg-surface-container rounded-[var(--radius-sm)] shadow-[var(--shadow-elevation-2)] border border-outline-variant/50">
+          <div className="px-4 py-3 text-sm text-on-surface-variant">
             No matching contacts found
           </div>
         </div>
