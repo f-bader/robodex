@@ -6,7 +6,8 @@
     "test": "npx playwright test",
     "test:headed": "npx playwright test --headed",
     "test:ui": "npx playwright test --ui",
-    "report": "npx playwright show-report"
+    "report": "npx playwright show-report",
+    "screenshots": "npx playwright test --config screenshots.config.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.59.1",
