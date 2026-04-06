@@ -430,64 +430,79 @@ Certbot will modify the nginx config to add HTTPS and set up automatic renewal.
 
 ## Deploying with Docker
 
-An alternative to the bare-metal setup above. The included `Dockerfile` uses a multi-stage build to produce a small production image.
+The fastest way to deploy Robodex. Pre-built images are published to GitHub Container Registry -- no cloning or building required. Caddy handles automatic HTTPS.
 
 ### Prerequisites
 
-- Docker and Docker Compose installed on your server
-- A domain name pointed at your server (for HTTPS with Caddy)
+- A server with Docker and Docker Compose installed
+- A domain name with DNS pointed at your server IP (e.g. `crm.example.com`)
 
-### 1. Create Environment File
+### 1. Create a Project Directory
 
 ```bash
-cp .env.example .env
+mkdir robodex && cd robodex
 ```
 
-Edit `.env` and set at minimum:
+### 2. Create the Environment File
 
 ```bash
-JWT_SECRET=CHANGE_ME       # openssl rand -base64 32
+cat > .env << 'EOF'
+# REQUIRED -- generate a strong secret:
+#   openssl rand -base64 32
+JWT_SECRET=CHANGE_ME
+
+# Database (inside the container)
+DATABASE_PATH=/app/data/robodex.db
+
+# WebAuthn -- replace with your actual domain
 RP_ID=crm.example.com
 ORIGIN=https://crm.example.com
 FRONTEND_URL=https://crm.example.com
+
+# Trust proxy headers from Caddy
 TRUST_PROXY=true
+EOF
 ```
 
-### 2. Build and Start
+**Replace `crm.example.com` with your actual domain** and generate a real `JWT_SECRET`.
+
+### 3. Create the Caddyfile
 
 ```bash
-docker compose up -d --build
+cat > Caddyfile << 'EOF'
+crm.example.com {
+    reverse_proxy robodex:3000
+    encode gzip zstd
+}
+EOF
 ```
 
-This builds the image (shared types, backend, frontend) and starts the container. Three named volumes are created automatically for persistent data:
+**Replace `crm.example.com` with your actual domain.** Caddy automatically provisions and renews HTTPS certificates from Let's Encrypt.
 
-| Volume | Container Path | Contents |
-|--------|---------------|----------|
-| `robodex-data` | `/app/data` | SQLite database |
-| `robodex-uploads` | `/app/uploads` | Contact photos |
-| `robodex-backups` | `/app/backups` | Database backups |
-
-### 3. Verify
+### 4. Create docker-compose.yml
 
 ```bash
-# Check container status
-docker compose ps
-
-# Check logs
-docker compose logs -f
-
-# Health check
-curl http://localhost:3000/health
-```
-
-### 4. Add HTTPS with Caddy
-
-Install Caddy on the host (not in Docker) and configure it as a reverse proxy, exactly as described in the [Caddy section above](#7-install-and-configure-caddy). The Caddyfile is the same -- it proxies to `localhost:3000`.
-
-Alternatively, add Caddy to your `docker-compose.yml`:
-
-```yaml
+cat > docker-compose.yml << 'EOF'
 services:
+  robodex:
+    image: ghcr.io/f-bader/robodex:latest
+    container_name: robodex
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      - NODE_ENV=production
+    volumes:
+      - robodex-data:/app/data
+      - robodex-uploads:/app/uploads
+      - robodex-backups:/app/backups
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/health').then(r => { if (!r.ok) process.exit(1) })"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+
   caddy:
     image: caddy:2
     restart: unless-stopped
@@ -502,31 +517,57 @@ services:
       - robodex
 
 volumes:
+  robodex-data:
+  robodex-uploads:
+  robodex-backups:
   caddy-data:
   caddy-config:
+EOF
 ```
 
-With a `Caddyfile` in the project root:
-
-```
-crm.example.com {
-    reverse_proxy robodex:3000
-    encode gzip zstd
-}
-```
-
-### Updating with Docker
+### 5. Start
 
 ```bash
-git pull origin main
-docker compose up -d --build
+docker compose up -d
 ```
 
-The named volumes persist across rebuilds -- your database, uploads, and backups are safe.
+That's it. Caddy obtains a TLS certificate automatically. Your app is live at `https://crm.example.com`.
+
+Three named volumes store persistent data:
+
+| Volume | Container Path | Contents |
+|--------|---------------|----------|
+| `robodex-data` | `/app/data` | SQLite database |
+| `robodex-uploads` | `/app/uploads` | Contact photos |
+| `robodex-backups` | `/app/backups` | Database backups |
+
+### 6. Verify
+
+```bash
+# Check containers are running
+docker compose ps
+
+# Check logs
+docker compose logs -f robodex
+
+# Test the health endpoint
+curl https://crm.example.com/health
+```
+
+Visit `https://crm.example.com` in your browser. You should see the setup page.
+
+### Updating
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
+Named volumes persist across updates -- your database, uploads, and backups are safe.
 
 ### Docker Backups
 
-To back up the SQLite database from a running container:
+Back up the SQLite database from a running container:
 
 ```bash
 docker compose exec robodex cp /app/data/robodex.db /app/backups/robodex-$(date +%Y%m%d).db
@@ -548,13 +589,13 @@ docker compose cp robodex:/app/data/robodex.db ./robodex-backup.db
 - WebAuthn requires HTTPS in production (except `localhost`)
 
 **502 Bad Gateway from Caddy/nginx**
-- Check if the backend is running: `systemctl status robodex`
-- Check backend logs: `journalctl -u robodex --since "5 min ago"`
+- Check if the backend is running: `systemctl status robodex` (bare metal) or `docker compose ps` (Docker)
+- Check backend logs: `journalctl -u robodex --since "5 min ago"` (bare metal) or `docker compose logs robodex` (Docker)
 - Verify the backend is listening: `curl http://localhost:3000/health`
 
 **Database permission errors**
-- Ensure the `robodex` user owns the data directory: `chown -R robodex:robodex /opt/robodex/data`
-- Ensure the systemd service has `ReadWritePaths` set correctly
+- Bare metal: Ensure the `robodex` user owns the data directory: `chown -R robodex:robodex /opt/robodex/data`
+- Docker: Volume permissions are handled automatically. If migrating from bare metal, ensure files are readable
 
 **CORS errors in browser console**
 - Ensure `FRONTEND_URL` in `.env` matches the URL you access the app from (including `https://`)
@@ -562,4 +603,4 @@ docker compose cp robodex:/app/data/robodex.db ./robodex-backup.db
 **Certificate not issued**
 - Ensure your domain's DNS A record points to the server IP
 - Ensure ports 80 and 443 are open: `ufw status`
-- Check Caddy logs: `journalctl -u caddy --since "5 min ago"`
+- Check Caddy logs: `journalctl -u caddy --since "5 min ago"` (bare metal) or `docker compose logs caddy` (Docker)

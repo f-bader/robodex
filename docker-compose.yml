@@ -1,6 +1,6 @@
 services:
   robodex:
-    build: .
+    image: ghcr.io/f-bader/robodex:latest
     container_name: robodex
     restart: unless-stopped
     ports:
