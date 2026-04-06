@@ -31,13 +31,17 @@ export default function EventsPage() {
     );
   });
 
-  const formatDate = (date?: string) => {
-    if (!date) return 'No date';
-    return new Date(date).toLocaleDateString('en-US', {
+  const formatDate = (startDate?: string, endDate?: string) => {
+    if (!startDate) return 'No date';
+    const opts: Intl.DateTimeFormatOptions = {
       month: 'short',
       day: 'numeric',
       year: 'numeric',
-    });
+    };
+    const start = new Date(startDate).toLocaleDateString('en-US', opts);
+    if (!endDate || endDate === startDate) return start;
+    const end = new Date(endDate).toLocaleDateString('en-US', opts);
+    return `${start} - ${end}`;
   };
 
   const getLocationLine = (event: { location?: string; city?: string; country?: string }) => {
@@ -134,7 +138,7 @@ export default function EventsPage() {
                           {event.name}
                         </h3>
                         <p className="text-sm text-on-surface-variant mt-0.5">
-                          {formatDate(event.event_date)}
+                          {formatDate(event.event_date, event.end_date)}
                         </p>
                       </div>
                     </div>
@@ -179,7 +183,7 @@ export default function EventsPage() {
                       <div className="flex items-center gap-3">
                         <h3 className="font-medium text-on-surface truncate">{event.name}</h3>
                         <span className="text-sm text-on-surface-variant flex-shrink-0">
-                          {formatDate(event.event_date)}
+                          {formatDate(event.event_date, event.end_date)}
                         </span>
                       </div>
                       <div className="flex items-center gap-4 mt-0.5 text-sm text-on-surface-variant">

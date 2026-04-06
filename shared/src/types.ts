@@ -108,12 +108,25 @@ export interface Note {
   updated_at: string;
 }
 
+// Contact Summary Types (LLM-generated key facts)
+export interface ContactSummary {
+  id: number;
+  contact_id: number;
+  summary: string[]; // JSON-parsed array of key facts
+  notes_count_at_summary: number;
+  llm_provider?: string;
+  llm_model?: string;
+  created_at: string;
+  updated_at: string;
+}
+
 // Event Types
 export interface Event {
   id: number;
   user_id: number;
   name: string;
   event_date?: string; // ISO date
+  end_date?: string; // ISO date (optional end of date range)
   description?: string;
   location?: string;
   city?: string;
@@ -159,11 +172,18 @@ export interface Settings {
   email_notifications_enabled: boolean;
   daily_reminder_time: string; // HH:MM format
   timezone: string;
+  auto_link_events: boolean;
   smtp_host?: string;
   smtp_port?: number;
   smtp_user?: string;
   smtp_password?: string;
   smtp_from?: string;
+  llm_provider?: string;
+  llm_api_key?: string;
+  llm_model?: string;
+  llm_base_url?: string;
+  llm_key_facts_prompt?: string;
+  llm_fun_facts_prompt?: string;
 }
 
 // Backup Types

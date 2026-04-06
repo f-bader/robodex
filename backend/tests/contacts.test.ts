@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
-import { createTestApp, createTag, createAttribute, type TestContext } from './helpers';
+import { createTestApp, createTag, createAttribute, createEvent, type TestContext } from './helpers';
 
 describe('Contacts API', () => {
   let ctx: TestContext;
@@ -29,11 +29,12 @@ describe('Contacts API', () => {
         .post('/api/contacts')
         .send({ firstname: 'Alice' });
       expect(res.status).toBe(201);
-      expect(res.body).toHaveProperty('id');
-      expect(res.body.firstname).toBe('Alice');
-      expect(res.body).toHaveProperty('tags');
-      expect(res.body).toHaveProperty('attributes');
-      expect(res.body).toHaveProperty('notes_count', 0);
+      expect(res.body).toHaveProperty('contact');
+      expect(res.body.contact).toHaveProperty('id');
+      expect(res.body.contact.firstname).toBe('Alice');
+      expect(res.body.contact).toHaveProperty('tags');
+      expect(res.body.contact).toHaveProperty('attributes');
+      expect(res.body.contact).toHaveProperty('notes_count', 0);
     });
 
     it('creates a contact with all fields', async () => {
@@ -54,14 +55,14 @@ describe('Contacts API', () => {
           birthday: '1990-06-15',
         });
       expect(res.status).toBe(201);
-      expect(res.body.firstname).toBe('Bob');
-      expect(res.body.lastname).toBe('Smith');
-      expect(res.body.title).toBe('CEO');
-      expect(res.body.company).toBe('Acme Corp');
-      expect(res.body.email).toBe('bob@acme.com');
-      expect(res.body.twitter).toBe('@bob');
-      expect(res.body.contact_frequency).toBe(30);
-      expect(res.body.birthday).toBe('1990-06-15');
+      expect(res.body.contact.firstname).toBe('Bob');
+      expect(res.body.contact.lastname).toBe('Smith');
+      expect(res.body.contact.title).toBe('CEO');
+      expect(res.body.contact.company).toBe('Acme Corp');
+      expect(res.body.contact.email).toBe('bob@acme.com');
+      expect(res.body.contact.twitter).toBe('@bob');
+      expect(res.body.contact.contact_frequency).toBe(30);
+      expect(res.body.contact.birthday).toBe('1990-06-15');
     });
 
     it('creates a contact with tag_ids and attribute_ids', async () => {
@@ -76,11 +77,11 @@ describe('Contacts API', () => {
           attribute_ids: [attr.id],
         });
       expect(res.status).toBe(201);
-      expect(res.body.firstname).toBe('Charlie');
-      expect(res.body.tags.length).toBe(1);
-      expect(res.body.tags[0].name).toBe('VIP');
-      expect(res.body.attributes.length).toBe(1);
-      expect(res.body.attributes[0].name).toBe('Speaker');
+      expect(res.body.contact.firstname).toBe('Charlie');
+      expect(res.body.contact.tags.length).toBe(1);
+      expect(res.body.contact.tags[0].name).toBe('VIP');
+      expect(res.body.contact.attributes.length).toBe(1);
+      expect(res.body.contact.attributes[0].name).toBe('Speaker');
     });
 
     it('returns 400 when firstname is missing', async () => {
@@ -284,6 +285,67 @@ describe('Contacts API', () => {
     it('returns 404 for non-existent contact', async () => {
       const res = await request(ctx.app).delete('/api/contacts/99999');
       expect(res.status).toBe(404);
+    });
+  });
+
+  // -----------------------------------------------------------------------
+  // Auto-link to events
+  // -----------------------------------------------------------------------
+
+  describe('POST /api/contacts (auto-link to events)', () => {
+    it('auto-links new contact to a single-day event matching today', async () => {
+      const today = new Date().toISOString().split('T')[0];
+      await createEvent(ctx.app, { name: 'Today Event', event_date: today });
+
+      const res = await request(ctx.app)
+        .post('/api/contacts')
+        .send({ firstname: 'AutoLink1' });
+      expect(res.status).toBe(201);
+      expect(res.body.auto_linked_events).toContain('Today Event');
+    });
+
+    it('auto-links new contact to a date-range event spanning today', async () => {
+      const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+      const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
+      await createEvent(ctx.app, { name: 'Range Event', event_date: yesterday, end_date: tomorrow });
+
+      const res = await request(ctx.app)
+        .post('/api/contacts')
+        .send({ firstname: 'AutoLink2' });
+      expect(res.status).toBe(201);
+      expect(res.body.auto_linked_events).toContain('Range Event');
+    });
+
+    it('does not auto-link to events not matching today', async () => {
+      // Create a fresh test app to avoid leftover events
+      const ctx2 = createTestApp();
+      const pastDate = '2020-01-01';
+      await createEvent(ctx2.app, { name: 'Past Event', event_date: pastDate });
+
+      const res = await request(ctx2.app)
+        .post('/api/contacts')
+        .send({ firstname: 'NoLink' });
+      expect(res.status).toBe(201);
+      expect(res.body.auto_linked_events).toBeUndefined();
+      ctx2.cleanup();
+    });
+
+    it('does not auto-link when auto_link_events setting is disabled', async () => {
+      const ctx2 = createTestApp();
+      const today = new Date().toISOString().split('T')[0];
+      await createEvent(ctx2.app, { name: 'Today Disabled', event_date: today });
+
+      // Disable auto_link_events
+      await request(ctx2.app)
+        .put('/api/settings')
+        .send({ auto_link_events: 0 });
+
+      const res = await request(ctx2.app)
+        .post('/api/contacts')
+        .send({ firstname: 'NoAutoLink' });
+      expect(res.status).toBe(201);
+      expect(res.body.auto_linked_events).toBeUndefined();
+      ctx2.cleanup();
     });
   });
 });

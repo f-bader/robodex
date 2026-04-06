@@ -139,6 +139,10 @@ export class SettingsController {
         // Mask the SMTP password in API responses
         settings.smtp_password = '********';
       }
+      if (settings && settings.llm_api_key) {
+        // Mask the LLM API key in API responses
+        settings.llm_api_key = '********';
+      }
       res.json({ settings });
     } catch (error) {
       logger.error('Get settings error:', error);
@@ -163,6 +167,13 @@ export class SettingsController {
       const smtpUser = req.body.smtpUser ?? req.body.smtp_user;
       const smtpPassword = req.body.smtpPassword ?? req.body.smtp_password;
       const smtpFrom = req.body.emailFrom ?? req.body.smtp_from;
+      const autoLinkEvents = req.body.autoLinkEvents ?? req.body.auto_link_events;
+      const llmProvider = req.body.llmProvider ?? req.body.llm_provider;
+      const llmApiKey = req.body.llmApiKey ?? req.body.llm_api_key;
+      const llmModel = req.body.llmModel ?? req.body.llm_model;
+      const llmBaseUrl = req.body.llmBaseUrl ?? req.body.llm_base_url;
+      const llmKeyFactsPrompt = req.body.llmKeyFactsPrompt ?? req.body.llm_key_facts_prompt;
+      const llmFunFactsPrompt = req.body.llmFunFactsPrompt ?? req.body.llm_fun_facts_prompt;
 
       if (emailEnabled !== undefined) {
         fields.push('email_notifications_enabled = ?');
@@ -195,6 +206,34 @@ export class SettingsController {
       if (smtpFrom !== undefined) {
         fields.push('smtp_from = ?');
         values.push(smtpFrom);
+      }
+      if (autoLinkEvents !== undefined) {
+        fields.push('auto_link_events = ?');
+        values.push(autoLinkEvents ? 1 : 0);
+      }
+      if (llmProvider !== undefined) {
+        fields.push('llm_provider = ?');
+        values.push(llmProvider || null);
+      }
+      if (llmApiKey !== undefined) {
+        fields.push('llm_api_key = ?');
+        values.push(llmApiKey || null);
+      }
+      if (llmModel !== undefined) {
+        fields.push('llm_model = ?');
+        values.push(llmModel || null);
+      }
+      if (llmBaseUrl !== undefined) {
+        fields.push('llm_base_url = ?');
+        values.push(llmBaseUrl || null);
+      }
+      if (llmKeyFactsPrompt !== undefined) {
+        fields.push('llm_key_facts_prompt = ?');
+        values.push(llmKeyFactsPrompt || null);
+      }
+      if (llmFunFactsPrompt !== undefined) {
+        fields.push('llm_fun_facts_prompt = ?');
+        values.push(llmFunFactsPrompt || null);
       }
 
       if (fields.length > 0) {

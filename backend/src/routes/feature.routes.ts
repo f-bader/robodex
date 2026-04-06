@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { TagController, AttributeController, NoteController, EventController, DashboardController, RecycleBinController } from '../controllers/feature.controllers';
+import { TagController, AttributeController, NoteController, EventController, DashboardController, RecycleBinController, SummaryController } from '../controllers/feature.controllers';
 import { PhotoController } from '../controllers/photo.controller';
 import { authenticateRequest } from '../middleware/auth';
 import { validateRequest } from '../middleware/errors';
@@ -37,6 +37,8 @@ contactRelationRoutes.delete('/:id/tags/:tagId', TagController.removeTagFromCont
 contactRelationRoutes.post('/:id/attributes', v.addAttributeToContact, validateRequest, AttributeController.addAttributeToContact);
 contactRelationRoutes.delete('/:id/attributes/:attributeId', AttributeController.removeAttributeFromContact);
 contactRelationRoutes.get('/:id/events', EventController.getContactEvents);
+contactRelationRoutes.get('/:id/summary', SummaryController.getSummary);
+contactRelationRoutes.post('/:id/summary', SummaryController.generateSummary);
 
 // Photo routes
 export const photoRoutes = Router();
@@ -60,6 +62,7 @@ eventRoutes.delete('/:id/contacts/:contactEventId', EventController.unlinkContac
 export const dashboardRoutes = Router();
 dashboardRoutes.use(authenticateRequest);
 dashboardRoutes.get('/', DashboardController.getDashboard);
+dashboardRoutes.post('/fun-facts', DashboardController.getFunFacts);
 
 // Recycle bin routes
 export const recycleBinRoutes = Router();

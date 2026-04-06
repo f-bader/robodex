@@ -15,13 +15,16 @@ import { useAuth } from '@/contexts/AuthContext';
 import {
   KeyIcon, ShieldIcon, MailIcon, DatabaseIcon, TrashIcon,
   TagIcon, PlusIcon, DeleteIcon, DownloadIcon, LogOutIcon, RestoreIcon, UploadIcon,
-  RefreshIcon,
+  RefreshIcon, EventIcon, InsightsIcon, PaletteIcon,
 } from '@/components/ui/icons';
+import { useTheme } from '@/hooks/useTheme';
+import type { Theme } from '@/hooks/useTheme';
 
 export default function SettingsPage() {
   const navigate = useNavigate();
   const { logout } = useAuth();
   const queryClient = useQueryClient();
+  const { theme, setTheme } = useTheme();
 
   // Delete confirmations
   const [deleteTarget, setDeleteTarget] = useState<{ type: string; id: string; name: string } | null>(null);
@@ -111,11 +114,22 @@ export default function SettingsPage() {
     emailEnabled: !!existingSettings?.email_notifications_enabled,
   };
 
+  const defaultLlmConfig = {
+    llmProvider: existingSettings?.llm_provider || '',
+    llmApiKey: existingSettings?.llm_api_key || '',
+    llmModel: existingSettings?.llm_model || '',
+    llmBaseUrl: existingSettings?.llm_base_url || '',
+    llmKeyFactsPrompt: existingSettings?.llm_key_facts_prompt || '',
+    llmFunFactsPrompt: existingSettings?.llm_fun_facts_prompt || '',
+  };
+
   const [emailConfig, setEmailConfig] = useState(defaultEmailConfig);
+  const [llmConfig, setLlmConfig] = useState(defaultLlmConfig);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   if (existingSettings && !settingsLoaded) {
     setSettingsLoaded(true);
     setEmailConfig(defaultEmailConfig);
+    setLlmConfig(defaultLlmConfig);
   }
 
   const updateSettingsMutation = useMutation({
@@ -126,6 +140,17 @@ export default function SettingsPage() {
     },
     onError: () => {
       showSnackbar({ message: 'Failed to save settings', type: 'error' });
+    },
+  });
+
+  const updateLlmSettingsMutation = useMutation({
+    mutationFn: () => settingsApi.update(llmConfig),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['settings'] });
+      showSnackbar({ message: 'AI settings saved', type: 'success' });
+    },
+    onError: () => {
+      showSnackbar({ message: 'Failed to save AI settings', type: 'error' });
     },
   });
 
@@ -263,6 +288,40 @@ export default function SettingsPage() {
       />
 
       <main className="max-w-3xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+        {/* Appearance */}
+        <Card variant="outlined">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <PaletteIcon size={20} />
+              Appearance
+            </CardTitle>
+            <CardDescription>
+              Choose your preferred color theme
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="flex gap-2">
+              {([
+                { value: 'system', label: 'System' },
+                { value: 'light', label: 'Light' },
+                { value: 'dark', label: 'Dark' },
+              ] as { value: Theme; label: string }[]).map((option) => (
+                <button
+                  key={option.value}
+                  onClick={() => setTheme(option.value)}
+                  className={`px-4 h-9 rounded-full text-sm font-medium transition-colors cursor-pointer ${
+                    theme === option.value
+                      ? 'bg-secondary-container text-on-secondary-container'
+                      : 'text-on-surface-variant hover:bg-on-surface/8'
+                  }`}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+
         {/* Passkeys */}
         <Card variant="outlined">
           <CardHeader>
@@ -483,6 +542,138 @@ export default function SettingsPage() {
         </Card>
 
         {/* Backups */}
+        <Card variant="outlined">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <EventIcon size={20} />
+              Events
+            </CardTitle>
+            <CardDescription>
+              Automatically link new contacts to events happening today
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <label className="flex items-center gap-3 cursor-pointer select-none">
+              <div className="relative">
+                <input
+                  type="checkbox"
+                  checked={existingSettings?.auto_link_events ?? true}
+                  onChange={(e) => {
+                    settingsApi.update({ autoLinkEvents: e.target.checked }).then(() => {
+                      queryClient.invalidateQueries({ queryKey: ['settings'] });
+                      showSnackbar({ message: 'Setting updated', type: 'success' });
+                    });
+                  }}
+                  className="sr-only peer"
+                />
+                <div className="w-11 h-6 rounded-full bg-outline/40 peer-checked:bg-primary transition-colors" />
+                <div className="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-surface shadow-sm transition-transform peer-checked:translate-x-5 peer-checked:bg-on-primary" />
+              </div>
+              <span className="text-sm font-medium text-on-surface">
+                Auto-link new contacts to current events
+              </span>
+            </label>
+            <p className="text-xs text-on-surface-variant mt-2 ml-14">
+              When enabled, newly created contacts are automatically added as attendees to events that are happening today.
+            </p>
+          </CardContent>
+        </Card>
+
+        {/* AI / LLM */}
+        <Card variant="outlined">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <InsightsIcon size={20} />
+              AI Insights
+            </CardTitle>
+            <CardDescription>
+              Configure an LLM provider to generate key facts about your contacts
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4">
+              <div>
+                <label className="block text-xs font-medium text-on-surface-variant mb-1.5">Provider</label>
+                <select
+                  value={llmConfig.llmProvider}
+                  onChange={(e) => setLlmConfig({ ...llmConfig, llmProvider: e.target.value })}
+                  className="w-full h-10 px-3 rounded-[var(--radius-xs)] border border-outline text-sm bg-surface text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-colors"
+                >
+                  <option value="">Select a provider...</option>
+                  <option value="openai">OpenAI</option>
+                  <option value="anthropic">Anthropic</option>
+                  <option value="ollama">Ollama (local)</option>
+                </select>
+              </div>
+
+              {llmConfig.llmProvider && (
+                <>
+                  {llmConfig.llmProvider !== 'ollama' && (
+                    <TextField
+                      label="API Key"
+                      type="password"
+                      value={llmConfig.llmApiKey}
+                      onChange={(e) => setLlmConfig({ ...llmConfig, llmApiKey: (e.target as HTMLInputElement).value })}
+                      placeholder={llmConfig.llmProvider === 'openai' ? 'sk-...' : 'sk-ant-...'}
+                    />
+                  )}
+
+                  <TextField
+                    label="Model"
+                    value={llmConfig.llmModel}
+                    onChange={(e) => setLlmConfig({ ...llmConfig, llmModel: (e.target as HTMLInputElement).value })}
+                    placeholder={
+                      llmConfig.llmProvider === 'openai' ? 'gpt-4o-mini' :
+                      llmConfig.llmProvider === 'anthropic' ? 'claude-sonnet-4-20250514' :
+                      'llama3'
+                    }
+                    helperText="Leave blank to use the default model"
+                  />
+
+                  <TextField
+                    label="Base URL"
+                    value={llmConfig.llmBaseUrl}
+                    onChange={(e) => setLlmConfig({ ...llmConfig, llmBaseUrl: (e.target as HTMLInputElement).value })}
+                    placeholder={
+                      llmConfig.llmProvider === 'openai' ? 'https://api.openai.com/v1' :
+                      llmConfig.llmProvider === 'anthropic' ? 'https://api.anthropic.com' :
+                      'http://localhost:11434'
+                    }
+                    helperText="Leave blank to use the default URL"
+                  />
+
+                  <TextField
+                    label="Custom Key Facts Prompt"
+                    multiline
+                    value={llmConfig.llmKeyFactsPrompt}
+                    onChange={(e) => setLlmConfig({ ...llmConfig, llmKeyFactsPrompt: (e.target as HTMLTextAreaElement).value })}
+                    placeholder="Leave blank to use the default prompt"
+                    helperText="System prompt for contact key facts generation. Must instruct the LLM to return a JSON array of 3 strings."
+                  />
+
+                  <TextField
+                    label="Custom Fun Facts Prompt"
+                    multiline
+                    value={llmConfig.llmFunFactsPrompt}
+                    onChange={(e) => setLlmConfig({ ...llmConfig, llmFunFactsPrompt: (e.target as HTMLTextAreaElement).value })}
+                    placeholder="Leave blank to use the default prompt"
+                    helperText="System prompt for network fun facts generation. Must instruct the LLM to return a JSON array of strings."
+                  />
+                </>
+              )}
+
+              <Button
+                variant="tonal"
+                onClick={() => updateLlmSettingsMutation.mutate()}
+                disabled={updateLlmSettingsMutation.isPending}
+              >
+                {updateLlmSettingsMutation.isPending ? 'Saving...' : 'Save AI Settings'}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Backups (original) */}
         <Card variant="outlined">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">

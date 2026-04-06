@@ -22,6 +22,9 @@ export function runMigrations(): void {
   const migrations = [
     { name: '001_initial_schema', up: migration_001_initial_schema },
     { name: '002_add_contact_title', up: migration_002_add_contact_title },
+    { name: '003_event_end_date_and_auto_link', up: migration_003_event_end_date_and_auto_link },
+    { name: '004_add_llm_settings_and_summaries', up: migration_004_add_llm_settings_and_summaries },
+    { name: '005_add_custom_prompts', up: migration_005_add_custom_prompts },
   ];
 
   for (const migration of migrations) {
@@ -170,6 +173,7 @@ function migration_001_initial_schema(db: any): void {
       user_id INTEGER NOT NULL,
       name TEXT NOT NULL,
       event_date DATE,
+      end_date DATE,
       description TEXT,
       location TEXT,
       city TEXT,
@@ -205,17 +209,36 @@ function migration_001_initial_schema(db: any): void {
     );
     CREATE INDEX IF NOT EXISTS idx_notifications_scheduled ON notification_queue(scheduled_for);
 
+    -- Contact Summaries table (LLM-generated key facts)
+    CREATE TABLE IF NOT EXISTS contact_summaries (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      contact_id INTEGER NOT NULL UNIQUE,
+      summary TEXT NOT NULL,
+      notes_count_at_summary INTEGER NOT NULL DEFAULT 0,
+      llm_provider TEXT,
+      llm_model TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (contact_id) REFERENCES contacts(id) ON DELETE CASCADE
+    );
+    CREATE INDEX IF NOT EXISTS idx_summaries_contact ON contact_summaries(contact_id);
+
     -- Settings table
     CREATE TABLE IF NOT EXISTS settings (
       user_id INTEGER PRIMARY KEY,
       email_notifications_enabled INTEGER DEFAULT 1,
       daily_reminder_time TEXT DEFAULT '08:00',
       timezone TEXT DEFAULT 'UTC',
+      auto_link_events INTEGER DEFAULT 1,
       smtp_host TEXT,
       smtp_port INTEGER,
       smtp_user TEXT,
       smtp_password TEXT,
       smtp_from TEXT,
+      llm_provider TEXT,
+      llm_api_key TEXT,
+      llm_model TEXT,
+      llm_base_url TEXT,
       FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     );
 
@@ -236,5 +259,65 @@ function migration_002_add_contact_title(db: any): void {
   const hasTitle = columns.some((col: { name: string }) => col.name === 'title');
   if (!hasTitle) {
     db.exec(`ALTER TABLE contacts ADD COLUMN title TEXT;`);
+  }
+}
+
+// Migration 003: Add end_date to events, auto_link_events to settings
+function migration_003_event_end_date_and_auto_link(db: any): void {
+  // Add end_date to events (skip if already present from fresh 001)
+  const eventCols = db.prepare("PRAGMA table_info(events)").all() as { name: string }[];
+  if (!eventCols.some((col: { name: string }) => col.name === 'end_date')) {
+    db.exec(`ALTER TABLE events ADD COLUMN end_date DATE;`);
+  }
+
+  // Add auto_link_events to settings (skip if already present from fresh 001)
+  const settingsCols = db.prepare("PRAGMA table_info(settings)").all() as { name: string }[];
+  if (!settingsCols.some((col: { name: string }) => col.name === 'auto_link_events')) {
+    db.exec(`ALTER TABLE settings ADD COLUMN auto_link_events INTEGER DEFAULT 1;`);
+  }
+}
+
+// Migration 004: Add LLM settings columns and contact_summaries table
+function migration_004_add_llm_settings_and_summaries(db: any): void {
+  // Add LLM settings columns to settings table
+  const settingsCols = db.prepare("PRAGMA table_info(settings)").all() as { name: string }[];
+  if (!settingsCols.some((col: { name: string }) => col.name === 'llm_provider')) {
+    db.exec(`ALTER TABLE settings ADD COLUMN llm_provider TEXT;`);
+  }
+  if (!settingsCols.some((col: { name: string }) => col.name === 'llm_api_key')) {
+    db.exec(`ALTER TABLE settings ADD COLUMN llm_api_key TEXT;`);
+  }
+  if (!settingsCols.some((col: { name: string }) => col.name === 'llm_model')) {
+    db.exec(`ALTER TABLE settings ADD COLUMN llm_model TEXT;`);
+  }
+  if (!settingsCols.some((col: { name: string }) => col.name === 'llm_base_url')) {
+    db.exec(`ALTER TABLE settings ADD COLUMN llm_base_url TEXT;`);
+  }
+
+  // Create contact_summaries table
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS contact_summaries (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      contact_id INTEGER NOT NULL UNIQUE,
+      summary TEXT NOT NULL,
+      notes_count_at_summary INTEGER NOT NULL DEFAULT 0,
+      llm_provider TEXT,
+      llm_model TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (contact_id) REFERENCES contacts(id) ON DELETE CASCADE
+    );
+    CREATE INDEX IF NOT EXISTS idx_summaries_contact ON contact_summaries(contact_id);
+  `);
+}
+
+// Migration 005: Add custom prompt columns to settings
+function migration_005_add_custom_prompts(db: any): void {
+  const settingsCols = db.prepare("PRAGMA table_info(settings)").all() as { name: string }[];
+  if (!settingsCols.some((col: { name: string }) => col.name === 'llm_key_facts_prompt')) {
+    db.exec(`ALTER TABLE settings ADD COLUMN llm_key_facts_prompt TEXT;`);
+  }
+  if (!settingsCols.some((col: { name: string }) => col.name === 'llm_fun_facts_prompt')) {
+    db.exec(`ALTER TABLE settings ADD COLUMN llm_fun_facts_prompt TEXT;`);
   }
 }

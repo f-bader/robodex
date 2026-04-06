@@ -350,7 +350,7 @@ Get single contact by ID.
 ```
 
 ### POST /contacts
-Create a new contact.
+Create a new contact. If `auto_link_events` setting is enabled (default), the new contact is automatically linked as an attendee to any events whose date range includes today.
 
 **Request:**
 ```json
@@ -372,31 +372,37 @@ Create a new contact.
 }
 ```
 
-**Response (contact object directly):**
+**Response:**
 ```json
 {
-  "id": 2,
-  "user_id": 1,
-  "firstname": "Jane",
-  "lastname": "Smith",
-  "title": "Product Manager",
-  "company": "Tech Inc",
-  "email": "jane@example.com",
-  "twitter": "@janesmith",
-  "linkedin": "janesmith",
-  "bsky": "janesmith.bsky.social",
-  "mastodon": "@janesmith@mastodon.social",
-  "last_contact": "2026-03-12",
-  "contact_frequency": 14,
-  "birthday": "1992-08-20",
-  "photo_path": null,
-  "created_at": "2026-03-12T12:00:00Z",
-  "updated_at": "2026-03-12T12:00:00Z",
-  "deleted_at": null,
-  "tags": [],
-  "attributes": [],
-  "notes_count": 0
+  "contact": {
+    "id": 2,
+    "user_id": 1,
+    "firstname": "Jane",
+    "lastname": "Smith",
+    "title": "Product Manager",
+    "company": "Tech Inc",
+    "email": "jane@example.com",
+    "twitter": "@janesmith",
+    "linkedin": "janesmith",
+    "bsky": "janesmith.bsky.social",
+    "mastodon": "@janesmith@mastodon.social",
+    "last_contact": "2026-03-12",
+    "contact_frequency": 14,
+    "birthday": "1992-08-20",
+    "photo_path": null,
+    "created_at": "2026-03-12T12:00:00Z",
+    "updated_at": "2026-03-12T12:00:00Z",
+    "deleted_at": null,
+    "tags": [],
+    "attributes": [],
+    "notes_count": 0
+  },
+  "auto_linked_events": ["Tech Conference 2026"]
 }
+```
+
+The `auto_linked_events` field is only present when at least one event was linked. It contains the names of the linked events.
 ```
 
 ### POST /contacts/import
@@ -866,6 +872,7 @@ Get all events for the user.
     "user_id": 1,
     "name": "Tech Conference 2026",
     "event_date": "2026-06-15",
+    "end_date": "2026-06-17",
     "description": "Annual tech conference",
     "location": "Convention Center",
     "city": "San Francisco",
@@ -897,6 +904,7 @@ Get single event by ID.
     "user_id": 1,
     "name": "Tech Conference 2026",
     "event_date": "2026-06-15",
+    "end_date": "2026-06-17",
     "description": "Annual tech conference",
     "location": "Convention Center",
     "city": "San Francisco",
@@ -916,6 +924,7 @@ Create a new event.
 {
   "name": "Developer Meetup",
   "event_date": "2026-04-20",
+  "end_date": "2026-04-22",
   "description": "Monthly developer meetup",
   "location": "Coffee Shop",
   "city": "Portland",
@@ -931,6 +940,7 @@ Create a new event.
     "user_id": 1,
     "name": "Developer Meetup",
     "event_date": "2026-04-20",
+    "end_date": "2026-04-22",
     "description": "Monthly developer meetup",
     "location": "Coffee Shop",
     "city": "Portland",
@@ -949,7 +959,8 @@ Update an event.
 ```json
 {
   "name": "Developer Meetup (Rescheduled)",
-  "event_date": "2026-04-25"
+  "event_date": "2026-04-25",
+  "end_date": "2026-04-27"
 }
 ```
 
@@ -961,6 +972,7 @@ Update an event.
     "user_id": 1,
     "name": "Developer Meetup (Rescheduled)",
     "event_date": "2026-04-25",
+    "end_date": "2026-04-27",
     "description": "Monthly developer meetup",
     "location": "Coffee Shop",
     "city": "Portland",
@@ -1038,6 +1050,7 @@ Get all events for a contact.
     "user_id": 1,
     "name": "Tech Conference 2026",
     "event_date": "2026-06-15",
+    "end_date": "2026-06-17",
     "description": "Annual tech conference",
     "location": "Convention Center",
     "city": "San Francisco",
@@ -1216,7 +1229,8 @@ Get user settings.
     "smtp_port": 587,
     "smtp_user": "user@gmail.com",
     "smtp_password": "encrypted-password",
-    "smtp_from": "noreply@robodex.com"
+    "smtp_from": "noreply@robodex.com",
+    "auto_link_events": 1
   }
 }
 ```
@@ -1234,7 +1248,8 @@ Update user settings.
   "smtp_port": 587,
   "smtp_user": "newuser@gmail.com",
   "smtp_password": "newpassword",
-  "smtp_from": "notifications@robodex.com"
+  "smtp_from": "notifications@robodex.com",
+  "auto_link_events": 1
 }
 ```
 
@@ -1375,16 +1390,21 @@ Common HTTP status codes:
    - `/recycle-bin` → `[...]`
 
 2. **Single object endpoints** return objects directly (not wrapped):
-   - `/contacts/:id` → `{...}`
-   - POST `/contacts` → `{...}`
-   - PUT `/contacts/:id` → `{...}`
-   - POST `/backups` → `{...}`
-   - POST `/backups/upload` → `{...}`
+   - `/contacts/:id` -> `{...}`
+   - PUT `/contacts/:id` -> `{...}`
+   - POST `/backups` -> `{...}`
+   - POST `/backups/upload` -> `{...}`
 
-3. **List endpoints with metadata** return wrapped objects:
-   - `/contacts` → `{ contacts: [...], total: number }`
-   - `/contacts/search` → `{ results: [...], total: number }`
+3. **Wrapped object endpoints** return objects with a named key:
+   - POST `/contacts` -> `{ contact: {...}, auto_linked_events?: [...] }`
+   - GET `/events/:id` -> `{ event: {...} }`
+   - POST `/events` -> `{ event: {...} }`
+   - PUT `/events/:id` -> `{ event: {...} }`
 
-4. **All database fields use snake_case** (e.g., `user_id`, `created_at`, `photo_path`)
+4. **List endpoints with metadata** return wrapped objects:
+   - `/contacts` -> `{ contacts: [...], total: number }`
+   - `/contacts/search` -> `{ results: [...], total: number }`
 
-5. **Frontend accepts both camelCase and snake_case** for POST/PUT requests where applicable (e.g., settings endpoint)
+5. **All database fields use snake_case** (e.g., `user_id`, `created_at`, `photo_path`)
+
+6. **Frontend accepts both camelCase and snake_case** for POST/PUT requests where applicable (e.g., settings endpoint)

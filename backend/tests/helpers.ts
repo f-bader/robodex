@@ -131,7 +131,7 @@ export async function createContact(
     .post('/api/contacts')
     .send({ ...defaults, ...overrides })
     .expect(201);
-  return res.body;
+  return res.body.contact;
 }
 
 export async function createTag(

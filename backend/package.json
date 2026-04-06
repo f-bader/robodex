@@ -9,6 +9,7 @@
     "start": "node dist/index.js",
     "migrate": "node dist/migrations/migrate.js",
     "clean": "tsx src/scripts/clean-db.ts",
+    "seed": "tsx src/scripts/seed-db.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage"

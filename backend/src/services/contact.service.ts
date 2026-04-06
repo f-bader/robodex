@@ -76,6 +76,48 @@ export class ContactService {
   }
 
   /**
+   * Auto-link a newly created contact to events happening today.
+   * Returns array of event names that were linked, or empty array.
+   */
+  static autoLinkToEvents(userId: number, contactId: number): string[] {
+    const db = getDatabase();
+
+    // Check if auto_link_events is enabled
+    const settings = db.prepare('SELECT auto_link_events FROM settings WHERE user_id = ?').get(userId) as { auto_link_events: number } | undefined;
+    // Default to enabled if no settings row exists
+    if (settings && !settings.auto_link_events) {
+      return [];
+    }
+
+    const today = new Date().toISOString().split('T')[0];
+
+    // Find events where today falls within the event's date range
+    const matchingEvents = db.prepare(
+      `SELECT id, name FROM events
+       WHERE user_id = ?
+         AND event_date IS NOT NULL
+         AND (
+           (end_date IS NULL AND event_date = ?)
+           OR (end_date IS NOT NULL AND event_date <= ? AND end_date >= ?)
+         )`
+    ).all(userId, today, today, today) as { id: number; name: string }[];
+
+    if (matchingEvents.length === 0) return [];
+
+    const linkedNames: string[] = [];
+    const stmt = db.prepare('INSERT OR IGNORE INTO contact_events (event_id, contact_id, role) VALUES (?, ?, ?)');
+
+    for (const event of matchingEvents) {
+      const result = stmt.run(event.id, contactId, 'attendee');
+      if (result.changes > 0) {
+        linkedNames.push(event.name);
+      }
+    }
+
+    return linkedNames;
+  }
+
+  /**
    * Update contact
    */
   static updateContact(userId: number, contactId: number, data: any): boolean {

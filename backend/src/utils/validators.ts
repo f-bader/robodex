@@ -284,6 +284,10 @@ export const createEvent = [
     .optional({ values: 'null' })
     .isString()
     .isLength({ max: 30 }),
+  body('end_date')
+    .optional({ values: 'null' })
+    .isString()
+    .isLength({ max: 30 }),
   body('description')
     .optional({ values: 'null' })
     .isString()
@@ -309,6 +313,10 @@ export const updateEvent = [
     .trim()
     .isLength({ max: MAX_SHORT }),
   body('event_date')
+    .optional({ values: 'null' })
+    .isString()
+    .isLength({ max: 30 }),
+  body('end_date')
     .optional({ values: 'null' })
     .isString()
     .isLength({ max: 30 }),
@@ -449,4 +457,58 @@ export const updateSettings = [
     .optional()
     .isString()
     .isLength({ max: MAX_SHORT }),
+  body('autoLinkEvents')
+    .optional()
+    .isBoolean(),
+  body('auto_link_events')
+    .optional()
+    .isBoolean(),
+  body('llmProvider')
+    .optional({ values: 'null' })
+    .isString()
+    .isLength({ max: MAX_SHORT }),
+  body('llm_provider')
+    .optional({ values: 'null' })
+    .isString()
+    .isLength({ max: MAX_SHORT }),
+  body('llmApiKey')
+    .optional({ values: 'null' })
+    .isString()
+    .isLength({ max: MAX_SHORT }),
+  body('llm_api_key')
+    .optional({ values: 'null' })
+    .isString()
+    .isLength({ max: MAX_SHORT }),
+  body('llmModel')
+    .optional({ values: 'null' })
+    .isString()
+    .isLength({ max: MAX_SHORT }),
+  body('llm_model')
+    .optional({ values: 'null' })
+    .isString()
+    .isLength({ max: MAX_SHORT }),
+  body('llmBaseUrl')
+    .optional({ values: 'null' })
+    .isString()
+    .isLength({ max: MAX_MEDIUM }),
+  body('llm_base_url')
+    .optional({ values: 'null' })
+    .isString()
+    .isLength({ max: MAX_MEDIUM }),
+  body('llmKeyFactsPrompt')
+    .optional({ values: 'null' })
+    .isString()
+    .isLength({ max: MAX_LONG }),
+  body('llm_key_facts_prompt')
+    .optional({ values: 'null' })
+    .isString()
+    .isLength({ max: MAX_LONG }),
+  body('llmFunFactsPrompt')
+    .optional({ values: 'null' })
+    .isString()
+    .isLength({ max: MAX_LONG }),
+  body('llm_fun_facts_prompt')
+    .optional({ values: 'null' })
+    .isString()
+    .isLength({ max: MAX_LONG }),
 ];

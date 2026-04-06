@@ -1,6 +1,7 @@
 import apiClient from '../api-client';
 import type {
   DashboardResponse,
+  FunFactsResponse,
   RecycleBinItem,
   Settings,
   UpdateSettingsRequest,
@@ -11,6 +12,10 @@ import type {
 export const dashboardApi = {
   get: async (): Promise<DashboardResponse> => {
     const { data } = await apiClient.get('/dashboard');
+    return data;
+  },
+  generateFunFacts: async (): Promise<FunFactsResponse> => {
+    const { data } = await apiClient.post('/dashboard/fun-facts');
     return data;
   },
 };

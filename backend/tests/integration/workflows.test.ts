@@ -57,9 +57,9 @@ describe('Integration Workflows', () => {
           attribute_ids: [attrId],
         });
       expect(res.status).toBe(201);
-      contactId = res.body.id;
-      expect(res.body.tags.length).toBe(1);
-      expect(res.body.attributes.length).toBe(1);
+      contactId = res.body.contact.id;
+      expect(res.body.contact.tags.length).toBe(1);
+      expect(res.body.contact.attributes.length).toBe(1);
     });
 
     it('adds a note to the contact', async () => {

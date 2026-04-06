@@ -57,6 +57,20 @@ describe('Events API', () => {
       expect(res.body.event.country).toBe('USA');
     });
 
+    it('creates an event with end_date', async () => {
+      const res = await request(ctx.app)
+        .post('/api/events')
+        .send({
+          name: 'Multi-day Conference',
+          event_date: '2025-10-01',
+          end_date: '2025-10-03',
+        });
+      expect(res.status).toBe(201);
+      expect(res.body.event.name).toBe('Multi-day Conference');
+      expect(res.body.event.event_date).toBe('2025-10-01');
+      expect(res.body.event.end_date).toBe('2025-10-03');
+    });
+
     it('returns 400 when name is missing', async () => {
       const res = await request(ctx.app)
         .post('/api/events')
@@ -70,7 +84,7 @@ describe('Events API', () => {
     it('returns created events', async () => {
       const res = await request(ctx.app).get('/api/events');
       expect(res.status).toBe(200);
-      expect(res.body.length).toBe(2);
+      expect(res.body.length).toBe(3);
     });
 
     it('events include contacts array', async () => {
@@ -78,6 +92,13 @@ describe('Events API', () => {
       const event = res.body[0];
       expect(event).toHaveProperty('contacts');
       expect(Array.isArray(event.contacts)).toBe(true);
+    });
+
+    it('multi-day event has end_date in list response', async () => {
+      const res = await request(ctx.app).get('/api/events');
+      const multiDay = res.body.find((e: any) => e.name === 'Multi-day Conference');
+      expect(multiDay).toBeDefined();
+      expect(multiDay.end_date).toBe('2025-10-03');
     });
   });
 
@@ -110,6 +131,28 @@ describe('Events API', () => {
       expect(res.status).toBe(200);
       expect(res.body.event.name).toBe('Tech Conference 2025');
       expect(res.body.event.location).toBe('Main Hall');
+    });
+
+    it('updates end_date on an event', async () => {
+      const listRes = await request(ctx.app).get('/api/events');
+      const multiDay = listRes.body.find((e: any) => e.name === 'Multi-day Conference');
+
+      const res = await request(ctx.app)
+        .put(`/api/events/${multiDay.id}`)
+        .send({ end_date: '2025-10-05' });
+      expect(res.status).toBe(200);
+      expect(res.body.event.end_date).toBe('2025-10-05');
+    });
+
+    it('clears end_date by setting to null', async () => {
+      const listRes = await request(ctx.app).get('/api/events');
+      const multiDay = listRes.body.find((e: any) => e.name === 'Multi-day Conference');
+
+      const res = await request(ctx.app)
+        .put(`/api/events/${multiDay.id}`)
+        .send({ end_date: null });
+      expect(res.status).toBe(200);
+      expect(res.body.event.end_date).toBeNull();
     });
 
     it('returns 404 for non-existent event', async () => {

@@ -1,6 +1,7 @@
 import apiClient from '../api-client';
 import type {
   ContactWithRelations,
+  ContactResponse,
   CreateContactRequest,
   UpdateContactRequest,
   SearchContactsResponse,
@@ -27,8 +28,8 @@ export const contactApi = {
     return data;
   },
 
-  // Create contact
-  create: async (contact: CreateContactRequest): Promise<ContactWithRelations> => {
+  // Create contact (returns wrapped response with auto_linked_events)
+  create: async (contact: CreateContactRequest): Promise<ContactResponse> => {
     const { data } = await apiClient.post('/contacts', contact);
     return data;
   },

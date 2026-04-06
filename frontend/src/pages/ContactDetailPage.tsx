@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
-import { contactApi, noteApi, eventApi } from '@/lib/api';
+import { contactApi, noteApi, eventApi, summaryApi } from '@/lib/api';
 import { getPhotoUrl } from '@/lib/utils';
 import Layout from '@/components/Layout';
 import AppBar from '@/components/AppBar';
@@ -22,8 +22,9 @@ import {
   EditIcon, DeleteIcon, SaveIcon, PlusIcon,
   MailIcon, LinkIcon, NoteIcon, CakeIcon, ClockIcon,
   BuildingIcon, PersonIcon, EventIcon, PhotoIcon,
+  InsightsIcon, RefreshIcon, SparklesIcon,
 } from '@/components/ui/icons';
-import type { CreateContactRequest, UpdateContactRequest, EventWithRole } from '@robodex/shared';
+import type { CreateContactRequest, UpdateContactRequest, EventWithRole, ContactResponse } from '@robodex/shared';
 import { EVENT_ROLE_PRESETS } from '@robodex/shared';
 
 const CONTACT_FREQUENCY_PRESETS = [
@@ -98,6 +99,12 @@ export default function ContactDetailPage() {
     enabled: !isNew && showAddEvent,
   });
 
+  const { data: summaryData, isLoading: summaryLoading } = useQuery({
+    queryKey: ['summary', id],
+    queryFn: () => summaryApi.get(id!),
+    enabled: !isNew,
+  });
+
   // Compute available events (exclude already-linked ones)
   const linkedEventIds = new Set(contactEvents?.map((e: EventWithRole) => e.id) ?? []);
   const availableEvents = allEvents?.filter((e) => !linkedEventIds.has(e.id)) ?? [];
@@ -105,7 +112,8 @@ export default function ContactDetailPage() {
   // Mutations
   const createMutation = useMutation({
     mutationFn: (data: CreateContactRequest) => contactApi.create(data),
-    onSuccess: async (newContact) => {
+    onSuccess: async (response: ContactResponse) => {
+      const newContact = response.contact;
       if (photoFile) {
         try {
           await contactApi.uploadPhoto(String(newContact.id), photoFile);
@@ -116,7 +124,14 @@ export default function ContactDetailPage() {
         setPhotoPreview(null);
       }
       queryClient.invalidateQueries({ queryKey: ['contacts'] });
-      showSnackbar({ message: 'Contact created', type: 'success' });
+      if (response.auto_linked_events && response.auto_linked_events.length > 0) {
+        showSnackbar({
+          message: `Contact created. Added as attendee to: ${response.auto_linked_events.join(', ')}`,
+          type: 'success',
+        });
+      } else {
+        showSnackbar({ message: 'Contact created', type: 'success' });
+      }
       navigate(`/contacts/${newContact.id}`);
       setIsEditing(false);
     },
@@ -156,6 +171,7 @@ export default function ContactDetailPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['notes', id] });
       queryClient.invalidateQueries({ queryKey: ['contact', id] });
+      queryClient.invalidateQueries({ queryKey: ['summary', id] });
       setNewNote('');
       setNewNoteDate(new Date().toISOString().split('T')[0]);
       showSnackbar({ message: 'Note added', type: 'success' });
@@ -175,6 +191,7 @@ export default function ContactDetailPage() {
     mutationFn: (noteId: number) => noteApi.delete(id!, String(noteId)),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['notes', id] });
+      queryClient.invalidateQueries({ queryKey: ['summary', id] });
       setDeleteNoteId(null);
       showSnackbar({ message: 'Note deleted' });
     },
@@ -194,6 +211,21 @@ export default function ContactDetailPage() {
     },
     onError: () => {
       showSnackbar({ message: 'Failed to link to event', type: 'error' });
+    },
+  });
+
+  const generateSummaryMutation = useMutation({
+    mutationFn: () => summaryApi.generate(id!),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['summary', id] });
+      showSnackbar({ message: 'Key facts generated', type: 'success' });
+    },
+    onError: (err: unknown) => {
+      const message = err instanceof Error ? err.message : 'Failed to generate key facts';
+      // Try to extract error from axios response
+      const axiosErr = err as { response?: { data?: { error?: string } } };
+      const serverMessage = axiosErr?.response?.data?.error;
+      showSnackbar({ message: serverMessage || message, type: 'error' });
     },
   });
 
@@ -634,8 +666,88 @@ export default function ContactDetailPage() {
             )}
           </div>
 
-          {/* Right: Dates + Notes */}
+          {/* Right: Key Facts + Dates + Notes */}
           <div className="lg:col-span-2 space-y-4">
+            {/* Key Facts (AI Summary) */}
+            {!isNew && (
+              <Card variant="outlined" elevation={0}>
+                <CardHeader className="pb-1">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <InsightsIcon size={18} className="text-primary" />
+                      <CardTitle className="text-sm uppercase tracking-wide text-on-surface-variant font-medium">Key Facts</CardTitle>
+                    </div>
+                    {summaryData?.summary && (
+                      <button
+                        onClick={() => generateSummaryMutation.mutate()}
+                        disabled={generateSummaryMutation.isPending}
+                        className="flex items-center gap-1 text-xs text-primary hover:text-primary/80 transition-colors cursor-pointer disabled:opacity-38"
+                        title="Regenerate key facts"
+                      >
+                        <RefreshIcon size={14} className={generateSummaryMutation.isPending ? 'animate-spin' : ''} />
+                        {generateSummaryMutation.isPending ? 'Generating...' : 'Refresh'}
+                      </button>
+                    )}
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  {summaryLoading ? (
+                    <div className="flex items-center justify-center py-4">
+                      <div className="w-5 h-5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+                    </div>
+                  ) : summaryData?.summary ? (
+                    <div>
+                      <ul className="space-y-2">
+                        {summaryData.summary.map((fact, index) => (
+                          <li key={index} className="flex gap-2 text-sm text-on-surface">
+                            <SparklesIcon size={16} className="text-primary flex-shrink-0 mt-0.5" />
+                            <span>{fact}</span>
+                          </li>
+                        ))}
+                      </ul>
+                      {summaryData.stale && (
+                        <div className="mt-3 flex items-center gap-2 text-xs text-on-surface-variant bg-surface-container rounded-[var(--radius-sm)] px-3 py-2">
+                          <InsightsIcon size={14} className="text-primary flex-shrink-0" />
+                          <span>New notes available since last summary.</span>
+                          <button
+                            onClick={() => generateSummaryMutation.mutate()}
+                            disabled={generateSummaryMutation.isPending}
+                            className="text-primary hover:text-primary/80 font-medium cursor-pointer disabled:opacity-38"
+                          >
+                            {generateSummaryMutation.isPending ? 'Updating...' : 'Update'}
+                          </button>
+                        </div>
+                      )}
+                      {summaryData.updated_at && (
+                        <p className="text-[10px] text-on-surface-variant/60 mt-2 text-right">
+                          Generated {new Date(summaryData.updated_at).toLocaleDateString()} via {summaryData.llm_provider}/{summaryData.llm_model}
+                        </p>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="text-center py-4">
+                      <p className="text-sm text-on-surface-variant mb-3">
+                        {(summaryData?.current_notes_count ?? 0) > 0
+                          ? 'Generate AI-powered key facts from notes'
+                          : 'Add notes to enable AI key facts'}
+                      </p>
+                      {(summaryData?.current_notes_count ?? 0) > 0 && (
+                        <Button
+                          variant="tonal"
+                          size="sm"
+                          onClick={() => generateSummaryMutation.mutate()}
+                          disabled={generateSummaryMutation.isPending}
+                        >
+                          <InsightsIcon size={14} />
+                          {generateSummaryMutation.isPending ? 'Generating...' : 'Generate Key Facts'}
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            )}
+
             {/* Dates & Frequency */}
             <Card variant="outlined" elevation={0}>
               <CardHeader className="pb-1">

@@ -64,9 +64,15 @@ export class ContactController {
       // Strip photo_path -- it must only be set via the photo upload endpoint
       const { photo_path: _photo, ...createData } = req.body;
       const contactId = ContactService.createContact(req.user.userId, createData);
+      const autoLinkedEvents = ContactService.autoLinkToEvents(req.user.userId, contactId);
       const contact = ContactService.getContact(req.user.userId, contactId);
 
-      res.status(201).json(contact);
+      const response: { contact: typeof contact; auto_linked_events?: string[] } = { contact };
+      if (autoLinkedEvents.length > 0) {
+        response.auto_linked_events = autoLinkedEvents;
+      }
+
+      res.status(201).json(response);
     } catch (error) {
       logger.error('Create contact error:', error);
       res.status(500).json({ error: 'Failed to create contact' });

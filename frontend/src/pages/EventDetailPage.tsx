@@ -28,6 +28,7 @@ export default function EventDetailPage() {
   const [formData, setFormData] = useState<Partial<CreateEventRequest>>({
     name: '',
     event_date: '',
+    end_date: '',
     description: '',
     location: '',
     city: '',
@@ -60,6 +61,7 @@ export default function EventDetailPage() {
     setFormData({
       name: event.name,
       event_date: event.event_date || '',
+      end_date: event.end_date || '',
       description: event.description || '',
       location: event.location || '',
       city: event.city || '',
@@ -155,6 +157,7 @@ export default function EventDetailPage() {
     const data: CreateEventRequest = {
       name: formData.name!,
       event_date: formData.event_date || undefined,
+      end_date: formData.end_date || undefined,
       description: formData.description || undefined,
       location: formData.location || undefined,
       city: formData.city || undefined,
@@ -226,14 +229,18 @@ export default function EventDetailPage() {
     });
   };
 
-  const formatDate = (date?: string) => {
-    if (!date) return 'No date set';
-    return new Date(date).toLocaleDateString('en-US', {
+  const formatDate = (startDate?: string, endDate?: string) => {
+    if (!startDate) return 'No date set';
+    const opts: Intl.DateTimeFormatOptions = {
       weekday: 'long',
       month: 'long',
       day: 'numeric',
       year: 'numeric',
-    });
+    };
+    const start = new Date(startDate).toLocaleDateString('en-US', opts);
+    if (!endDate || endDate === startDate) return start;
+    const end = new Date(endDate).toLocaleDateString('en-US', opts);
+    return `${start} - ${end}`;
   };
 
   const getLocationLine = (e: { location?: string; city?: string; country?: string }) => {
@@ -275,6 +282,7 @@ export default function EventDetailPage() {
                         setFormData({
                           name: event.name,
                           event_date: event.event_date || '',
+                          end_date: event.end_date || '',
                           description: event.description || '',
                           location: event.location || '',
                           city: event.city || '',
@@ -320,7 +328,7 @@ export default function EventDetailPage() {
                 <div className="flex-1 min-w-0">
                   <h1 className="text-xl font-medium text-on-surface">{event.name}</h1>
                   <p className="text-sm text-on-surface-variant mt-1">
-                    {formatDate(event.event_date)}
+                    {formatDate(event.event_date, event.end_date)}
                   </p>
                   {getLocationLine(event) && (
                     <div className="flex items-center gap-1.5 mt-2 text-sm text-on-surface-variant">
@@ -356,11 +364,20 @@ export default function EventDetailPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <TextField
-                  label="Event Date"
+                  label="Start Date"
                   type="date"
                   value={formData.event_date || ''}
                   onChange={(e) => setFormData({ ...formData, event_date: (e.target as HTMLInputElement).value })}
                 />
+                <TextField
+                  label="End Date"
+                  type="date"
+                  value={formData.end_date || ''}
+                  onChange={(e) => setFormData({ ...formData, end_date: (e.target as HTMLInputElement).value })}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <TextField
                   label="Location"
                   value={formData.location || ''}

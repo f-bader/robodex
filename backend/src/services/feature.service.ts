@@ -1,4 +1,7 @@
 import { getDatabase } from '../models/database';
+import { LLMService } from './llm.service';
+import type { LLMConfig } from './llm.service';
+import logger from '../utils/logger';
 
 export class EventService {
   static getEvents(userId: number) {
@@ -44,13 +47,14 @@ export class EventService {
     const db = getDatabase();
     const result = db
       .prepare(
-        `INSERT INTO events (user_id, name, event_date, description, location, city, country)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO events (user_id, name, event_date, end_date, description, location, city, country)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         userId,
         data.name,
         data.event_date || null,
+        data.end_date || null,
         data.description || null,
         data.location || null,
         data.city || null,
@@ -71,6 +75,10 @@ export class EventService {
     if (data.event_date !== undefined) {
       fields.push('event_date = ?');
       values.push(data.event_date);
+    }
+    if (data.end_date !== undefined) {
+      fields.push('end_date = ?');
+      values.push(data.end_date);
     }
     if (data.description !== undefined) {
       fields.push('description = ?');
@@ -248,6 +256,132 @@ export class DashboardService {
          LIMIT ?`
       )
       .all(userId, limit);
+  }
+
+  static async generateFunFacts(userId: number): Promise<{
+    facts: string[];
+    llm_provider: string;
+    llm_model: string;
+    generated_at: string;
+  }> {
+    const db = getDatabase();
+
+    // Get LLM config from settings
+    const settings = db.prepare(
+      'SELECT llm_provider, llm_api_key, llm_model, llm_base_url, llm_fun_facts_prompt FROM settings WHERE user_id = ?'
+    ).get(userId) as {
+      llm_provider?: string;
+      llm_api_key?: string;
+      llm_model?: string;
+      llm_base_url?: string;
+      llm_fun_facts_prompt?: string;
+    } | undefined;
+
+    if (!settings?.llm_provider) {
+      throw new Error('LLM provider not configured. Please configure AI settings first.');
+    }
+
+    const llmConfig: LLMConfig = {
+      provider: settings.llm_provider,
+      apiKey: settings.llm_api_key || '',
+      model: settings.llm_model || LLMService.getDefaultModel(settings.llm_provider),
+      baseUrl: settings.llm_base_url || undefined,
+    };
+
+    if (!LLMService.validateConfig(llmConfig)) {
+      throw new Error('LLM configuration is incomplete. Please check AI settings.');
+    }
+
+    // Gather aggregate CRM data
+    const stats = DashboardService.getStats(userId);
+
+    const topTags = db.prepare(
+      `SELECT t.name, COUNT(ct.contact_id) as usage_count
+       FROM tags t
+       LEFT JOIN contact_tags ct ON ct.tag_id = t.id
+       WHERE t.user_id = ?
+       GROUP BY t.id
+       ORDER BY usage_count DESC
+       LIMIT 10`
+    ).all(userId) as { name: string; usage_count: number }[];
+
+    const topCompanies = db.prepare(
+      `SELECT company, COUNT(*) as count
+       FROM contacts
+       WHERE user_id = ? AND deleted_at IS NULL AND company IS NOT NULL AND company != ''
+       GROUP BY company
+       ORDER BY count DESC
+       LIMIT 5`
+    ).all(userId) as { company: string; count: number }[];
+
+    const recentEvents = db.prepare(
+      `SELECT e.name, e.event_date,
+              (SELECT COUNT(*) FROM contact_events ce WHERE ce.event_id = e.id) as participant_count
+       FROM events e
+       WHERE e.user_id = ?
+       ORDER BY e.event_date DESC NULLS LAST
+       LIMIT 5`
+    ).all(userId) as { name: string; event_date: string; participant_count: number }[];
+
+    const contactsWithBirthday = (db.prepare(
+      'SELECT COUNT(*) as count FROM contacts WHERE user_id = ? AND deleted_at IS NULL AND birthday IS NOT NULL'
+    ).get(userId) as { count: number }).count;
+
+    const totalAttributes = (db.prepare(
+      'SELECT COUNT(*) as count FROM personal_attributes WHERE user_id = ?'
+    ).get(userId) as { count: number }).count;
+
+    // Build context string
+    const dataContext = [
+      `CRM Stats: ${stats.total_contacts} contacts, ${stats.total_events} events, ${stats.total_tags} tags, ${stats.total_notes} notes, ${totalAttributes} attributes.`,
+      `${stats.contacts_added_this_month} contacts added this month.`,
+      `${contactsWithBirthday} contacts have birthdays on file.`,
+      topTags.length > 0 ? `Top tags: ${topTags.map(t => `${t.name} (${t.usage_count})`).join(', ')}.` : '',
+      topCompanies.length > 0 ? `Top companies: ${topCompanies.map(c => `${c.company} (${c.count})`).join(', ')}.` : '',
+      recentEvents.length > 0 ? `Recent events: ${recentEvents.map(e => `${e.name} (${e.participant_count} participants)`).join(', ')}.` : '',
+    ].filter(Boolean).join('\n');
+
+    const systemPrompt = settings.llm_fun_facts_prompt || `You are a personal CRM assistant. Analyze the user's CRM data and generate 3-5 fun, witty, and insightful observations about their network. These should be entertaining yet informative.
+
+Rules:
+- Return ONLY a JSON array of strings
+- Each observation should be 1-2 sentences
+- Be creative, witty, and slightly humorous
+- Focus on interesting patterns, trends, or notable facts
+- Do NOT include any text outside the JSON array
+- The response must be valid JSON`;
+
+    const userPrompt = `Here is my CRM data:\n\n${dataContext}\n\nGenerate fun and insightful observations about my network as a JSON array of strings.`;
+
+    const response = await LLMService.chatCompletion(llmConfig, [
+      { role: 'system', content: systemPrompt },
+      { role: 'user', content: userPrompt },
+    ]);
+
+    // Parse the response
+    let facts: string[];
+    try {
+      let jsonStr = response.content.trim();
+      const jsonMatch = jsonStr.match(/\[[\s\S]*\]/);
+      if (jsonMatch) {
+        jsonStr = jsonMatch[0];
+      }
+      facts = JSON.parse(jsonStr);
+      if (!Array.isArray(facts) || facts.length === 0) {
+        throw new Error('Invalid response format');
+      }
+      facts = facts.filter(f => typeof f === 'string' && f.trim().length > 0);
+    } catch (parseError) {
+      logger.error('Failed to parse fun facts response:', response.content);
+      throw new Error('Failed to parse AI response');
+    }
+
+    return {
+      facts,
+      llm_provider: llmConfig.provider,
+      llm_model: llmConfig.model,
+      generated_at: new Date().toISOString(),
+    };
   }
 }
 

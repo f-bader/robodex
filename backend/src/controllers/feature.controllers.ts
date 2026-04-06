@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { TagService, AttributeService, NoteService } from '../services/common.service';
 import { EventService, DashboardService, RecycleBinService } from '../services/feature.service';
+import { SummaryService } from '../services/summary.service';
 import { parseId } from '../utils/validation';
 import logger from '../utils/logger';
 
@@ -192,6 +193,12 @@ export class NoteController {
       if (!req.body.content) return res.status(400).json({ error: 'Content is required' });
       const noteId = NoteService.createNote(req.user.userId, contactId, req.body.content, req.body.note_date);
       if (noteId === null) return res.status(404).json({ error: 'Contact not found' });
+
+      // Fire-and-forget: check if auto-summarization should trigger
+      SummaryService.checkAndAutoSummarize(req.user.userId, contactId).catch((err) => {
+        logger.error('Auto-summarize check failed:', err);
+      });
+
       res.status(201).json({ id: noteId });
     } catch (error) {
       logger.error('Create note error:', error);
@@ -382,6 +389,69 @@ export class DashboardController {
     } catch (error) {
       logger.error('Get dashboard error:', error);
       res.status(500).json({ error: 'Failed to get dashboard data' });
+    }
+  }
+
+  static async getFunFacts(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const result = await DashboardService.generateFunFacts(req.user.userId);
+      res.json(result);
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Failed to generate fun facts';
+      if (error instanceof Error && (
+        message.includes('not configured') ||
+        message.includes('incomplete') ||
+        message.includes('parse')
+      )) {
+        return res.status(400).json({ error: message });
+      }
+      logger.error('Generate fun facts error:', error);
+      res.status(500).json({ error: 'Failed to generate fun facts' });
+    }
+  }
+}
+
+// Summary Controller
+export class SummaryController {
+  static async getSummary(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const contactId = parseId(req.params.id);
+      if (!contactId) return res.status(400).json({ error: 'Invalid contact ID' });
+
+      const result = SummaryService.getSummary(req.user.userId, contactId);
+      if (result === null) return res.status(404).json({ error: 'Contact not found' });
+
+      res.json(result);
+    } catch (error) {
+      logger.error('Get summary error:', error);
+      res.status(500).json({ error: 'Failed to get summary' });
+    }
+  }
+
+  static async generateSummary(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const contactId = parseId(req.params.id);
+      if (!contactId) return res.status(400).json({ error: 'Invalid contact ID' });
+
+      const result = await SummaryService.generateSummary(req.user.userId, contactId);
+      res.json(result);
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Failed to generate summary';
+      // Return user-facing errors for known issues (config, no notes, parse)
+      if (error instanceof Error && (
+        message.includes('not configured') ||
+        message.includes('incomplete') ||
+        message.includes('No notes') ||
+        message.includes('not found') ||
+        message.includes('parse')
+      )) {
+        return res.status(400).json({ error: message });
+      }
+      logger.error('Generate summary error:', error);
+      res.status(500).json({ error: 'Failed to generate summary' });
     }
   }
 }

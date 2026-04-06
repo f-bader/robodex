@@ -133,6 +133,7 @@ export interface UpdateContactRequest extends Partial<CreateContactRequest> {
 
 export interface ContactResponse {
   contact: ContactWithRelations;
+  auto_linked_events?: string[];
 }
 
 export interface ContactListResponse {
@@ -180,6 +181,7 @@ export interface UpdateNoteRequest {
 export interface CreateEventRequest {
   name: string;
   event_date?: string;
+  end_date?: string;
   description?: string;
   location?: string;
   city?: string;
@@ -231,6 +233,40 @@ export interface UpdateSettingsRequest {
   emailEnabled?: boolean;
   dailyReminderTime?: string;
   timezone?: string;
+  autoLinkEvents?: boolean;
+  llmProvider?: string;
+  llmApiKey?: string;
+  llmModel?: string;
+  llmBaseUrl?: string;
+  llmKeyFactsPrompt?: string;
+  llmFunFactsPrompt?: string;
+}
+
+// Contact Summaries
+export interface ContactSummaryResponse {
+  summary: string[] | null;
+  stale: boolean;
+  notes_count_at_summary: number;
+  current_notes_count: number;
+  llm_provider?: string;
+  llm_model?: string;
+  updated_at?: string;
+}
+
+export interface GenerateSummaryResponse {
+  summary: string[];
+  notes_count_at_summary: number;
+  llm_provider: string;
+  llm_model: string;
+  updated_at: string;
+}
+
+// Fun Facts (AI-generated insights)
+export interface FunFactsResponse {
+  facts: string[];
+  llm_provider: string;
+  llm_model: string;
+  generated_at: string;
 }
 
 // Import

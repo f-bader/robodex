@@ -1,0 +1,27 @@
+services:
+  robodex:
+    build: .
+    container_name: robodex
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env
+    environment:
+      - NODE_ENV=production
+      - DATABASE_PATH=/app/data/robodex.db
+    volumes:
+      - robodex-data:/app/data
+      - robodex-uploads:/app/uploads
+      - robodex-backups:/app/backups
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/health').then(r => { if (!r.ok) process.exit(1) })"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+
+volumes:
+  robodex-data:
+  robodex-uploads:
+  robodex-backups:

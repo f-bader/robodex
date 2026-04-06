@@ -10,6 +10,8 @@ import type {
   CreateEventRequest,
   UpdateEventRequest,
   LinkContactToEventRequest,
+  ContactSummaryResponse,
+  GenerateSummaryResponse,
 } from '@robodex/shared';
 
 // Tags API
@@ -134,6 +136,19 @@ export const eventApi = {
 
   getContactEvents: async (contactId: string): Promise<EventWithRole[]> => {
     const { data } = await apiClient.get(`/contacts/${contactId}/events`);
+    return data;
+  },
+};
+
+// Summary API
+export const summaryApi = {
+  get: async (contactId: string): Promise<ContactSummaryResponse> => {
+    const { data } = await apiClient.get(`/contacts/${contactId}/summary`);
+    return data;
+  },
+
+  generate: async (contactId: string): Promise<GenerateSummaryResponse> => {
+    const { data } = await apiClient.post(`/contacts/${contactId}/summary`);
     return data;
   },
 };

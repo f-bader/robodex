@@ -1,0 +1,33 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+*.tsbuildinfo
+
+# Data (mounted as volumes)
+data/
+uploads/
+backups/
+
+# Environment files
+.env
+backend/.env
+
+# Git
+.git/
+.gitignore
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# CI / config
+.github/
+e2e/
+*.md
+LICENSE
