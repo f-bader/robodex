@@ -14,6 +14,7 @@ import type {
 import { getDatabase } from '../models/database';
 import config from '../config';
 import { getClientIP, hashIP, hashToken } from '../utils/ip';
+import { generateRecoveryPhrase } from '../utils/recovery-phrase';
 import logger from '../utils/logger';
 
 const RP_NAME = 'Robodex';
@@ -69,18 +70,20 @@ export class AuthService {
   }
 
   /**
-   * Create initial user with password
+   * Create initial user with auto-generated recovery phrase.
+   * Returns the user ID and the plaintext recovery phrase (shown once to user).
    */
-  static async createUser(username: string, password: string): Promise<number> {
+  static async createUser(username: string): Promise<{ userId: number; recoveryPhrase: string }> {
     const db = getDatabase();
-    const passwordHash = await bcrypt.hash(password, 12);
+    const recoveryPhrase = generateRecoveryPhrase();
+    const recoveryPhraseHash = await bcrypt.hash(recoveryPhrase, 12);
 
     const result = db
       .prepare(
-        `INSERT INTO users (username, password_hash, password_disabled) 
-         VALUES (?, ?, 0)`
+        `INSERT INTO users (username, recovery_phrase_hash) 
+         VALUES (?, ?)`
       )
-      .run(username, passwordHash);
+      .run(username, recoveryPhraseHash);
 
     // Create default settings
     db.prepare(
@@ -88,7 +91,53 @@ export class AuthService {
     ).run(result.lastInsertRowid);
 
     logger.info(`User created: ${username} (ID: ${result.lastInsertRowid})`);
-    return result.lastInsertRowid as number;
+    return {
+      userId: result.lastInsertRowid as number,
+      recoveryPhrase,
+    };
+  }
+
+  /**
+   * Verify a recovery phrase against the stored hash.
+   * Returns user info on success, throws on failure.
+   */
+  static async verifyRecoveryPhrase(phrase: string): Promise<{ userId: number; username: string }> {
+    const db = getDatabase();
+    const user = db.prepare(
+      'SELECT id, username, recovery_phrase_hash FROM users LIMIT 1'
+    ).get() as { id: number; username: string; recovery_phrase_hash: string } | undefined;
+
+    if (!user || !user.recovery_phrase_hash) {
+      throw new Error('No user found');
+    }
+
+    const valid = await bcrypt.compare(phrase.trim().toLowerCase(), user.recovery_phrase_hash);
+    if (!valid) {
+      throw new Error('Invalid recovery phrase');
+    }
+
+    return { userId: user.id, username: user.username };
+  }
+
+  /**
+   * Regenerate recovery phrase for an existing user.
+   * Returns the new plaintext recovery phrase (shown once to user).
+   */
+  static async regenerateRecoveryPhrase(userId: number): Promise<string> {
+    const db = getDatabase();
+    const recoveryPhrase = generateRecoveryPhrase();
+    const recoveryPhraseHash = await bcrypt.hash(recoveryPhrase, 12);
+
+    const result = db
+      .prepare('UPDATE users SET recovery_phrase_hash = ? WHERE id = ?')
+      .run(recoveryPhraseHash, userId);
+
+    if (result.changes === 0) {
+      throw new Error('User not found');
+    }
+
+    logger.info(`Recovery phrase regenerated for user ${userId}`);
+    return recoveryPhrase;
   }
 
   /**
@@ -184,9 +233,6 @@ export class AuthService {
         registeredCredential.counter,
         deviceName || null
       );
-
-    // Disable password auth after first passkey
-    db.prepare('UPDATE users SET password_disabled = 1 WHERE id = ?').run(userId);
 
     logger.info(`Passkey registered for user ${userId}`);
     return result.lastInsertRowid as number;

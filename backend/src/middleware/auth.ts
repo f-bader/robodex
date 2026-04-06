@@ -30,7 +30,7 @@ function ensureDevUser(): number {
 
   if (!user) {
     const result = db.prepare(
-      `INSERT INTO users (username, password_hash, password_disabled) VALUES ('user', '', 1)`
+      `INSERT INTO users (username, recovery_phrase_hash) VALUES ('user', '')`
     ).run();
     const userId = result.lastInsertRowid as number;
 

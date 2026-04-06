@@ -7,12 +7,13 @@ import { authApi } from '@/lib/api';
 import { useAuth } from '@/contexts/AuthContext';
 import { KeyIcon, MailIcon, ShieldIcon } from '@/components/ui/icons';
 
-type SetupStep = 'password' | 'passkey' | 'email';
+type SetupStep = 'recovery' | 'passkey' | 'email';
 
 export default function SetupPage() {
-  const [currentStep, setCurrentStep] = useState<SetupStep>('password');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
+  const [currentStep, setCurrentStep] = useState<SetupStep>('recovery');
+  const [recoveryPhrase, setRecoveryPhrase] = useState('');
+  const [saved, setSaved] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [userId, setUserId] = useState<number | null>(null);
   const [passkeyName, setPasskeyName] = useState('');
   const [loading, setLoading] = useState(false);
@@ -30,32 +31,35 @@ export default function SetupPage() {
     emailEnabled: false,
   });
 
-  const handlePasswordSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleGeneratePhrase = async () => {
     setError('');
-
-    if (password.length < 12) {
-      setError('Password must be at least 12 characters');
-      return;
-    }
-
-    if (password !== confirmPassword) {
-      setError('Passwords do not match');
-      return;
-    }
-
     setLoading(true);
+
     try {
-      const response = await authApi.setupPassword(password);
+      const response = await authApi.setupRecoveryPhrase();
+      setRecoveryPhrase(response.recovery_phrase);
       setUserId(response.user_id);
       login();
-      setCurrentStep('passkey');
     } catch (err: unknown) {
       const error = err as { response?: { data?: { error?: string } } };
-      setError(error.response?.data?.error || 'Failed to set password');
+      setError(error.response?.data?.error || 'Failed to generate recovery phrase');
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(recoveryPhrase);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Fallback: select the text for manual copy
+    }
+  };
+
+  const handleRecoveryContinue = () => {
+    setCurrentStep('passkey');
   };
 
   const handlePasskeySubmit = async (e: React.FormEvent) => {
@@ -98,33 +102,23 @@ export default function SetupPage() {
     }
   };
 
-  const handleSkipEmail = async () => {
-    setError('');
-    setLoading(true);
-
-    try {
-      navigate('/');
-    } catch (err: unknown) {
-      const error = err as { response?: { data?: { error?: string } } };
-      setError(error.response?.data?.error || 'Failed to complete setup');
-    } finally {
-      setLoading(false);
-    }
+  const handleSkipEmail = () => {
+    navigate('/');
   };
 
-  const stepNum = currentStep === 'password' ? 1 : currentStep === 'passkey' ? 2 : 3;
+  const stepNum = currentStep === 'recovery' ? 1 : currentStep === 'passkey' ? 2 : 3;
 
   return (
     <div className="flex items-center justify-center min-h-screen bg-surface px-4">
       <Card variant="elevated" elevation={2} className="w-full max-w-md">
-        {currentStep === 'password' && (
+        {currentStep === 'recovery' && (
           <>
             <CardHeader className="text-center pb-2">
               <div className="mx-auto w-16 h-16 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center mb-4">
                 <ShieldIcon size={28} />
               </div>
               <CardTitle className="text-2xl">Welcome to Robodex</CardTitle>
-              <CardDescription>Step {stepNum} of 3: Create a master password</CardDescription>
+              <CardDescription>Step {stepNum} of 3: Save your recovery phrase</CardDescription>
               {/* Progress indicator */}
               <div className="flex gap-2 justify-center mt-4">
                 {[1, 2, 3].map((s) => (
@@ -138,32 +132,80 @@ export default function SetupPage() {
               </div>
             </CardHeader>
             <CardContent>
-              <form onSubmit={handlePasswordSubmit} className="space-y-4">
-                <TextField
-                  label="Password"
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword((e.target as HTMLInputElement).value)}
-                  placeholder="Enter password (min 12 characters)"
-                  required
-                />
-                <TextField
-                  label="Confirm Password"
-                  type="password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword((e.target as HTMLInputElement).value)}
-                  placeholder="Confirm password"
-                  required
-                />
-                {error && (
-                  <div className="p-3 rounded-[var(--radius-sm)] bg-error-container">
-                    <p className="text-sm text-on-error-container">{error}</p>
-                  </div>
+              <div className="space-y-4">
+                {!recoveryPhrase ? (
+                  <>
+                    <p className="text-sm text-on-surface-variant">
+                      A recovery phrase will be generated that lets you regain access to your
+                      account if you lose your passkey. You must save it in a safe place.
+                    </p>
+                    {error && (
+                      <div className="p-3 rounded-[var(--radius-sm)] bg-error-container">
+                        <p className="text-sm text-on-error-container">{error}</p>
+                      </div>
+                    )}
+                    <Button
+                      onClick={handleGeneratePhrase}
+                      className="w-full"
+                      disabled={loading}
+                      size="lg"
+                    >
+                      {loading ? 'Generating...' : 'Generate Recovery Phrase'}
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-sm text-on-surface-variant">
+                      Write down or copy this recovery phrase and store it somewhere safe.
+                      It will not be shown again.
+                    </p>
+
+                    {/* Recovery phrase display */}
+                    <div className="relative p-4 rounded-[var(--radius-md)] bg-surface-container border border-outline-variant">
+                      <p className="font-mono text-lg text-on-surface text-center leading-relaxed select-all">
+                        {recoveryPhrase}
+                      </p>
+                    </div>
+
+                    <Button
+                      variant="tonal"
+                      onClick={handleCopy}
+                      className="w-full"
+                      size="sm"
+                    >
+                      {copied ? 'Copied!' : 'Copy to Clipboard'}
+                    </Button>
+
+                    {/* Confirmation checkbox */}
+                    <label className="flex items-start gap-3 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={saved}
+                        onChange={(e) => setSaved(e.target.checked)}
+                        className="mt-0.5 w-5 h-5 rounded border-outline accent-primary cursor-pointer"
+                      />
+                      <span className="text-sm text-on-surface">
+                        I have saved my recovery phrase in a safe place
+                      </span>
+                    </label>
+
+                    {error && (
+                      <div className="p-3 rounded-[var(--radius-sm)] bg-error-container">
+                        <p className="text-sm text-on-error-container">{error}</p>
+                      </div>
+                    )}
+
+                    <Button
+                      onClick={handleRecoveryContinue}
+                      className="w-full"
+                      disabled={!saved}
+                      size="lg"
+                    >
+                      Continue
+                    </Button>
+                  </>
                 )}
-                <Button type="submit" className="w-full" disabled={loading} size="lg">
-                  {loading ? 'Setting up...' : 'Continue'}
-                </Button>
-              </form>
+              </div>
             </CardContent>
           </>
         )}
@@ -321,7 +363,7 @@ export default function SetupPage() {
                 </div>
               </form>
             </CardContent>
-          </>
+          </> 
         )}
       </Card>
     </div>

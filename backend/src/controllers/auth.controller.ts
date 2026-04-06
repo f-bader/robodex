@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { AuthService } from '../services/auth.service';
 import { parseId } from '../utils/validation';
+import { authLimiter } from '../middleware/rate-limit';
 import logger from '../utils/logger';
 
 export class AuthController {
@@ -22,27 +23,17 @@ export class AuthController {
   }
 
   /**
-   * Step 1: Create initial password
+   * Step 1: Generate recovery phrase and create user
    */
-  static async setupPassword(req: Request, res: Response) {
+  static async setupRecoveryPhrase(req: Request, res: Response) {
     try {
-      const { password } = req.body;
-
-      if (!password) {
-        return res.status(400).json({ error: 'Password required' });
-      }
-
-      if (typeof password !== 'string' || password.length < 12) {
-        return res.status(400).json({ error: 'Password must be at least 12 characters' });
-      }
-
       if (AuthService.hasUser()) {
         return res.status(400).json({ error: 'User already exists' });
       }
 
       // Single-user app - use default username
       const username = 'user';
-      const userId = await AuthService.createUser(username, password);
+      const { userId, recoveryPhrase } = await AuthService.createUser(username);
 
       // Create session and generate token for the setup process
       const token = await AuthService.createSession(userId, req);
@@ -58,9 +49,10 @@ export class AuthController {
       res.json({
         success: true,
         user_id: userId,
+        recovery_phrase: recoveryPhrase,
       });
     } catch (error) {
-      logger.error('Setup password error:', error);
+      logger.error('Setup recovery phrase error:', error);
       res.status(500).json({ error: 'Failed to create user' });
     }
   }
@@ -111,6 +103,9 @@ export class AuthController {
         credential,
         device_name
       );
+
+      // Setup complete -- reset rate limiter so the fresh session starts clean
+      authLimiter.resetKey(req.ip || 'unknown');
 
       res.json({
         success: true,
@@ -194,6 +189,61 @@ export class AuthController {
     } catch (error: any) {
       logger.error('Verify login error:', error);
       res.status(401).json({ error: 'Authentication failed' });
+    }
+  }
+
+  /**
+   * Recovery: Verify recovery phrase and create session
+   */
+  static async verifyRecovery(req: Request, res: Response) {
+    try {
+      const { recovery_phrase } = req.body;
+
+      if (!recovery_phrase) {
+        return res.status(400).json({ error: 'Recovery phrase required' });
+      }
+
+      const { userId, username } = await AuthService.verifyRecoveryPhrase(recovery_phrase);
+
+      // Create full session
+      const token = await AuthService.createSession(userId, req);
+
+      // Set HTTP-only cookie
+      res.cookie('token', token, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'strict',
+        maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+      });
+
+      res.json({
+        success: true,
+        user_id: userId,
+      });
+    } catch (error: any) {
+      logger.error('Recovery verification error:', error);
+      res.status(401).json({ error: 'Invalid recovery phrase' });
+    }
+  }
+
+  /**
+   * Regenerate recovery phrase (authenticated)
+   */
+  static async regenerateRecoveryPhrase(req: Request, res: Response) {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: 'Not authenticated' });
+      }
+
+      const recoveryPhrase = await AuthService.regenerateRecoveryPhrase(req.user.userId);
+
+      res.json({
+        success: true,
+        recovery_phrase: recoveryPhrase,
+      });
+    } catch (error) {
+      logger.error('Regenerate recovery phrase error:', error);
+      res.status(500).json({ error: 'Failed to regenerate recovery phrase' });
     }
   }
 

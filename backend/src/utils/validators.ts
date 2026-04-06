@@ -348,13 +348,6 @@ export const updateContactRole = [
 
 // ---- Auth routes ----
 
-export const setupPassword = [
-  body('password')
-    .isString().withMessage('Password required')
-    .isLength({ min: 12 }).withMessage('Password must be at least 12 characters')
-    .isLength({ max: 1000 }).withMessage('Password too long'),
-];
-
 export const setupPasskeyOptions = [
   body('user_id')
     .notEmpty().withMessage('User ID required'),
@@ -379,6 +372,13 @@ export const setupEmail = [
 export const loginVerify = [
   body('credential')
     .notEmpty().withMessage('Credential required'),
+];
+
+export const recoveryVerify = [
+  body('recovery_phrase')
+    .isString().withMessage('Recovery phrase required')
+    .notEmpty().withMessage('Recovery phrase required')
+    .isLength({ max: 200 }).withMessage('Recovery phrase too long'),
 ];
 
 export const addPasskey = [

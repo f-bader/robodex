@@ -2,8 +2,9 @@ import apiClient from '../api-client';
 import { startRegistration, startAuthentication } from '@simplewebauthn/browser';
 import type {
   SetupStatusResponse,
-  SetupPasswordRequest,
-  SetupPasswordResponse,
+  SetupRecoveryPhraseResponse,
+  RecoveryVerifyResponse,
+  RegenerateRecoveryPhraseResponse,
   LoginResponse,
   Passkey,
   SessionListItem,
@@ -17,11 +18,9 @@ export const authApi = {
     return data;
   },
 
-  // Step 1: Create password
-  setupPassword: async (password: string): Promise<SetupPasswordResponse> => {
-    const { data } = await apiClient.post<SetupPasswordResponse>('/auth/setup/password', {
-      password,
-    } as SetupPasswordRequest);
+  // Step 1: Generate recovery phrase and create user
+  setupRecoveryPhrase: async (): Promise<SetupRecoveryPhraseResponse> => {
+    const { data } = await apiClient.post<SetupRecoveryPhraseResponse>('/auth/setup/recovery-phrase');
     return data;
   },
 
@@ -60,6 +59,20 @@ export const authApi = {
     // Complete authentication
     const { data: response } = await apiClient.post<LoginResponse>('/auth/login/passkey/verify', { credential });
     return response;
+  },
+
+  // Recovery phrase verification
+  verifyRecoveryPhrase: async (phrase: string): Promise<RecoveryVerifyResponse> => {
+    const { data } = await apiClient.post<RecoveryVerifyResponse>('/auth/recovery/verify', {
+      recovery_phrase: phrase,
+    });
+    return data;
+  },
+
+  // Regenerate recovery phrase (authenticated)
+  regenerateRecoveryPhrase: async (): Promise<RegenerateRecoveryPhraseResponse> => {
+    const { data } = await apiClient.post<RegenerateRecoveryPhraseResponse>('/auth/recovery-phrase/regenerate');
+    return data;
   },
 
   // Logout

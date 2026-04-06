@@ -18,24 +18,18 @@ Check if setup is complete.
 }
 ```
 
-### POST /auth/setup/password
-Create initial password during setup.
-
-**Request:**
-```json
-{
-  "password": "securepassword123"
-}
-```
+### POST /auth/setup/recovery-phrase
+Generate a recovery phrase and create the user during initial setup. No request body needed.
 
 **Response:**
 ```json
 {
   "success": true,
   "user_id": 1,
-  "token": "jwt-token-here"
+  "recovery_phrase": "apple brave cloud delta echo flame"
 }
 ```
+Token is set via httpOnly cookie.
 
 ### POST /auth/setup/passkey/options
 Generate passkey registration options during setup.
@@ -95,6 +89,39 @@ Configure email settings during setup (optional).
 ```json
 {
   "success": true
+}
+```
+
+### POST /auth/recovery/verify
+Verify a recovery phrase to gain access when passkeys are unavailable.
+
+**Request:**
+```json
+{
+  "recovery_phrase": "apple brave cloud delta echo flame"
+}
+```
+
+**Response:**
+```json
+{
+  "success": true,
+  "user": {
+    "id": 1,
+    "username": "user"
+  }
+}
+```
+Token is set via httpOnly cookie.
+
+### POST /auth/recovery-phrase/regenerate
+Regenerate the recovery phrase. Requires authentication.
+
+**Response:**
+```json
+{
+  "success": true,
+  "recovery_phrase": "grape hotel ivory jungle kite lemon"
 }
 ```
 

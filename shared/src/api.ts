@@ -11,14 +11,24 @@ export interface SetupInitResponse {
   has_user: boolean;
 }
 
-export interface SetupPasswordRequest {
-  username: string;
-  password: string;
-}
-
-export interface SetupPasswordResponse {
+export interface SetupRecoveryPhraseResponse {
   success: boolean;
   user_id: number;
+  recovery_phrase: string;
+}
+
+export interface RecoveryVerifyRequest {
+  recovery_phrase: string;
+}
+
+export interface RecoveryVerifyResponse {
+  success: boolean;
+  user_id: number;
+}
+
+export interface RegenerateRecoveryPhraseResponse {
+  success: boolean;
+  recovery_phrase: string;
 }
 
 export interface SetupStatusResponse {
@@ -78,7 +88,6 @@ export interface AuthMeResponse {
   user: {
     id: number;
     username: string;
-    password_disabled: boolean;
   };
 }
 

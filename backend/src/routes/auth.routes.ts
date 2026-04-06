@@ -8,7 +8,7 @@ const router = Router();
 
 // Setup wizard endpoints (no auth required)
 router.get('/setup/init', AuthController.checkSetup);
-router.post('/setup/password', v.setupPassword, validateRequest, AuthController.setupPassword);
+router.post('/setup/recovery-phrase', AuthController.setupRecoveryPhrase);
 router.post('/setup/passkey/options', v.setupPasskeyOptions, validateRequest, AuthController.generatePasskeyOptions);
 router.post('/setup/passkey/verify', v.setupPasskeyVerify, validateRequest, AuthController.verifyPasskeyRegistration);
 router.post('/setup/email', v.setupEmail, validateRequest, AuthController.setupEmail);
@@ -17,9 +17,15 @@ router.post('/setup/email', v.setupEmail, validateRequest, AuthController.setupE
 router.post('/login/passkey/options', AuthController.generateLoginOptions);
 router.post('/login/passkey/verify', v.loginVerify, validateRequest, AuthController.verifyLogin);
 
+// Recovery endpoint (no auth required)
+router.post('/recovery/verify', v.recoveryVerify, validateRequest, AuthController.verifyRecovery);
+
 // Authenticated endpoints
 router.get('/me', authenticateRequest, AuthController.getMe);
 router.post('/logout', authenticateRequest, AuthController.logout);
+
+// Recovery phrase regeneration (authenticated)
+router.post('/recovery-phrase/regenerate', authenticateRequest, AuthController.regenerateRecoveryPhrase);
 
 // Session management
 router.get('/sessions', authenticateRequest, AuthController.getSessions);

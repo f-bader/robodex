@@ -32,31 +32,25 @@ describe('Auth API - Setup (no bypass)', () => {
     expect(res.body.setup_complete).toBe(false);
   });
 
-  it('POST /api/auth/setup/password without password returns 400', async () => {
+  it('POST /api/auth/setup/recovery-phrase creates user and returns phrase', async () => {
     const res = await request(ctx.app)
-      .post('/api/auth/setup/password')
-      .send({});
-    expect(res.status).toBe(400);
-    expect(res.body).toHaveProperty('error');
-  });
-
-  it('POST /api/auth/setup/password creates user and returns success', async () => {
-    const res = await request(ctx.app)
-      .post('/api/auth/setup/password')
-      .send({ password: 'TestPassword123!' });
+      .post('/api/auth/setup/recovery-phrase');
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
     expect(res.body).toHaveProperty('user_id');
-    // Token is now in httpOnly cookie, not in response body
+    expect(res.body).toHaveProperty('recovery_phrase');
+    // Recovery phrase should be 6 words
+    const words = res.body.recovery_phrase.split(' ');
+    expect(words.length).toBe(6);
+    // Token is in httpOnly cookie
     expect(res.headers['set-cookie']).toBeDefined();
     const cookies = res.headers['set-cookie'] as unknown as string[];
     expect(cookies.some((c: string) => c.startsWith('token='))).toBe(true);
   });
 
-  it('POST /api/auth/setup/password again returns 400 (user exists)', async () => {
+  it('POST /api/auth/setup/recovery-phrase again returns 400 (user exists)', async () => {
     const res = await request(ctx.app)
-      .post('/api/auth/setup/password')
-      .send({ password: 'AnotherPassword123!' });
+      .post('/api/auth/setup/recovery-phrase');
     expect(res.status).toBe(400);
     expect(res.body.error).toContain('already exists');
   });
@@ -204,6 +198,38 @@ describe('Auth API - Authenticated', () => {
       const res = await request(ctx.app).delete('/api/auth/passkeys/99999');
       expect(res.status).toBe(404);
       expect(res.body).toHaveProperty('error');
+    });
+  });
+
+  // -----------------------------------------------------------------------
+  // Recovery phrase
+  // -----------------------------------------------------------------------
+
+  describe('Recovery phrase', () => {
+    it('POST /api/auth/recovery/verify without phrase returns 400', async () => {
+      const res = await request(ctx.app)
+        .post('/api/auth/recovery/verify')
+        .send({});
+      expect(res.status).toBe(400);
+      expect(res.body).toHaveProperty('error');
+    });
+
+    it('POST /api/auth/recovery/verify with wrong phrase returns 401', async () => {
+      const res = await request(ctx.app)
+        .post('/api/auth/recovery/verify')
+        .send({ recovery_phrase: 'wrong phrase that is not valid' });
+      expect(res.status).toBe(401);
+      expect(res.body).toHaveProperty('error');
+    });
+
+    it('POST /api/auth/recovery-phrase/regenerate returns new phrase', async () => {
+      const res = await request(ctx.app)
+        .post('/api/auth/recovery-phrase/regenerate');
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body).toHaveProperty('recovery_phrase');
+      const words = res.body.recovery_phrase.split(' ');
+      expect(words.length).toBe(6);
     });
   });
 

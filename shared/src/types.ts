@@ -2,7 +2,6 @@
 export interface User {
   id: number;
   username: string;
-  password_disabled: boolean;
   created_at: string;
   updated_at: string;
 }

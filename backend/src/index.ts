@@ -3,7 +3,6 @@ import cors from 'cors';
 import helmet from 'helmet';
 import compression from 'compression';
 import cookieParser from 'cookie-parser';
-import rateLimit from 'express-rate-limit';
 import path from 'path';
 import fs from 'fs';
 import config from './config';
@@ -17,6 +16,7 @@ import authRoutes from './routes/auth.routes';
 import contactRoutes from './routes/contact.routes';
 import { tagRoutes, attributeRoutes, noteRoutes, contactRelationRoutes, photoRoutes, eventRoutes, dashboardRoutes, recycleBinRoutes } from './routes/feature.routes';
 import { backupRoutes, settingsRoutes } from './routes/admin.routes';
+import { authLimiter } from './middleware/rate-limit';
 
 const app = express();
 
@@ -62,12 +62,6 @@ app.use(cookieParser());
 app.use(compression());
 
 // Rate limiting for auth endpoints
-const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 20, // 20 requests per window
-  message: 'Too many authentication attempts, please try again later',
-});
-
 app.use('/api/auth', authLimiter);
 
 // Health check endpoint

@@ -15,6 +15,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import {
   KeyIcon, ShieldIcon, MailIcon, DatabaseIcon, TrashIcon,
   TagIcon, PlusIcon, DeleteIcon, DownloadIcon, LogOutIcon, RestoreIcon, UploadIcon,
+  RefreshIcon,
 } from '@/components/ui/icons';
 
 export default function SettingsPage() {
@@ -54,6 +55,24 @@ export default function SettingsPage() {
       showSnackbar({ message: 'Failed to delete passkey', type: 'error' });
     },
   });
+
+  // Recovery phrase
+  const [recoveryPhrase, setRecoveryPhrase] = useState<string | null>(null);
+  const [showRecoveryDialog, setShowRecoveryDialog] = useState(false);
+
+  const regenerateRecoveryMutation = useMutation({
+    mutationFn: () => authApi.regenerateRecoveryPhrase(),
+    onSuccess: (data) => {
+      setRecoveryPhrase(data.recovery_phrase);
+      setShowRecoveryDialog(true);
+      showSnackbar({ message: 'Recovery phrase regenerated', type: 'success' });
+    },
+    onError: () => {
+      showSnackbar({ message: 'Failed to regenerate recovery phrase', type: 'error' });
+    },
+  });
+
+  const [confirmRegenerate, setConfirmRegenerate] = useState(false);
 
   // Sessions
   const { data: sessions } = useQuery({
@@ -300,6 +319,31 @@ export default function SettingsPage() {
                 Add
               </Button>
             </div>
+          </CardContent>
+        </Card>
+
+        {/* Recovery Phrase */}
+        <Card variant="outlined">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <ShieldIcon size={20} />
+              Recovery Phrase
+            </CardTitle>
+            <CardDescription>
+              Your recovery phrase lets you regain access if you lose all passkeys
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <p className="text-sm text-on-surface-variant mb-4">
+              If you suspect your recovery phrase has been compromised, regenerate it. The old phrase will stop working immediately.
+            </p>
+            <Button
+              variant="tonal"
+              onClick={() => setConfirmRegenerate(true)}
+            >
+              <RefreshIcon size={16} />
+              Regenerate Recovery Phrase
+            </Button>
           </CardContent>
         </Card>
 
@@ -645,6 +689,59 @@ export default function SettingsPage() {
             disabled={restoreBackupMutation.isPending}
           >
             {restoreBackupMutation.isPending ? 'Restoring...' : 'Restore'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Regenerate Recovery Phrase Confirmation */}
+      <Dialog open={confirmRegenerate} onClose={() => setConfirmRegenerate(false)}>
+        <DialogTitle>Regenerate recovery phrase?</DialogTitle>
+        <DialogContent>
+          This will invalidate your current recovery phrase and generate a new one. Make sure to save the new phrase in a safe place.
+        </DialogContent>
+        <DialogActions>
+          <Button variant="text" onClick={() => setConfirmRegenerate(false)}>Cancel</Button>
+          <Button
+            variant="filled"
+            onClick={() => {
+              setConfirmRegenerate(false);
+              regenerateRecoveryMutation.mutate();
+            }}
+            disabled={regenerateRecoveryMutation.isPending}
+          >
+            {regenerateRecoveryMutation.isPending ? 'Regenerating...' : 'Regenerate'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* New Recovery Phrase Display Dialog */}
+      <Dialog open={showRecoveryDialog} onClose={() => setShowRecoveryDialog(false)}>
+        <DialogTitle>New Recovery Phrase</DialogTitle>
+        <DialogContent>
+          <p className="text-sm text-on-surface-variant mb-3">
+            Write down this recovery phrase and store it somewhere safe. You will not be able to see it again.
+          </p>
+          <div className="bg-surface-container rounded-[var(--radius-md)] p-4 font-mono text-base text-on-surface text-center tracking-wide select-all">
+            {recoveryPhrase}
+          </div>
+          <div className="flex justify-center mt-3">
+            <Button
+              variant="tonal"
+              size="sm"
+              onClick={() => {
+                if (recoveryPhrase) {
+                  navigator.clipboard.writeText(recoveryPhrase);
+                  showSnackbar({ message: 'Copied to clipboard', type: 'success' });
+                }
+              }}
+            >
+              Copy to Clipboard
+            </Button>
+          </div>
+        </DialogContent>
+        <DialogActions>
+          <Button variant="filled" onClick={() => setShowRecoveryDialog(false)}>
+            I have saved this
           </Button>
         </DialogActions>
       </Dialog>
