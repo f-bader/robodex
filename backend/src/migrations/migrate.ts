@@ -26,6 +26,7 @@ export function runMigrations(): void {
     { name: '004_add_llm_settings_and_summaries', up: migration_004_add_llm_settings_and_summaries },
     { name: '005_add_custom_prompts', up: migration_005_add_custom_prompts },
     { name: '006_add_suggestion_model', up: migration_006_add_suggestion_model },
+    { name: '007_add_insight_summaries', up: migration_007_add_insight_summaries },
   ];
 
   for (const migration of migrations) {
@@ -330,4 +331,20 @@ function migration_006_add_suggestion_model(db: any): void {
   if (!settingsCols.some((col: { name: string }) => col.name === 'llm_suggestion_model')) {
     db.exec(`ALTER TABLE settings ADD COLUMN llm_suggestion_model TEXT;`);
   }
+}
+
+// Migration 007: Add insight_summaries table for AI-generated network summaries
+function migration_007_add_insight_summaries(db: any): void {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS insight_summaries (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      period TEXT NOT NULL,
+      summary TEXT NOT NULL,
+      generated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (user_id) REFERENCES users(id)
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_insight_summaries_user_period
+      ON insight_summaries(user_id, period);
+  `);
 }

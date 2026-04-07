@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
-import { useQuery, useMutation } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, AreaChart, Area,
 } from 'recharts';
-import { dashboardApi, contactApi, tagApi, attributeApi, eventApi, settingsApi } from '@/lib/api';
+import { dashboardApi, contactApi, tagApi, attributeApi, eventApi, settingsApi, insightsApi } from '@/lib/api';
 import Layout from '@/components/Layout';
 import AppBar from '@/components/AppBar';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import {
   PeopleIcon, TagIcon, EventIcon, NoteIcon, SparklesIcon,
 } from '@/components/ui/icons';
-import type { ContactWithRelations, EventWithContacts } from '@robodex/shared';
+import type { ContactWithRelations, EventWithContacts, InsightPeriod, InsightSummary } from '@robodex/shared';
 
 // --- Theme colors pulled from the MD3 palette ---
 const CHART_COLORS = [
@@ -292,6 +292,13 @@ export default function InsightsPage() {
 
   const stats = dashboard?.statistics;
 
+  const { data: settings } = useQuery({
+    queryKey: ['settings'],
+    queryFn: () => settingsApi.get(),
+  });
+
+  const hasLlm = !!settings?.llm_provider;
+
   return (
     <Layout>
       <AppBar title="Insights" />
@@ -329,6 +336,9 @@ export default function InsightsPage() {
                 color="bg-primary-container text-on-primary-container"
               />
             </div>
+
+            {/* AI Network Insights (only when LLM configured) */}
+            {hasLlm && <NetworkSummary />}
 
             {/* Section 2: Contact Growth Over Time */}
             <Section
@@ -629,6 +639,128 @@ export default function InsightsPage() {
         )}
       </main>
     </Layout>
+  );
+}
+
+// --- Network Summary component (AI-generated insight summaries) ---
+
+const PERIOD_TABS: { period: InsightPeriod; label: string }[] = [
+  { period: '30d', label: '30 Days' },
+  { period: '3m', label: '3 Months' },
+  { period: '6m', label: '6 Months' },
+  { period: '12m', label: '12 Months' },
+];
+
+function NetworkSummary() {
+  const [activePeriod, setActivePeriod] = useState<InsightPeriod>('30d');
+  const queryClient = useQueryClient();
+
+  const { data: summaries, isLoading: loadingSummaries } = useQuery({
+    queryKey: ['insight-summaries'],
+    queryFn: () => insightsApi.getSummaries(),
+  });
+
+  const regenerateMutation = useMutation({
+    mutationFn: (period: InsightPeriod) => insightsApi.regenerateSummary(period),
+    onSuccess: (newSummary: InsightSummary) => {
+      // Update the cached summaries list
+      queryClient.setQueryData<InsightSummary[]>(['insight-summaries'], (old) => {
+        if (!old) return [newSummary];
+        const filtered = old.filter((s) => s.period !== newSummary.period);
+        return [...filtered, newSummary];
+      });
+    },
+  });
+
+  const activeSummary = summaries?.find((s) => s.period === activePeriod);
+  const isRegenerating = regenerateMutation.isPending;
+
+  return (
+    <Card variant="filled">
+      <CardHeader>
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <CardTitle className="flex items-center gap-2">
+            <SparklesIcon size={18} />
+            Network Insights
+          </CardTitle>
+          {activeSummary ? (
+            <Button
+              variant="tonal"
+              onClick={() => regenerateMutation.mutate(activePeriod)}
+              disabled={isRegenerating}
+            >
+              {isRegenerating ? 'Regenerating...' : 'Regenerate'}
+            </Button>
+          ) : (
+            <Button
+              variant="tonal"
+              onClick={() => regenerateMutation.mutate(activePeriod)}
+              disabled={isRegenerating}
+            >
+              {isRegenerating ? 'Generating...' : 'Generate'}
+            </Button>
+          )}
+        </div>
+      </CardHeader>
+      <CardContent>
+        {/* Period tabs */}
+        <div className="flex gap-1 mb-4 p-1 bg-surface-container rounded-[var(--radius-md)]">
+          {PERIOD_TABS.map(({ period, label }) => {
+            const isActive = period === activePeriod;
+            const hasSummary = summaries?.some((s) => s.period === period);
+            return (
+              <button
+                key={period}
+                onClick={() => setActivePeriod(period)}
+                className={`flex-1 px-3 py-2 text-sm font-medium rounded-[var(--radius-sm)] transition-colors relative ${
+                  isActive
+                    ? 'bg-primary text-on-primary shadow-sm'
+                    : 'text-on-surface-variant hover:bg-surface-container-high'
+                }`}
+              >
+                {label}
+                {hasSummary && !isActive && (
+                  <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-primary" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Summary content */}
+        {loadingSummaries ? (
+          <div className="flex items-center justify-center py-8">
+            <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+          </div>
+        ) : isRegenerating ? (
+          <div className="flex items-center justify-center gap-3 py-8 text-on-surface-variant">
+            <div className="w-5 h-5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+            <span className="text-sm">Analyzing your network activity...</span>
+          </div>
+        ) : activeSummary ? (
+          <div>
+            <p className="text-sm text-on-surface leading-relaxed">{activeSummary.summary}</p>
+            <p className="text-xs text-on-surface-variant/60 mt-3 flex items-center gap-1">
+              <SparklesIcon size={12} />
+              Generated {new Date(activeSummary.generated_at).toLocaleDateString()}
+            </p>
+          </div>
+        ) : (
+          <div className="text-center py-6 text-on-surface-variant">
+            <p className="text-sm">No summary generated yet for this period.</p>
+            <p className="text-xs mt-1">Click "Generate" to create an AI-powered summary of your network activity.</p>
+          </div>
+        )}
+
+        {regenerateMutation.isError && (
+          <p className="text-sm text-error mt-3">
+            {regenerateMutation.error instanceof Error
+              ? regenerateMutation.error.message
+              : 'Failed to generate summary'}
+          </p>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 

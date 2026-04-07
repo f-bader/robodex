@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { TagController, AttributeController, NoteController, EventController, DashboardController, RecycleBinController, SummaryController } from '../controllers/feature.controllers';
+import { TagController, AttributeController, NoteController, EventController, DashboardController, RecycleBinController, SummaryController, InsightController } from '../controllers/feature.controllers';
 import { PhotoController } from '../controllers/photo.controller';
 import { authenticateRequest } from '../middleware/auth';
 import { validateRequest } from '../middleware/errors';
@@ -73,3 +73,9 @@ recycleBinRoutes.use(authenticateRequest);
 recycleBinRoutes.get('/', RecycleBinController.getDeletedContacts);
 recycleBinRoutes.post('/:id/restore', RecycleBinController.restoreContact);
 recycleBinRoutes.delete('/:id', RecycleBinController.permanentlyDelete);
+
+// Insight routes
+export const insightRoutes = Router();
+insightRoutes.use(authenticateRequest);
+insightRoutes.get('/summaries', InsightController.getSummaries);
+insightRoutes.post('/summaries/:period', InsightController.regenerateSummary);

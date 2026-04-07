@@ -624,7 +624,7 @@ export default function SettingsPage() {
                     value={llmConfig.llmModel}
                     onChange={(e) => setLlmConfig({ ...llmConfig, llmModel: (e.target as HTMLInputElement).value })}
                     placeholder={
-                      llmConfig.llmProvider === 'openai' ? 'gpt-4o-mini' :
+                      llmConfig.llmProvider === 'openai' ? 'gpt-5.4-nano' :
                       llmConfig.llmProvider === 'anthropic' ? 'claude-sonnet-4-20250514' :
                       'llama3'
                     }
@@ -648,7 +648,7 @@ export default function SettingsPage() {
                     value={llmConfig.llmSuggestionModel}
                     onChange={(e) => setLlmConfig({ ...llmConfig, llmSuggestionModel: (e.target as HTMLInputElement).value })}
                     placeholder={
-                      llmConfig.llmProvider === 'openai' ? 'gpt-4o' :
+                      llmConfig.llmProvider === 'openai' ? 'gpt-5.4-mini' :
                       llmConfig.llmProvider === 'anthropic' ? 'claude-sonnet-4-20250514' :
                       'llama3:70b'
                     }

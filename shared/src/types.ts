@@ -203,3 +203,14 @@ export interface SearchFilters {
   has_birthday?: boolean;
   needs_reconnect?: boolean;
 }
+
+// Insight Summary Types
+export type InsightPeriod = '30d' | '3m' | '6m' | '12m';
+
+export interface InsightSummary {
+  id: number;
+  user_id: number;
+  period: InsightPeriod;
+  summary: string;
+  generated_at: string;
+}

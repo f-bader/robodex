@@ -62,6 +62,9 @@ export default function CompanyAutocomplete({ value, onChange, disabled }: Compa
 
   return (
     <div ref={containerRef} className="relative">
+      <label className="block text-sm font-medium text-on-surface-variant mb-1.5">
+        Company
+      </label>
       <div className="relative">
         <BuildingIcon size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant" />
         <input
@@ -73,7 +76,7 @@ export default function CompanyAutocomplete({ value, onChange, disabled }: Compa
           onBlur={handleInputBlur}
           placeholder="Company"
           disabled={disabled}
-          className="w-full h-[56px] pl-9 pr-3 rounded-[var(--radius-xs)] border border-outline text-sm bg-surface text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-colors disabled:opacity-38"
+          className="w-full h-10 pl-9 pr-3 rounded-[var(--radius-xs)] border border-outline text-sm bg-transparent text-on-surface ring-offset-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-colors disabled:cursor-not-allowed disabled:opacity-38"
         />
       </div>
 

@@ -23,10 +23,29 @@ const DEFAULT_BASE_URLS: Record<string, string> = {
 };
 
 const DEFAULT_MODELS: Record<string, string> = {
-  openai: 'gpt-4o-mini',
+  openai: 'gpt-5.4-nano',
   anthropic: 'claude-sonnet-4-20250514',
   ollama: 'llama3',
 };
+
+/**
+ * OpenAI models starting with o-series (o1, o3, o4-mini, etc.) and gpt-5+
+ * require `max_completion_tokens` instead of `max_tokens`.
+ * Older models (gpt-4o, gpt-4o-mini, gpt-4, gpt-3.5-turbo) use `max_tokens`.
+ */
+function useMaxCompletionTokens(model: string): boolean {
+  const m = model.toLowerCase();
+  // o-series models: o1, o1-mini, o1-pro, o3, o3-mini, o4-mini, etc.
+  if (/^o\d/.test(m)) return true;
+  // gpt-5 and above
+  if (/^gpt-(\d+)/.test(m)) {
+    const majorVersion = parseInt(RegExp.$1, 10);
+    if (majorVersion >= 5) return true;
+  }
+  // gpt-4.1 series (gpt-4.1, gpt-4.1-mini, gpt-4.1-nano)
+  if (/^gpt-4\.1/.test(m)) return true;
+  return false;
+}
 
 export class LLMService {
   /**
@@ -72,7 +91,9 @@ export class LLMService {
           model,
           messages,
           temperature: 0.3,
-          max_completion_tokens: 1024,
+          ...(useMaxCompletionTokens(model)
+            ? { max_completion_tokens: 1024 }
+            : { max_tokens: 1024 }),
         }),
         signal: controller.signal,
       });

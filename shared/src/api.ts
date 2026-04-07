@@ -361,3 +361,12 @@ export interface SuccessResponse {
   success: boolean;
   message?: string;
 }
+
+// Insight Summaries (AI-generated network summaries)
+export interface InsightSummariesResponse {
+  summaries: import('./types').InsightSummary[];
+}
+
+export interface InsightSummaryResponse {
+  summary: import('./types').InsightSummary;
+}

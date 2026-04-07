@@ -6,6 +6,7 @@ import config from '../config';
 import logger from '../utils/logger';
 import { getDatabase, closeDatabase, resetDatabase } from '../models/database';
 import { RecycleBinService } from './feature.service';
+import { InsightService } from './insight.service';
 import { runMigrations } from '../migrations/migrate';
 import nodemailer from 'nodemailer';
 
@@ -41,6 +42,31 @@ export class CronService {
         this.sendEmailNotifications();
       });
     }
+
+    // Monthly insight summaries at 1 AM on the 1st of each month
+    cron.schedule('0 1 1 * *', async () => {
+      logger.info('Starting monthly insight summary generation...');
+      try {
+        const db = getDatabase();
+        const users = db.prepare(
+          `SELECT DISTINCT s.user_id FROM settings s
+           WHERE s.llm_provider IS NOT NULL AND s.llm_provider != ''`
+        ).all() as { user_id: number }[];
+
+        for (const { user_id } of users) {
+          try {
+            await InsightService.generateAllSummaries(user_id);
+            logger.info(`Insight summaries generated for user ${user_id}`);
+          } catch (err) {
+            logger.error(`Failed to generate insight summaries for user ${user_id}:`, err);
+          }
+        }
+
+        logger.info('Monthly insight summary generation complete.');
+      } catch (error) {
+        logger.error('Monthly insight summary generation failed:', error);
+      }
+    });
 
     logger.info('Cron jobs initialized');
   }

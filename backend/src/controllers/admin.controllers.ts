@@ -200,7 +200,7 @@ export class SettingsController {
         fields.push('smtp_user = ?');
         values.push(smtpUser);
       }
-      if (smtpPassword !== undefined) {
+      if (smtpPassword !== undefined && smtpPassword !== '********') {
         fields.push('smtp_password = ?');
         values.push(smtpPassword);
       }
@@ -216,7 +216,7 @@ export class SettingsController {
         fields.push('llm_provider = ?');
         values.push(llmProvider || null);
       }
-      if (llmApiKey !== undefined) {
+      if (llmApiKey !== undefined && llmApiKey !== '********') {
         fields.push('llm_api_key = ?');
         values.push(llmApiKey || null);
       }

@@ -3,6 +3,7 @@ import { TagService, AttributeService, NoteService } from '../services/common.se
 import { EventService, DashboardService, RecycleBinService } from '../services/feature.service';
 import { EventAIService } from '../services/event-ai.service';
 import { SummaryService } from '../services/summary.service';
+import { InsightService } from '../services/insight.service';
 import { parseId } from '../utils/validation';
 import logger from '../utils/logger';
 
@@ -556,6 +557,42 @@ export class RecycleBinController {
     } catch (error) {
       logger.error('Permanently delete contact error:', error);
       res.status(500).json({ error: 'Failed to delete contact' });
+    }
+  }
+}
+
+// Insight Controller
+export class InsightController {
+  static async getSummaries(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const summaries = InsightService.getSummaries(req.user.userId);
+      res.json({ summaries });
+    } catch (error) {
+      logger.error('Get insight summaries error:', error);
+      res.status(500).json({ error: 'Failed to get insight summaries' });
+    }
+  }
+
+  static async regenerateSummary(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const period = req.params.period as string;
+      if (!InsightService.isValidPeriod(period)) {
+        return res.status(400).json({ error: 'Invalid period. Must be one of: 30d, 3m, 6m, 12m' });
+      }
+      const summary = await InsightService.generateSummary(req.user.userId, period);
+      res.json({ summary });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Failed to generate summary';
+      if (error instanceof Error && (
+        message.includes('not configured') ||
+        message.includes('incomplete')
+      )) {
+        return res.status(400).json({ error: message });
+      }
+      logger.error('Regenerate insight summary error:', error);
+      res.status(500).json({ error: 'Failed to generate insight summary' });
     }
   }
 }

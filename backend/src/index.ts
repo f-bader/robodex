@@ -14,7 +14,7 @@ import { authenticateRequest } from './middleware/auth';
 import { CronService } from './services/cron.service';
 import authRoutes from './routes/auth.routes';
 import contactRoutes from './routes/contact.routes';
-import { tagRoutes, attributeRoutes, noteRoutes, contactRelationRoutes, photoRoutes, eventRoutes, dashboardRoutes, recycleBinRoutes } from './routes/feature.routes';
+import { tagRoutes, attributeRoutes, noteRoutes, contactRelationRoutes, photoRoutes, eventRoutes, dashboardRoutes, recycleBinRoutes, insightRoutes } from './routes/feature.routes';
 import { backupRoutes, settingsRoutes } from './routes/admin.routes';
 import { authLimiter } from './middleware/rate-limit';
 
@@ -80,6 +80,7 @@ app.use('/api/attributes', attributeRoutes);
 app.use('/api/events', eventRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/recycle-bin', recycleBinRoutes);
+app.use('/api/insights', insightRoutes);
 app.use('/api/settings', settingsRoutes);
 app.use('/api/backups', backupRoutes);
 
