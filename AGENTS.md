@@ -6,8 +6,8 @@ This guide is for AI coding agents working in the Robodex codebase. Follow these
 
 ```
 robodex/
-├── backend/          # Express.js REST API (TypeScript, Node.js)
-├── frontend/         # React + Vite SPA (TypeScript, TailwindCSS v4)
+├── backend/          # Express 5 REST API (TypeScript, Node.js)
+├── frontend/         # React 19 + Vite SPA (TypeScript, TailwindCSS v4)
 ├── shared/           # Shared TypeScript types between frontend/backend
 ├── e2e/              # Playwright end-to-end tests (TypeScript)
 ├── data/             # SQLite database files (gitignored)
@@ -46,14 +46,14 @@ npm run clean         # Remove dist/
 
 ### Testing (`backend/`)
 ```bash
-npm test                                 # Run all ~208 API tests (Vitest + Supertest)
+npm test                                 # Run all API tests (Vitest + Supertest)
 npm run test:watch                       # Watch mode
 npm run test:coverage                    # Coverage report
 npx vitest run tests/contacts.test.ts    # Single test file
 npx vitest run tests/tags.test.ts -t "creates a tag"  # Single test by name
 ```
 
-Tests use temporary SQLite databases for isolation and run sequentially (`fileParallelism: false`). There are 16 test files covering all endpoints. See the `backend-testing` skill for full details.
+Tests use temporary SQLite databases for isolation and run sequentially (`fileParallelism: false`). Timeouts: 15s for both tests and hooks. See the `backend-testing` skill for full details.
 
 ### E2E Tests (`e2e/`)
 ```bash
@@ -64,7 +64,7 @@ npx playwright test events.spec.ts         # Single spec file
 npx playwright test -g "creates a new"     # Match test name pattern
 ```
 
-10 spec files. Auth is bypassed via `AUTH_BYPASS=true` / `VITE_AUTH_BYPASS=true`. `playwright.config.ts` starts both dev servers automatically.
+Auth is bypassed via `AUTH_BYPASS=true` / `VITE_AUTH_BYPASS=true`. `playwright.config.ts` starts both dev servers automatically. The `cleanSlate` fixture uses `{ auto: true }` and runs before every test.
 
 ## Code Style Guidelines
 
@@ -77,7 +77,7 @@ import { Request, Response } from 'express';
 import { ContactService } from '../services/contact.service';
 import type { Contact } from '@robodex/shared';
 
-// Frontend
+// Frontend (verbatimModuleSyntax enforces `import type`)
 import { useState } from 'react';
 import { contactApi } from '@/lib/api';
 import type { Contact } from '@robodex/shared';
@@ -100,20 +100,25 @@ import type { Contact } from '@robodex/shared';
 
 ### Types
 - Cross-boundary types go in `shared/src/` -- import from `@robodex/shared`, never duplicate
+- `shared/src/types.ts` for domain models, `shared/src/api.ts` for API request/response contracts
 - Use `interface` for object shapes, `type` for unions/intersections
 - Prefer explicit return types on functions
 
 ### Error Handling
 
-**Backend:** Wrap controller methods in `try/catch`. Log via `logger.error`. Return `res.status(code).json({ error: 'Message' })`. Use correct HTTP codes (400, 401, 404, 500). Never expose raw error messages to clients.
+**Backend:** Wrap controller methods in `try/catch`. Log via `logger.error`. Return `res.status(code).json({ error: 'Message' })`. Use correct HTTP codes (400, 401, 404, 500). Never expose raw error messages to clients. Use `catch (error: unknown)` in new code.
 
-**Frontend:** Use React Query for API errors. Use `catch (err: unknown)` with type assertions, never `catch (err: any)`. Use `showSnackbar()` for user feedback, `<Dialog>` for confirmations -- never `alert()` or `confirm()`.
+**Frontend:** Use TanStack React Query v5 for server state and API error handling. Use `catch (err: unknown)` with type assertions, never `catch (err: any)`. Use `showSnackbar()` for user feedback, `<Dialog>` for confirmations -- never `alert()` or `confirm()`.
 
 ### Frontend Conventions
 - All pages must use `<Layout>` wrapper and `<AppBar>` for navigation
 - UI primitives in `frontend/src/components/ui/` (Button, Card, TextField, Dialog, Chip, etc.)
-- MD3 aesthetic via TailwindCSS v4 theme tokens (purple primary color)
-- Mobile bottom nav, desktop (>=768px) top app bar
+- MD3 aesthetic via TailwindCSS v4 `@theme` tokens in `index.css` (no `tailwind.config.*` file)
+- Mobile bottom nav, desktop (>=1024px / `lg:` breakpoint) top app bar
+- Dark mode via `useTheme` hook toggling `html.dark` class
+- React Router DOM v7 with centralized routes in `App.tsx`
+- Custom SVG icons in `icons.tsx` -- do not use icon libraries
+- Axios HTTP client with cookie-based auth; Vite proxies `/api` to `http://localhost:3000`
 
 ## Security Rules
 
@@ -127,7 +132,7 @@ import type { Contact } from '@robodex/shared';
 ## Database
 
 - **Engine:** better-sqlite3 (SQLite), stored at `data/robodex.db` (gitignored)
-- **Migrations:** In `backend/src/models/database.ts`, run automatically on startup
+- **Migrations:** In `backend/src/migrations/migrate.ts`, run automatically on startup
 - **Schema:** All tables use `snake_case` field names
 - **Soft deletes:** Contacts use `deleted_at` for recycle bin
 
@@ -143,10 +148,12 @@ import type { Contact } from '@robodex/shared';
 ## Key Files
 
 - `API_DOCUMENTATION.md` - Complete API spec
-- `shared/src/types.ts` - All shared TypeScript interfaces
-- `backend/src/models/database.ts` - Database schema and migrations
+- `shared/src/types.ts` - Domain model interfaces
+- `shared/src/api.ts` - API request/response contracts
+- `backend/src/migrations/migrate.ts` - Database migrations
+- `backend/src/models/database.ts` - Database connection and schema
 - `backend/tests/helpers.ts` - Test app factory and data factories
 - `e2e/tests/helpers.ts` - E2E seed functions and `cleanSlate` fixture
 - `frontend/src/index.css` - MD3 theme tokens (TailwindCSS v4 `@theme`)
 - `frontend/src/components/ui/` - All UI primitives
-- `frontend/src/lib/api/` - API client functions by domain
+- `frontend/src/lib/api/` - Axios-based API client functions by domain
