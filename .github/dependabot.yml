@@ -8,7 +8,6 @@ updates:
       day: "monday"
     open-pull-requests-limit: 10
     target-branch: "main"
-    minimum-release-age: 1
     groups:
       backend-production:
         dependency-type: "production"
@@ -29,7 +28,6 @@ updates:
       day: "monday"
     open-pull-requests-limit: 10
     target-branch: "main"
-    minimum-release-age: 1
     groups:
       frontend-production:
         dependency-type: "production"
@@ -50,7 +48,6 @@ updates:
       day: "monday"
     open-pull-requests-limit: 5
     target-branch: "main"
-    minimum-release-age: 1
     groups:
       shared-dev:
         dependency-type: "development"
@@ -64,4 +61,3 @@ updates:
     schedule:
       interval: "weekly"
       day: "monday"
-    minimum-release-age: 1
