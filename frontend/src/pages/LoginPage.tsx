@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import TextField from '@/components/ui/TextField';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -12,25 +12,22 @@ type LoginView = 'passkey' | 'recovery' | 'register-passkey';
 export default function LoginPage() {
   const [view, setView] = useState<LoginView>('passkey');
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('reason') === 'ip_changed'
+      ? 'Your IP address has changed. Please sign in again for security reasons.'
+      : '';
+  });
   const [recoveryPhrase, setRecoveryPhrase] = useState('');
   const [passkeyName, setPasskeyName] = useState('');
   const navigate = useNavigate();
   const { login, isAuthenticated } = useAuth();
-  const [searchParams] = useSearchParams();
 
   useEffect(() => {
     if (isAuthenticated) {
       navigate('/');
     }
   }, [isAuthenticated, navigate]);
-
-  useEffect(() => {
-    const reason = searchParams.get('reason');
-    if (reason === 'ip_changed') {
-      setError('Your IP address has changed. Please sign in again for security reasons.');
-    }
-  }, [searchParams]);
 
   const handlePasskeyLogin = async () => {
     setError('');
