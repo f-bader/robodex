@@ -174,6 +174,7 @@ export class SettingsController {
       const llmBaseUrl = req.body.llmBaseUrl ?? req.body.llm_base_url;
       const llmKeyFactsPrompt = req.body.llmKeyFactsPrompt ?? req.body.llm_key_facts_prompt;
       const llmFunFactsPrompt = req.body.llmFunFactsPrompt ?? req.body.llm_fun_facts_prompt;
+      const llmSuggestionModel = req.body.llmSuggestionModel ?? req.body.llm_suggestion_model;
 
       if (emailEnabled !== undefined) {
         fields.push('email_notifications_enabled = ?');
@@ -199,7 +200,7 @@ export class SettingsController {
         fields.push('smtp_user = ?');
         values.push(smtpUser);
       }
-      if (smtpPassword !== undefined) {
+      if (smtpPassword !== undefined && smtpPassword !== '********') {
         fields.push('smtp_password = ?');
         values.push(smtpPassword);
       }
@@ -215,7 +216,7 @@ export class SettingsController {
         fields.push('llm_provider = ?');
         values.push(llmProvider || null);
       }
-      if (llmApiKey !== undefined) {
+      if (llmApiKey !== undefined && llmApiKey !== '********') {
         fields.push('llm_api_key = ?');
         values.push(llmApiKey || null);
       }
@@ -234,6 +235,10 @@ export class SettingsController {
       if (llmFunFactsPrompt !== undefined) {
         fields.push('llm_fun_facts_prompt = ?');
         values.push(llmFunFactsPrompt || null);
+      }
+      if (llmSuggestionModel !== undefined) {
+        fields.push('llm_suggestion_model = ?');
+        values.push(llmSuggestionModel || null);
       }
 
       if (fields.length > 0) {

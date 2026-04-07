@@ -6,6 +6,8 @@ import type {
   Settings,
   UpdateSettingsRequest,
   Backup,
+  InsightSummary,
+  InsightPeriod,
 } from '@robodex/shared';
 
 // Dashboard API
@@ -92,6 +94,19 @@ export const backupApi = {
       headers: { 'Content-Type': 'multipart/form-data' },
     });
     return data;
+  },
+};
+
+// Insights API (AI-generated network summaries)
+export const insightsApi = {
+  getSummaries: async (): Promise<InsightSummary[]> => {
+    const { data } = await apiClient.get('/insights/summaries');
+    return data.summaries;
+  },
+
+  regenerateSummary: async (period: InsightPeriod): Promise<InsightSummary> => {
+    const { data } = await apiClient.post(`/insights/summaries/${period}`);
+    return data.summary;
   },
 };
 

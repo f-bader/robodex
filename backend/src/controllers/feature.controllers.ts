@@ -1,7 +1,9 @@
 import { Request, Response } from 'express';
 import { TagService, AttributeService, NoteService } from '../services/common.service';
 import { EventService, DashboardService, RecycleBinService } from '../services/feature.service';
+import { EventAIService } from '../services/event-ai.service';
 import { SummaryService } from '../services/summary.service';
+import { InsightService } from '../services/insight.service';
 import { parseId } from '../utils/validation';
 import logger from '../utils/logger';
 
@@ -360,6 +362,67 @@ export class EventController {
       res.status(500).json({ error: 'Failed to get events' });
     }
   }
+
+  static async enrichEvents(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const { events } = req.body;
+      if (!Array.isArray(events) || events.length === 0) {
+        return res.status(400).json({ error: 'Events array is required' });
+      }
+      const names = events.map((e: { name: string }) => e.name);
+      const result = await EventAIService.enrichEvents(req.user.userId, names);
+      res.json(result);
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Failed to enrich events';
+      if (error instanceof Error && (
+        message.includes('not configured') ||
+        message.includes('incomplete') ||
+        message.includes('parse')
+      )) {
+        return res.status(400).json({ error: message });
+      }
+      logger.error('Enrich events error:', error);
+      res.status(500).json({ error: 'Failed to enrich events' });
+    }
+  }
+
+  static async bulkCreate(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const { events } = req.body;
+      if (!Array.isArray(events) || events.length === 0) {
+        return res.status(400).json({ error: 'Events array is required' });
+      }
+      const result = EventAIService.bulkCreateEvents(req.user.userId, events);
+      res.status(201).json(result);
+    } catch (error) {
+      logger.error('Bulk create events error:', error);
+      res.status(500).json({ error: 'Failed to create events' });
+    }
+  }
+
+  static async suggestContacts(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const eventId = parseId(req.params.id);
+      if (!eventId) return res.status(400).json({ error: 'Invalid event ID' });
+      const result = await EventAIService.suggestContacts(req.user.userId, eventId);
+      res.json(result);
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Failed to suggest contacts';
+      if (error instanceof Error && (
+        message.includes('not configured') ||
+        message.includes('incomplete') ||
+        message.includes('not found') ||
+        message.includes('parse')
+      )) {
+        return res.status(400).json({ error: message });
+      }
+      logger.error('Suggest contacts error:', error);
+      res.status(500).json({ error: 'Failed to suggest contacts' });
+    }
+  }
 }
 
 // Dashboard Controller
@@ -494,6 +557,42 @@ export class RecycleBinController {
     } catch (error) {
       logger.error('Permanently delete contact error:', error);
       res.status(500).json({ error: 'Failed to delete contact' });
+    }
+  }
+}
+
+// Insight Controller
+export class InsightController {
+  static async getSummaries(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const summaries = InsightService.getSummaries(req.user.userId);
+      res.json({ summaries });
+    } catch (error) {
+      logger.error('Get insight summaries error:', error);
+      res.status(500).json({ error: 'Failed to get insight summaries' });
+    }
+  }
+
+  static async regenerateSummary(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const period = req.params.period as string;
+      if (!InsightService.isValidPeriod(period)) {
+        return res.status(400).json({ error: 'Invalid period. Must be one of: 30d, 3m, 6m, 12m' });
+      }
+      const summary = await InsightService.generateSummary(req.user.userId, period);
+      res.json({ summary });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Failed to generate summary';
+      if (error instanceof Error && (
+        message.includes('not configured') ||
+        message.includes('incomplete')
+      )) {
+        return res.status(400).json({ error: message });
+      }
+      logger.error('Regenerate insight summary error:', error);
+      res.status(500).json({ error: 'Failed to generate insight summary' });
     }
   }
 }

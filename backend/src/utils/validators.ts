@@ -354,6 +354,50 @@ export const updateContactRole = [
     .isLength({ max: MAX_SHORT }),
 ];
 
+export const enrichEvents = [
+  body('events')
+    .isArray({ min: 1, max: 20 }).withMessage('events must be an array of 1-20 items'),
+  body('events.*.name')
+    .isString().withMessage('Each event must have a name')
+    .trim()
+    .notEmpty().withMessage('Event name cannot be empty')
+    .isLength({ max: MAX_SHORT }).withMessage(`Event name max ${MAX_SHORT} chars`),
+];
+
+export const bulkCreateEvents = [
+  body('events')
+    .isArray({ min: 1, max: 20 }).withMessage('events must be an array of 1-20 items'),
+  body('events.*.name')
+    .isString().withMessage('Each event must have a name')
+    .trim()
+    .notEmpty().withMessage('Event name cannot be empty')
+    .isLength({ max: MAX_SHORT }),
+  body('events.*.event_date')
+    .optional({ values: 'null' })
+    .isString()
+    .isLength({ max: 30 }),
+  body('events.*.end_date')
+    .optional({ values: 'null' })
+    .isString()
+    .isLength({ max: 30 }),
+  body('events.*.description')
+    .optional({ values: 'null' })
+    .isString()
+    .isLength({ max: MAX_MEDIUM }),
+  body('events.*.location')
+    .optional({ values: 'null' })
+    .isString()
+    .isLength({ max: MAX_SHORT }),
+  body('events.*.city')
+    .optional({ values: 'null' })
+    .isString()
+    .isLength({ max: MAX_SHORT }),
+  body('events.*.country')
+    .optional({ values: 'null' })
+    .isString()
+    .isLength({ max: MAX_SHORT }),
+];
+
 // ---- Auth routes ----
 
 export const setupPasskeyOptions = [
@@ -511,4 +555,12 @@ export const updateSettings = [
     .optional({ values: 'null' })
     .isString()
     .isLength({ max: MAX_LONG }),
+  body('llmSuggestionModel')
+    .optional({ values: 'null' })
+    .isString()
+    .isLength({ max: MAX_SHORT }),
+  body('llm_suggestion_model')
+    .optional({ values: 'null' })
+    .isString()
+    .isLength({ max: MAX_SHORT }),
 ];

@@ -1063,6 +1063,138 @@ Get all events for a contact.
 ]
 ```
 
+### POST /events/enrich
+Enrich one or more events using AI. The LLM fills in dates, location, description, and suggests notable speakers/organizers. Requires LLM settings to be configured.
+
+**Request body:**
+```json
+{
+  "events": [
+    { "name": "KubeCon 2025" },
+    { "name": "AWS re:Invent" }
+  ]
+}
+```
+
+- `events` (required): Array of 1-20 objects, each with a required `name` string.
+
+**Response:**
+```json
+{
+  "events": [
+    {
+      "name": "KubeCon 2025",
+      "event_date": "2025-12-10",
+      "end_date": "2025-12-12",
+      "description": "The Cloud Native Computing Foundation's flagship conference",
+      "location": "Salt Palace Convention Center",
+      "city": "Salt Lake City",
+      "country": "US",
+      "suggested_contacts": [
+        { "name": "Kelsey Hightower", "role": "speaker" },
+        { "name": "Priyanka Sharma", "role": "organizer" }
+      ]
+    }
+  ],
+  "llm_provider": "openai",
+  "llm_model": "gpt-4o-mini"
+}
+```
+
+**Error responses:**
+- `400` — Events array missing/empty, validation errors, or LLM not configured
+- `500` — LLM call failed
+
+### POST /events/bulk
+Batch create multiple events in a single transaction. Does not require LLM configuration.
+
+**Request body:**
+```json
+{
+  "events": [
+    {
+      "name": "KubeCon 2025",
+      "event_date": "2025-12-10",
+      "end_date": "2025-12-12",
+      "description": "Cloud native conference",
+      "location": "Salt Palace Convention Center",
+      "city": "Salt Lake City",
+      "country": "US"
+    },
+    {
+      "name": "AWS re:Invent",
+      "event_date": "2025-12-01",
+      "city": "Las Vegas",
+      "country": "US"
+    }
+  ]
+}
+```
+
+- `events` (required): Array of 1-20 objects. Each requires `name`; all other fields are optional.
+
+**Response (201):**
+```json
+{
+  "events": [
+    {
+      "id": 10,
+      "user_id": 1,
+      "name": "KubeCon 2025",
+      "event_date": "2025-12-10",
+      "end_date": "2025-12-12",
+      "description": "Cloud native conference",
+      "location": "Salt Palace Convention Center",
+      "city": "Salt Lake City",
+      "country": "US",
+      "created_at": "2026-04-06T10:00:00Z",
+      "updated_at": "2026-04-06T10:00:00Z"
+    }
+  ],
+  "errors": []
+}
+```
+
+The `errors` array contains per-index failures: `{ "index": 0, "error": "message" }`.
+
+**Error responses:**
+- `400` — Events array missing/empty or validation errors
+- `500` — Transaction failed
+
+### POST /events/:id/suggest-contacts
+Use AI to suggest notable speakers and organizers for an event, fuzzy-matched against the user's existing contacts. Requires LLM settings to be configured.
+
+**Request:** No body required.
+
+**Response:**
+```json
+{
+  "suggestions": [
+    {
+      "name": "Kelsey Hightower",
+      "role": "speaker",
+      "matched_contact_id": 42,
+      "matched_contact_name": "Kelsey Hightower",
+      "confidence": 1.0
+    },
+    {
+      "name": "Priyanka Sharma",
+      "role": "organizer",
+      "confidence": 0
+    }
+  ],
+  "llm_provider": "openai",
+  "llm_model": "gpt-4o-mini"
+}
+```
+
+- `matched_contact_id` / `matched_contact_name`: Present when the suggestion matches an existing contact (confidence >= 0.5). Already-linked contacts are excluded.
+- `confidence`: 1.0 = exact match, 0.9 = all parts match, 0.7 = last name + initial, 0.5 = partial, 0 = no match.
+
+**Error responses:**
+- `400` — Invalid event ID, event not found, or LLM not configured
+- `500` — LLM call failed
+
 ---
 
 ## Dashboard Endpoint
@@ -1399,6 +1531,9 @@ Common HTTP status codes:
    - POST `/contacts` -> `{ contact: {...}, auto_linked_events?: [...] }`
    - GET `/events/:id` -> `{ event: {...} }`
    - POST `/events` -> `{ event: {...} }`
+   - POST `/events/bulk` -> `{ events: [...], errors: [...] }`
+   - POST `/events/enrich` -> `{ events: [...], llm_provider, llm_model }`
+   - POST `/events/:id/suggest-contacts` -> `{ suggestions: [...], llm_provider, llm_model }`
    - PUT `/events/:id` -> `{ event: {...} }`
 
 4. **List endpoints with metadata** return wrapped objects:

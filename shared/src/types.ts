@@ -184,6 +184,7 @@ export interface Settings {
   llm_base_url?: string;
   llm_key_facts_prompt?: string;
   llm_fun_facts_prompt?: string;
+  llm_suggestion_model?: string;
 }
 
 // Backup Types
@@ -201,4 +202,15 @@ export interface SearchFilters {
   attributes?: number[];
   has_birthday?: boolean;
   needs_reconnect?: boolean;
+}
+
+// Insight Summary Types
+export type InsightPeriod = '30d' | '3m' | '6m' | '12m';
+
+export interface InsightSummary {
+  id: number;
+  user_id: number;
+  period: InsightPeriod;
+  summary: string;
+  generated_at: string;
 }

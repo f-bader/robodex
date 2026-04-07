@@ -121,6 +121,7 @@ export default function SettingsPage() {
     llmBaseUrl: existingSettings?.llm_base_url || '',
     llmKeyFactsPrompt: existingSettings?.llm_key_facts_prompt || '',
     llmFunFactsPrompt: existingSettings?.llm_fun_facts_prompt || '',
+    llmSuggestionModel: existingSettings?.llm_suggestion_model || '',
   };
 
   const [emailConfig, setEmailConfig] = useState(defaultEmailConfig);
@@ -623,7 +624,7 @@ export default function SettingsPage() {
                     value={llmConfig.llmModel}
                     onChange={(e) => setLlmConfig({ ...llmConfig, llmModel: (e.target as HTMLInputElement).value })}
                     placeholder={
-                      llmConfig.llmProvider === 'openai' ? 'gpt-4o-mini' :
+                      llmConfig.llmProvider === 'openai' ? 'gpt-5.4-nano' :
                       llmConfig.llmProvider === 'anthropic' ? 'claude-sonnet-4-20250514' :
                       'llama3'
                     }
@@ -640,6 +641,18 @@ export default function SettingsPage() {
                       'http://localhost:11434'
                     }
                     helperText="Leave blank to use the default URL"
+                  />
+
+                  <TextField
+                    label="Suggestion Model (for event AI)"
+                    value={llmConfig.llmSuggestionModel}
+                    onChange={(e) => setLlmConfig({ ...llmConfig, llmSuggestionModel: (e.target as HTMLInputElement).value })}
+                    placeholder={
+                      llmConfig.llmProvider === 'openai' ? 'gpt-5.4-mini' :
+                      llmConfig.llmProvider === 'anthropic' ? 'claude-sonnet-4-20250514' :
+                      'llama3:70b'
+                    }
+                    helperText="Optional: use a more capable model for event enrichment and contact suggestions. Leave blank to use the model above."
                   />
 
                   <TextField

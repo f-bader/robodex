@@ -12,6 +12,11 @@ import type {
   LinkContactToEventRequest,
   ContactSummaryResponse,
   GenerateSummaryResponse,
+  EnrichEventsRequest,
+  EnrichEventsResponse,
+  BulkCreateEventsRequest,
+  BulkCreateEventsResponse,
+  SuggestContactsResponse,
 } from '@robodex/shared';
 
 // Tags API
@@ -136,6 +141,21 @@ export const eventApi = {
 
   getContactEvents: async (contactId: string): Promise<EventWithRole[]> => {
     const { data } = await apiClient.get(`/contacts/${contactId}/events`);
+    return data;
+  },
+
+  enrich: async (request: EnrichEventsRequest): Promise<EnrichEventsResponse> => {
+    const { data } = await apiClient.post('/events/enrich', request);
+    return data;
+  },
+
+  bulkCreate: async (request: BulkCreateEventsRequest): Promise<BulkCreateEventsResponse> => {
+    const { data } = await apiClient.post('/events/bulk', request);
+    return data;
+  },
+
+  suggestContacts: async (eventId: string): Promise<SuggestContactsResponse> => {
+    const { data } = await apiClient.post(`/events/${eventId}/suggest-contacts`);
     return data;
   },
 };
