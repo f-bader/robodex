@@ -84,9 +84,10 @@ export class InsightService {
 Rules:
 - Return ONLY a plain text summary (NOT JSON, NOT markdown)
 - Keep it to 2-4 sentences
-- Be professional but conversational
+- Do NOT be professional or formal - use a friendly, casual tone as if talking to a friend about their networking activity
 - Mention specific numbers when relevant
 - If activity is low, acknowledge it and suggest ways to stay connected
+- Do NOT make this about leads or sales - this is purely about relationship management and networking insights
 - Do NOT include any formatting, headers, or bullet points`;
 
     const userPrompt = `Here is my CRM activity data for ${PERIOD_LABELS[period]}:\n\n${dataContext}\n\nGenerate a brief summary of my networking activity for this period.`;
