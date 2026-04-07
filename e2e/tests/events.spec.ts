@@ -10,7 +10,7 @@ test.describe('Events CRUD', () => {
     await page.goto('/events/new');
 
     await page.getByLabel('Event Name').fill('Tech Conference 2025');
-    await page.getByLabel('Event Date').fill('2025-06-15');
+    await page.getByLabel('Start Date').fill('2025-06-15');
     await page.getByLabel('Location').fill('Convention Center');
     await page.getByLabel('City').fill('San Francisco');
     await page.getByLabel('Country').fill('USA');

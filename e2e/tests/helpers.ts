@@ -15,7 +15,8 @@ export async function seedContact(
 ): Promise<number> {
   const resp = await page.request.post('/api/contacts', { data });
   const body = await resp.json();
-  return body.id;
+  // API returns { contact: { id, ... } }
+  return body.contact?.id ?? body.id;
 }
 
 /**
