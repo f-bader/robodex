@@ -100,7 +100,8 @@ export default function HomePage() {
         {/* Hero section - Google-style centered search */}
         <div className="flex-shrink-0 flex flex-col items-center pt-12 sm:pt-20 lg:pt-28 pb-8 px-4">
           {/* Logo / Wordmark */}
-          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-primary mb-8 tracking-tight select-none">
+          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-primary mb-8 tracking-tight select-none flex items-center gap-3">
+            <img src="/logo.svg" alt="" className="h-10 sm:h-12 lg:h-14 w-auto" />
             Robodex
           </h1>
 
