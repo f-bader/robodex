@@ -10,7 +10,7 @@ import {
 import type {
   RegistrationResponseJSON,
   AuthenticationResponseJSON,
-} from '@simplewebauthn/server/script/types';
+} from '../types/simplewebauthn.d';
 import { getDatabase } from '../models/database';
 import config from '../config';
 import { getClientIP, hashIP, hashToken } from '../utils/ip';

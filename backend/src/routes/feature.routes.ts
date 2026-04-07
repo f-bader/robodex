@@ -50,13 +50,16 @@ photoRoutes.delete('/:id/photo', PhotoController.deletePhoto);
 export const eventRoutes = Router();
 eventRoutes.use(authenticateRequest);
 eventRoutes.get('/', EventController.getEvents);
-eventRoutes.get('/:id', EventController.getEvent);
 eventRoutes.post('/', v.createEvent, validateRequest, EventController.createEvent);
+eventRoutes.post('/enrich', v.enrichEvents, validateRequest, EventController.enrichEvents);
+eventRoutes.post('/bulk', v.bulkCreateEvents, validateRequest, EventController.bulkCreate);
+eventRoutes.get('/:id', EventController.getEvent);
 eventRoutes.put('/:id', v.updateEvent, validateRequest, EventController.updateEvent);
 eventRoutes.delete('/:id', EventController.deleteEvent);
 eventRoutes.post('/:id/contacts', v.linkContact, validateRequest, EventController.linkContact);
 eventRoutes.put('/:id/contacts/:contactEventId', v.updateContactRole, validateRequest, EventController.updateContactRole);
 eventRoutes.delete('/:id/contacts/:contactEventId', EventController.unlinkContact);
+eventRoutes.post('/:id/suggest-contacts', EventController.suggestContacts);
 
 // Dashboard routes
 export const dashboardRoutes = Router();

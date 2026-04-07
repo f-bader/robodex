@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { TagService, AttributeService, NoteService } from '../services/common.service';
 import { EventService, DashboardService, RecycleBinService } from '../services/feature.service';
+import { EventAIService } from '../services/event-ai.service';
 import { SummaryService } from '../services/summary.service';
 import { parseId } from '../utils/validation';
 import logger from '../utils/logger';
@@ -358,6 +359,67 @@ export class EventController {
     } catch (error) {
       logger.error('Get contact events error:', error);
       res.status(500).json({ error: 'Failed to get events' });
+    }
+  }
+
+  static async enrichEvents(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const { events } = req.body;
+      if (!Array.isArray(events) || events.length === 0) {
+        return res.status(400).json({ error: 'Events array is required' });
+      }
+      const names = events.map((e: { name: string }) => e.name);
+      const result = await EventAIService.enrichEvents(req.user.userId, names);
+      res.json(result);
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Failed to enrich events';
+      if (error instanceof Error && (
+        message.includes('not configured') ||
+        message.includes('incomplete') ||
+        message.includes('parse')
+      )) {
+        return res.status(400).json({ error: message });
+      }
+      logger.error('Enrich events error:', error);
+      res.status(500).json({ error: 'Failed to enrich events' });
+    }
+  }
+
+  static async bulkCreate(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const { events } = req.body;
+      if (!Array.isArray(events) || events.length === 0) {
+        return res.status(400).json({ error: 'Events array is required' });
+      }
+      const result = EventAIService.bulkCreateEvents(req.user.userId, events);
+      res.status(201).json(result);
+    } catch (error) {
+      logger.error('Bulk create events error:', error);
+      res.status(500).json({ error: 'Failed to create events' });
+    }
+  }
+
+  static async suggestContacts(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const eventId = parseId(req.params.id);
+      if (!eventId) return res.status(400).json({ error: 'Invalid event ID' });
+      const result = await EventAIService.suggestContacts(req.user.userId, eventId);
+      res.json(result);
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Failed to suggest contacts';
+      if (error instanceof Error && (
+        message.includes('not configured') ||
+        message.includes('incomplete') ||
+        message.includes('not found') ||
+        message.includes('parse')
+      )) {
+        return res.status(400).json({ error: message });
+      }
+      logger.error('Suggest contacts error:', error);
+      res.status(500).json({ error: 'Failed to suggest contacts' });
     }
   }
 }

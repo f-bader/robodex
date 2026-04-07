@@ -184,6 +184,7 @@ export interface Settings {
   llm_base_url?: string;
   llm_key_facts_prompt?: string;
   llm_fun_facts_prompt?: string;
+  llm_suggestion_model?: string;
 }
 
 // Backup Types

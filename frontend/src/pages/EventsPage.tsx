@@ -1,24 +1,47 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { eventApi } from '@/lib/api';
+import { eventApi, settingsApi } from '@/lib/api';
 import Layout from '@/components/Layout';
 import AppBar from '@/components/AppBar';
 import { Card, CardContent } from '@/components/ui/card';
 import FAB from '@/components/ui/FAB';
 import EmptyState from '@/components/ui/EmptyState';
 import Chip from '@/components/ui/Chip';
-import { EventIcon, PlusIcon, MapPinIcon, PeopleIcon, GridIcon, ListIcon } from '@/components/ui/icons';
+import BulkEventDialog from '@/components/BulkEventDialog';
+import { EventIcon, PlusIcon, MapPinIcon, PeopleIcon, GridIcon, ListIcon, SparklesIcon } from '@/components/ui/icons';
 
 export default function EventsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [fabMenuOpen, setFabMenuOpen] = useState(false);
+  const [bulkDialogOpen, setBulkDialogOpen] = useState(false);
+  const fabMenuRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
 
   const { data: events, isLoading } = useQuery({
     queryKey: ['events'],
     queryFn: () => eventApi.getAll(),
   });
+
+  const { data: settings } = useQuery({
+    queryKey: ['settings'],
+    queryFn: () => settingsApi.get(),
+  });
+
+  const hasLlm = !!settings?.llm_provider;
+
+  // Close FAB menu on outside click
+  useEffect(() => {
+    if (!fabMenuOpen) return;
+    const handler = (e: MouseEvent) => {
+      if (fabMenuRef.current && !fabMenuRef.current.contains(e.target as Node)) {
+        setFabMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [fabMenuOpen]);
 
   const filteredEvents = events?.filter((event) => {
     if (!searchQuery) return true;
@@ -209,14 +232,57 @@ export default function EventsPage() {
         )}
       </main>
 
-      {/* FAB */}
-      <FAB
-        icon={<PlusIcon />}
-        label="New event"
-        variant="primary"
-        className="fixed right-4 bottom-20 lg:bottom-6 z-20"
-        onClick={() => navigate('/events/new')}
-      />
+      {/* FAB with optional menu */}
+      <div ref={fabMenuRef} className="fixed right-4 bottom-20 lg:bottom-6 z-20">
+        {/* Menu popover */}
+        {fabMenuOpen && (
+          <div className="absolute bottom-16 right-0 mb-2 bg-surface-container rounded-[var(--radius-md)] shadow-[var(--shadow-elevation-3)] overflow-hidden min-w-[220px] animate-in fade-in slide-in-from-bottom-2 duration-150">
+            <button
+              onClick={() => {
+                setFabMenuOpen(false);
+                navigate('/events/new');
+              }}
+              className="w-full flex items-center gap-3 px-4 py-3 text-sm text-on-surface hover:bg-on-surface/8 transition-colors cursor-pointer"
+            >
+              <PlusIcon size={18} />
+              <span>Create Event</span>
+            </button>
+            {hasLlm && (
+              <button
+                onClick={() => {
+                  setFabMenuOpen(false);
+                  setBulkDialogOpen(true);
+                }}
+                className="w-full flex items-center gap-3 px-4 py-3 text-sm text-on-surface hover:bg-on-surface/8 transition-colors cursor-pointer"
+              >
+                <SparklesIcon size={18} />
+                <span>Add Multiple Events with AI</span>
+              </button>
+            )}
+          </div>
+        )}
+
+        <FAB
+          icon={<PlusIcon />}
+          label="New event"
+          variant="primary"
+          onClick={() => {
+            if (hasLlm) {
+              setFabMenuOpen((prev) => !prev);
+            } else {
+              navigate('/events/new');
+            }
+          }}
+        />
+      </div>
+
+      {/* Bulk Event Dialog */}
+      {hasLlm && (
+        <BulkEventDialog
+          open={bulkDialogOpen}
+          onClose={() => setBulkDialogOpen(false)}
+        />
+      )}
     </Layout>
   );
 }

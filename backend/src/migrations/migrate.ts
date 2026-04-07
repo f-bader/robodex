@@ -25,6 +25,7 @@ export function runMigrations(): void {
     { name: '003_event_end_date_and_auto_link', up: migration_003_event_end_date_and_auto_link },
     { name: '004_add_llm_settings_and_summaries', up: migration_004_add_llm_settings_and_summaries },
     { name: '005_add_custom_prompts', up: migration_005_add_custom_prompts },
+    { name: '006_add_suggestion_model', up: migration_006_add_suggestion_model },
   ];
 
   for (const migration of migrations) {
@@ -239,6 +240,7 @@ function migration_001_initial_schema(db: any): void {
       llm_api_key TEXT,
       llm_model TEXT,
       llm_base_url TEXT,
+      llm_suggestion_model TEXT,
       FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     );
 
@@ -319,5 +321,13 @@ function migration_005_add_custom_prompts(db: any): void {
   }
   if (!settingsCols.some((col: { name: string }) => col.name === 'llm_fun_facts_prompt')) {
     db.exec(`ALTER TABLE settings ADD COLUMN llm_fun_facts_prompt TEXT;`);
+  }
+}
+
+// Migration 006: Add suggestion model column to settings
+function migration_006_add_suggestion_model(db: any): void {
+  const settingsCols = db.prepare("PRAGMA table_info(settings)").all() as { name: string }[];
+  if (!settingsCols.some((col: { name: string }) => col.name === 'llm_suggestion_model')) {
+    db.exec(`ALTER TABLE settings ADD COLUMN llm_suggestion_model TEXT;`);
   }
 }

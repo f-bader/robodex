@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
-import { eventApi } from '@/lib/api';
+import { eventApi, settingsApi } from '@/lib/api';
 import Layout from '@/components/Layout';
 import AppBar from '@/components/AppBar';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -14,7 +14,8 @@ import { Dialog, DialogTitle, DialogContent, DialogActions } from '@/components/
 import { showSnackbar } from '@/components/ui/Snackbar';
 import EmptyState from '@/components/ui/EmptyState';
 import ContactAutocomplete from '@/components/ContactAutocomplete';
-import { EditIcon, DeleteIcon, PlusIcon, PeopleIcon, CloseIcon, SaveIcon, EventIcon, MapPinIcon } from '@/components/ui/icons';
+import SuggestContactsPanel from '@/components/SuggestContactsPanel';
+import { EditIcon, DeleteIcon, PlusIcon, PeopleIcon, CloseIcon, SaveIcon, EventIcon, MapPinIcon, SparklesIcon } from '@/components/ui/icons';
 import type { CreateEventRequest, UpdateEventRequest } from '@robodex/shared';
 import { EVENT_ROLE_PRESETS } from '@robodex/shared';
 
@@ -145,6 +146,40 @@ export default function EventDetailPage() {
     },
     onError: () => {
       showSnackbar({ message: 'Failed to update role', type: 'error' });
+    },
+  });
+
+  // LLM settings check
+  const { data: settings } = useQuery({
+    queryKey: ['settings'],
+    queryFn: () => settingsApi.get(),
+  });
+  const hasLlm = !!settings?.llm_provider;
+
+  // AI autofill mutation
+  const enrichMutation = useMutation({
+    mutationFn: (name: string) =>
+      eventApi.enrich({ events: [{ name }] }),
+    onSuccess: (data) => {
+      const enriched = data.events[0];
+      if (enriched) {
+        setFormData((prev) => ({
+          ...prev,
+          name: enriched.name || prev.name,
+          event_date: enriched.event_date || prev.event_date,
+          end_date: enriched.end_date || prev.end_date,
+          description: enriched.description || prev.description,
+          location: enriched.location || prev.location,
+          city: enriched.city || prev.city,
+          country: enriched.country || prev.country,
+        }));
+        showSnackbar({ message: 'Event details filled by AI', type: 'success' });
+      }
+    },
+    onError: (err: unknown) => {
+      const axiosErr = err as { response?: { data?: { error?: string } } };
+      const serverMessage = axiosErr?.response?.data?.error;
+      showSnackbar({ message: serverMessage || 'Failed to enrich event', type: 'error' });
     },
   });
 
@@ -354,13 +389,34 @@ export default function EventDetailPage() {
               <CardTitle>Event Details</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <TextField
-                label="Event Name"
-                value={formData.name || ''}
-                onChange={(e) => setFormData({ ...formData, name: (e.target as HTMLInputElement).value })}
-                required
-                placeholder="e.g., Tech Conference 2024"
-              />
+              <div>
+                <TextField
+                  label="Event Name"
+                  value={formData.name || ''}
+                  onChange={(e) => setFormData({ ...formData, name: (e.target as HTMLInputElement).value })}
+                  required
+                  placeholder="e.g., Tech Conference 2024"
+                />
+                {hasLlm && isNew && (
+                  <Button
+                    variant="tonal"
+                    size="sm"
+                    className="mt-2"
+                    onClick={() => {
+                      const name = formData.name?.trim();
+                      if (!name) {
+                        showSnackbar({ message: 'Enter an event name first', type: 'error' });
+                        return;
+                      }
+                      enrichMutation.mutate(name);
+                    }}
+                    disabled={enrichMutation.isPending || !formData.name?.trim()}
+                  >
+                    <SparklesIcon size={16} />
+                    {enrichMutation.isPending ? 'Filling...' : 'Autofill with AI'}
+                  </Button>
+                )}
+              </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <TextField
@@ -520,6 +576,20 @@ export default function EventDetailPage() {
                   title="No contacts linked"
                   description="Add contacts who attended this event"
                   className="py-8"
+                />
+              )}
+
+              {/* AI Contact Suggestions */}
+              {hasLlm && event && (
+                <SuggestContactsPanel
+                  eventId={id!}
+                  linkedContactIds={linkedContactIds}
+                  onLinkContact={(contactId, role) => {
+                    linkContactMutation.mutate({
+                      eventId: id!,
+                      request: { contact_id: contactId, role },
+                    });
+                  }}
                 />
               )}
 

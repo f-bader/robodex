@@ -61,7 +61,6 @@ export class LLMService {
   ): Promise<LLMResponse> {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 60000);
-
     try {
       const response = await fetch(`${baseUrl}/chat/completions`, {
         method: 'POST',
@@ -73,7 +72,7 @@ export class LLMService {
           model,
           messages,
           temperature: 0.3,
-          max_tokens: 1024,
+          max_completion_tokens: 1024,
         }),
         signal: controller.signal,
       });

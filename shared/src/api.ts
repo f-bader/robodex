@@ -240,6 +240,7 @@ export interface UpdateSettingsRequest {
   llmBaseUrl?: string;
   llmKeyFactsPrompt?: string;
   llmFunFactsPrompt?: string;
+  llmSuggestionModel?: string;
 }
 
 // Contact Summaries
@@ -267,6 +268,60 @@ export interface FunFactsResponse {
   llm_provider: string;
   llm_model: string;
   generated_at: string;
+}
+
+// Event AI Enrichment
+export interface EnrichEventItem {
+  name: string;
+}
+
+export interface EnrichEventsRequest {
+  events: EnrichEventItem[];
+}
+
+export interface EnrichedEventResult {
+  name: string;
+  event_date?: string;
+  end_date?: string;
+  description?: string;
+  location?: string;
+  city?: string;
+  country?: string;
+  suggested_contacts?: Array<{
+    name: string;
+    role: string;
+  }>;
+}
+
+export interface EnrichEventsResponse {
+  events: EnrichedEventResult[];
+  llm_provider: string;
+  llm_model: string;
+}
+
+// Bulk Event Creation
+export interface BulkCreateEventsRequest {
+  events: CreateEventRequest[];
+}
+
+export interface BulkCreateEventsResponse {
+  events: EventWithContacts[];
+  errors?: Array<{ index: number; error: string }>;
+}
+
+// Event Contact Suggestions
+export interface SuggestedContact {
+  name: string;
+  role: string;
+  matched_contact_id?: number;
+  matched_contact_name?: string;
+  confidence: number;
+}
+
+export interface SuggestContactsResponse {
+  suggestions: SuggestedContact[];
+  llm_provider: string;
+  llm_model: string;
 }
 
 // Import
