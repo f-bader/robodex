@@ -87,6 +87,9 @@ app.use('/api/backups', backupRoutes);
 const PHOTOS_DIR = path.resolve(__dirname, '../../uploads/photos');
 app.get('/api/photos/:filename', authenticateRequest, (req, res) => {
   const { filename } = req.params;
+  if (typeof filename !== 'string') {
+    return res.status(400).json({ error: 'Invalid filename' });
+  }
   // Only allow safe filenames (alphanumeric, underscores, hyphens, dots)
   if (!/^[\w.-]+$/.test(filename)) {
     return res.status(400).json({ error: 'Invalid filename' });

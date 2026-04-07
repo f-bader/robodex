@@ -85,7 +85,11 @@ const storage = multer.diskStorage({
     cb(null, PHOTOS_DIR);
   },
   filename: (req, file, cb) => {
-    const contactId = parseInt(req.params.id, 10);
+    const id = req.params.id;
+    if (typeof id !== 'string') {
+      return cb(new Error('Invalid contact ID'), '');
+    }
+    const contactId = parseInt(id, 10);
     if (isNaN(contactId) || contactId <= 0) {
       return cb(new Error('Invalid contact ID'), '');
     }
