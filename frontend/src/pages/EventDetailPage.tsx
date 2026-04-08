@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
-import { eventApi, settingsApi } from '@/lib/api';
+import { eventApi, settingsApi, contactApi } from '@/lib/api';
 import Layout from '@/components/Layout';
 import AppBar from '@/components/AppBar';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -182,6 +182,26 @@ export default function EventDetailPage() {
       showSnackbar({ message: serverMessage || 'Failed to enrich event', type: 'error' });
     },
   });
+
+  const handleCreateAndLink = async (name: string, role: string) => {
+    if (!id) return;
+    const nameParts = name.trim().split(/\s+/);
+    const firstname = nameParts[0];
+    const lastname = nameParts.length > 1 ? nameParts.slice(1).join(' ') : undefined;
+    try {
+      const { contact } = await contactApi.create({ firstname, lastname });
+      await linkContactMutation.mutateAsync({
+        eventId: id,
+        request: { contact_id: contact.id, role },
+      });
+      showSnackbar({
+        message: `Created ${contact.firstname}${contact.lastname ? ' ' + contact.lastname : ''} and linked as ${role}`,
+        type: 'success',
+      });
+    } catch {
+      showSnackbar({ message: 'Failed to create contact', type: 'error' });
+    }
+  };
 
   const handleSave = () => {
     if (!formData.name) {
@@ -590,6 +610,7 @@ export default function EventDetailPage() {
                       request: { contact_id: contactId, role },
                     });
                   }}
+                  onCreateAndLink={handleCreateAndLink}
                 />
               )}
 

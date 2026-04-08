@@ -3,7 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { eventApi } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import Chip from '@/components/ui/Chip';
-import { SparklesIcon, PlusIcon } from '@/components/ui/icons';
+import { SparklesIcon, PlusIcon, PersonAddIcon } from '@/components/ui/icons';
 import { showSnackbar } from '@/components/ui/Snackbar';
 import type { SuggestedContact } from '@robodex/shared';
 
@@ -11,16 +11,19 @@ interface SuggestContactsPanelProps {
   eventId: string;
   linkedContactIds: number[];
   onLinkContact: (contactId: number, role: string) => void;
+  onCreateAndLink: (name: string, role: string) => Promise<void>;
 }
 
 export default function SuggestContactsPanel({
   eventId,
   linkedContactIds,
   onLinkContact,
+  onCreateAndLink,
 }: SuggestContactsPanelProps) {
   const [suggestions, setSuggestions] = useState<SuggestedContact[]>([]);
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
   const [hasGenerated, setHasGenerated] = useState(false);
+  const [creating, setCreating] = useState<Set<string>>(new Set());
 
   const suggestMutation = useMutation({
     mutationFn: () => eventApi.suggestContacts(eventId),
@@ -51,6 +54,20 @@ export default function SuggestContactsPanel({
 
   const handleDismiss = (name: string) => {
     setDismissed((prev) => new Set([...prev, name]));
+  };
+
+  const handleCreateAndLink = async (suggestion: SuggestedContact) => {
+    setCreating((prev) => new Set([...prev, suggestion.name]));
+    try {
+      await onCreateAndLink(suggestion.name, suggestion.role);
+      setDismissed((prev) => new Set([...prev, suggestion.name]));
+    } finally {
+      setCreating((prev) => {
+        const next = new Set(prev);
+        next.delete(suggestion.name);
+        return next;
+      });
+    }
   };
 
   // Filter out already-linked and dismissed suggestions
@@ -119,7 +136,7 @@ export default function SuggestContactsPanel({
                   </div>
                 </div>
                 <div className="flex items-center gap-1 flex-shrink-0">
-                  {suggestion.matched_contact_id && (
+                  {suggestion.matched_contact_id ? (
                     <Button
                       variant="tonal"
                       size="sm"
@@ -127,6 +144,16 @@ export default function SuggestContactsPanel({
                     >
                       <PlusIcon size={14} />
                       Add
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="outlined"
+                      size="sm"
+                      onClick={() => handleCreateAndLink(suggestion)}
+                      disabled={creating.has(suggestion.name)}
+                    >
+                      <PersonAddIcon size={14} />
+                      {creating.has(suggestion.name) ? 'Creating...' : 'Create & Add'}
                     </Button>
                   )}
                   <button
