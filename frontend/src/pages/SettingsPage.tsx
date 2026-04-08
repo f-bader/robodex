@@ -625,7 +625,7 @@ export default function SettingsPage() {
                     onChange={(e) => setLlmConfig({ ...llmConfig, llmModel: (e.target as HTMLInputElement).value })}
                     placeholder={
                       llmConfig.llmProvider === 'openai' ? 'gpt-5.4-nano' :
-                      llmConfig.llmProvider === 'anthropic' ? 'claude-sonnet-4-20250514' :
+                      llmConfig.llmProvider === 'anthropic' ? 'claude-haiku-4-5' :
                       'llama3'
                     }
                     helperText="Leave blank to use the default model"
@@ -649,7 +649,7 @@ export default function SettingsPage() {
                     onChange={(e) => setLlmConfig({ ...llmConfig, llmSuggestionModel: (e.target as HTMLInputElement).value })}
                     placeholder={
                       llmConfig.llmProvider === 'openai' ? 'gpt-5.4-mini' :
-                      llmConfig.llmProvider === 'anthropic' ? 'claude-sonnet-4-20250514' :
+                      llmConfig.llmProvider === 'anthropic' ? 'claude-sonnet-4-6' :
                       'llama3:70b'
                     }
                     helperText="Optional: use a more capable model for event enrichment and contact suggestions. Leave blank to use the model above."

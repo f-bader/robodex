@@ -180,6 +180,8 @@ export class EventAIService {
 
     const isSingle = eventNames.length === 1;
 
+    logger.info(`[EventAI] enrichEvents: enriching ${eventNames.length} event(s) with provider=${provider}, model=${model}`);
+
     const systemPrompt = `You are a personal CRM assistant that helps enrich event information. Given event name(s), provide structured details about each event.
 
 For each event, return a JSON object with these fields:
@@ -216,7 +218,9 @@ General rules:
     const response = await LLMService.chatCompletion(config, [
       { role: 'system', content: systemPrompt },
       { role: 'user', content: userPrompt },
-    ]);
+    ], { webSearch: true });
+
+    logger.info(`[EventAI] enrichEvents: received LLM response (${response.content.length} chars)`);
 
     let enrichedEvents: EnrichedEventResult[];
     try {
@@ -308,6 +312,8 @@ General rules:
 
     const { config, provider, model } = getLLMConfig(userId, true);
 
+    logger.info(`[EventAI] suggestContacts: suggesting contacts for event "${event.name}" (id=${eventId}) with provider=${provider}, model=${model}`);
+
     const systemPrompt = `You are a personal CRM assistant. Given an event, identify people who are CONFIRMED to have been speakers, organizers, or key participants at THIS SPECIFIC event.
 
 CRITICAL RULES:
@@ -340,7 +346,9 @@ Response format:
     const response = await LLMService.chatCompletion(config, [
       { role: 'system', content: systemPrompt },
       { role: 'user', content: userPrompt },
-    ]);
+    ], { webSearch: true });
+
+    logger.info(`[EventAI] suggestContacts: received LLM response (${response.content.length} chars)`);
 
     let rawSuggestions: Array<{ name: string; role: string }>;
     try {
