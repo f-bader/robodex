@@ -327,7 +327,7 @@ CRITICAL RULES:
 
 Response format:
 - Return ONLY a JSON array of objects with "name" (full name) and "role" ("speaker", "organizer", or "attendee")
-- Include up to 10 people maximum
+- Include up to 30 people maximum
 - Do NOT include any text outside the JSON array
 - The response must be valid JSON
 - When unsure, return: []`;
