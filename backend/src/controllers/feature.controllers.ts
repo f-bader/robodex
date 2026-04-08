@@ -371,7 +371,9 @@ export class EventController {
         return res.status(400).json({ error: 'Events array is required' });
       }
       const names = events.map((e: { name: string }) => e.name);
+      logger.info(`[EventController] enrichEvents called with ${names.length} event(s): ${names.join(', ')}`);
       const result = await EventAIService.enrichEvents(req.user.userId, names);
+      logger.info(`[EventController] enrichEvents completed successfully`);
       res.json(result);
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Failed to enrich events';
@@ -407,7 +409,9 @@ export class EventController {
       if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
       const eventId = parseId(req.params.id);
       if (!eventId) return res.status(400).json({ error: 'Invalid event ID' });
+      logger.info(`[EventController] suggestContacts called for event id=${eventId}`);
       const result = await EventAIService.suggestContacts(req.user.userId, eventId);
+      logger.info(`[EventController] suggestContacts completed with ${result.suggestions.length} suggestion(s)`);
       res.json(result);
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Failed to suggest contacts';

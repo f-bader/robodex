@@ -12,6 +12,11 @@ interface ChatMessage {
   content: string;
 }
 
+interface ChatCompletionOptions {
+  /** Enable web search for providers that support it (OpenAI, Anthropic). */
+  webSearch?: boolean;
+}
+
 interface LLMResponse {
   content: string;
 }
@@ -24,7 +29,7 @@ const DEFAULT_BASE_URLS: Record<string, string> = {
 
 const DEFAULT_MODELS: Record<string, string> = {
   openai: 'gpt-5.4-nano',
-  anthropic: 'claude-sonnet-4-20250514',
+  anthropic: 'claude-sonnet-4-6',
   ollama: 'llama3',
 };
 
@@ -51,17 +56,33 @@ export class LLMService {
   /**
    * Send a chat completion request to the configured LLM provider.
    * Uses native fetch() -- no external dependencies needed.
+   *
+   * When options.webSearch is true, the request includes a web search tool
+   * so the model can look up real-time information (OpenAI and Anthropic only;
+   * silently ignored for Ollama / local models).
    */
-  static async chatCompletion(config: LLMConfig, messages: ChatMessage[]): Promise<LLMResponse> {
+  static async chatCompletion(
+    config: LLMConfig,
+    messages: ChatMessage[],
+    options?: ChatCompletionOptions,
+  ): Promise<LLMResponse> {
     const provider = config.provider.toLowerCase();
     const model = config.model || DEFAULT_MODELS[provider] || '';
     const baseUrl = config.baseUrl || DEFAULT_BASE_URLS[provider] || '';
+    const webSearch = options?.webSearch ?? false;
+
+    if (webSearch) {
+      logger.info(`[LLM] Web search enabled for provider=${provider}, model=${model}`);
+    }
 
     switch (provider) {
       case 'openai':
+        if (webSearch) {
+          return LLMService.openaiResponsesCompletion(baseUrl, config.apiKey, model, messages);
+        }
         return LLMService.openaiCompletion(baseUrl, config.apiKey, model, messages);
       case 'anthropic':
-        return LLMService.anthropicCompletion(baseUrl, config.apiKey, model, messages);
+        return LLMService.anthropicCompletion(baseUrl, config.apiKey, model, messages, webSearch);
       case 'ollama':
         return LLMService.ollamaCompletion(baseUrl, model, messages);
       default:
@@ -116,6 +137,98 @@ export class LLMService {
   }
 
   /**
+   * OpenAI Responses API with web search tool.
+   * Uses /v1/responses instead of /v1/chat/completions to enable
+   * built-in tools like web_search.
+   */
+  private static async openaiResponsesCompletion(
+    baseUrl: string,
+    apiKey: string,
+    model: string,
+    messages: ChatMessage[],
+  ): Promise<LLMResponse> {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 90000); // longer timeout for web search
+
+    try {
+      // The Responses API uses "input" instead of "messages", and accepts
+      // the same {role, content} format for multi-turn input.
+      const input = messages.map(m => ({
+        role: m.role === 'system' ? 'developer' as const : m.role,
+        content: m.content,
+      }));
+
+      // Strip /v1 suffix if present, since we append /v1/responses ourselves
+      const normalizedBase = baseUrl.replace(/\/v1\/?$/, '');
+
+      const response = await fetch(`${normalizedBase}/v1/responses`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model,
+          input,
+          tools: [{ type: 'web_search' }],
+          temperature: 0.3,
+          max_output_tokens: 1024,
+        }),
+        signal: controller.signal,
+      });
+
+      if (!response.ok) {
+        const errorText = await response.text().catch(() => 'Unknown error');
+        throw new Error(`OpenAI Responses API error (${response.status}): ${errorText}`);
+      }
+
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const data: any = await response.json();
+
+      // Log web search activity from the Responses API output
+      if (Array.isArray(data.output)) {
+        const searchCalls = data.output.filter((item: any) => item.type === 'web_search_call');
+        if (searchCalls.length > 0) {
+          for (const call of searchCalls) {
+            const status = call.status || 'unknown';
+            const action = call.action;
+            const queries = action?.type === 'search' && Array.isArray(action.queries)
+              ? action.queries.join(', ')
+              : undefined;
+            logger.info(`[OpenAI web search] status=${status}${queries ? `, queries="${queries}"` : ''}`);
+          }
+          logger.info(`[OpenAI web search] ${searchCalls.length} search(es) performed for model=${model}`);
+        } else {
+          logger.info(`[OpenAI web search] model=${model} did not invoke web search`);
+        }
+      }
+
+      // The Responses API provides a convenience field `output_text` with the
+      // concatenated text from all message output items.
+      if (data.output_text) {
+        return { content: data.output_text };
+      }
+
+      // Fallback: iterate output items looking for message content
+      if (Array.isArray(data.output)) {
+        for (const item of data.output) {
+          if (item.type === 'message' && Array.isArray(item.content)) {
+            for (const block of item.content) {
+              if (block.type === 'output_text' && block.text) {
+                return { content: block.text };
+              }
+            }
+          }
+        }
+      }
+
+      throw new Error('Empty response from OpenAI Responses API');
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  /**
    * Anthropic Messages API
    */
   private static async anthropicCompletion(
@@ -123,9 +236,11 @@ export class LLMService {
     apiKey: string,
     model: string,
     messages: ChatMessage[],
+    webSearch = false,
   ): Promise<LLMResponse> {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 60000);
+    // Longer timeout when web search is enabled since the API performs searches
+    const timeout = setTimeout(() => controller.abort(), webSearch ? 90000 : 60000);
 
     // Anthropic uses a separate system parameter, not a system message
     const systemMsg = messages.find(m => m.role === 'system');
@@ -139,6 +254,9 @@ export class LLMService {
       };
       if (systemMsg) {
         body.system = systemMsg.content;
+      }
+      if (webSearch) {
+        body.tools = [{ type: 'web_search_20250305', name: 'web_search', max_uses: 3 }];
       }
 
       const response = await fetch(`${baseUrl}/v1/messages`, {
@@ -159,6 +277,40 @@ export class LLMService {
 
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const data: any = await response.json();
+
+      // When web search is enabled, the content array may contain mixed block
+      // types (server_tool_use, web_search_tool_result, text). We extract and
+      // concatenate all text blocks.
+      if (webSearch && Array.isArray(data.content)) {
+        // Log web search activity from the response blocks
+        const searchUses = data.content.filter((b: any) => b.type === 'server_tool_use' && b.name === 'web_search');
+        const searchResults = data.content.filter((b: any) => b.type === 'web_search_tool_result');
+        if (searchUses.length > 0) {
+          for (const use of searchUses) {
+            const query = use.input?.query;
+            logger.info(`[Anthropic web search] query="${query || 'unknown'}"`);
+          }
+          const resultCount = searchResults.reduce((sum: number, r: any) => {
+            return sum + (Array.isArray(r.content) ? r.content.filter((c: any) => c.type === 'web_search_result').length : 0);
+          }, 0);
+          logger.info(`[Anthropic web search] ${searchUses.length} search(es), ${resultCount} result(s) returned for model=${model}`);
+        } else {
+          logger.info(`[Anthropic web search] model=${model} did not invoke web search`);
+        }
+
+        const textParts: string[] = [];
+        for (const block of data.content) {
+          if (block.type === 'text' && block.text) {
+            textParts.push(block.text);
+          }
+        }
+        const content = textParts.join('');
+        if (!content) {
+          throw new Error('Empty response from Anthropic API');
+        }
+        return { content };
+      }
+
       const content = data.content?.[0]?.text;
       if (!content) {
         throw new Error('Empty response from Anthropic API');
