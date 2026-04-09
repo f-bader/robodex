@@ -382,7 +382,7 @@ Response format:
     const suggestions: SuggestedContact[] = rawSuggestions.map(suggestion => {
       const match = fuzzyMatchContact(suggestion.name, contacts);
 
-      if (match && !linkedIds.has(match.contact.id)) {
+      if (match) {
         const matchedName = [match.contact.firstname, match.contact.lastname]
           .filter(Boolean)
           .join(' ');
