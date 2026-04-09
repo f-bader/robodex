@@ -12,6 +12,7 @@ interface Config {
   uploadMaxSize: number;
   trustProxy: boolean;
   authBypass: boolean;
+  demoMode: boolean;
   smtp?: {
     host: string;
     port: number;
@@ -22,6 +23,8 @@ interface Config {
   emailNotificationsEnabled: boolean;
 }
 
+const demoMode = process.env.DEMO_MODE === 'true';
+
 const config: Config = {
   port: parseInt(process.env.PORT || '3000', 10),
   nodeEnv: process.env.NODE_ENV || 'development',
@@ -29,7 +32,8 @@ const config: Config = {
   databasePath: process.env.DATABASE_PATH || './data/robodex.db',
   uploadMaxSize: parseInt(process.env.UPLOAD_MAX_SIZE || '5242880', 10),
   trustProxy: process.env.TRUST_PROXY === 'true',
-  authBypass: process.env.AUTH_BYPASS === 'true',
+  authBypass: demoMode || process.env.AUTH_BYPASS === 'true',
+  demoMode,
   emailNotificationsEnabled: process.env.EMAIL_NOTIFICATIONS_ENABLED === 'true',
 };
 
@@ -58,6 +62,11 @@ if (!config.jwtSecret) {
 
 if (config.authBypass && config.nodeEnv === 'production') {
   console.error('ERROR: AUTH_BYPASS must not be enabled in production');
+  process.exit(1);
+}
+
+if (config.demoMode && config.nodeEnv === 'production') {
+  console.error('ERROR: DEMO_MODE must not be enabled in production');
   process.exit(1);
 }
 

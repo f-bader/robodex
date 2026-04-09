@@ -1,4 +1,6 @@
+import config from '../config';
 import logger from '../utils/logger';
+import { DemoLLMService } from './demo-llm.service';
 
 export interface LLMConfig {
   provider: string;
@@ -62,13 +64,17 @@ export class LLMService {
    * silently ignored for Ollama / local models).
    */
   static async chatCompletion(
-    config: LLMConfig,
+    llmConfig: LLMConfig,
     messages: ChatMessage[],
     options?: ChatCompletionOptions,
   ): Promise<LLMResponse> {
-    const provider = config.provider.toLowerCase();
-    const model = config.model || DEFAULT_MODELS[provider] || '';
-    const baseUrl = config.baseUrl || DEFAULT_BASE_URLS[provider] || '';
+    if (config.demoMode) {
+      return DemoLLMService.fakeCompletion(messages);
+    }
+
+    const provider = llmConfig.provider.toLowerCase();
+    const model = llmConfig.model || DEFAULT_MODELS[provider] || '';
+    const baseUrl = llmConfig.baseUrl || DEFAULT_BASE_URLS[provider] || '';
     const webSearch = options?.webSearch ?? false;
 
     if (webSearch) {
@@ -78,11 +84,11 @@ export class LLMService {
     switch (provider) {
       case 'openai':
         if (webSearch) {
-          return LLMService.openaiResponsesCompletion(baseUrl, config.apiKey, model, messages);
+          return LLMService.openaiResponsesCompletion(baseUrl, llmConfig.apiKey, model, messages);
         }
-        return LLMService.openaiCompletion(baseUrl, config.apiKey, model, messages);
+        return LLMService.openaiCompletion(baseUrl, llmConfig.apiKey, model, messages);
       case 'anthropic':
-        return LLMService.anthropicCompletion(baseUrl, config.apiKey, model, messages, webSearch);
+        return LLMService.anthropicCompletion(baseUrl, llmConfig.apiKey, model, messages, webSearch);
       case 'ollama':
         return LLMService.ollamaCompletion(baseUrl, model, messages);
       default:

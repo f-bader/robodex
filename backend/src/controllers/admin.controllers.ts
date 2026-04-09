@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import multer from 'multer';
 import path from 'path';
 import os from 'os';
+import config from '../config';
 import { BackupService } from '../services/cron.service';
 import { getDatabase } from '../models/database';
 import { parseId } from '../utils/validation';
@@ -143,7 +144,7 @@ export class SettingsController {
         // Mask the LLM API key in API responses
         settings.llm_api_key = '********';
       }
-      res.json({ settings });
+      res.json({ settings, demo_mode: config.demoMode });
     } catch (error) {
       logger.error('Get settings error:', error);
       res.status(500).json({ error: 'Failed to get settings' });

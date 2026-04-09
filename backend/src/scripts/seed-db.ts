@@ -2,8 +2,6 @@
 import Database from 'better-sqlite3';
 import path from 'path';
 
-const dbPath = process.env.DATABASE_PATH || path.join(__dirname, '../../data/robodex.db');
-
 // ---------------------------------------------------------------------------
 // Altered Carbon universe characters (50+)
 // ---------------------------------------------------------------------------
@@ -368,9 +366,6 @@ const noteTemplates = [
   'Has a new technique for detecting cloned cortical stacks using behavioral biometrics.',
 ];
 
-// Roles for event assignments
-const roles = ['speaker', 'attendee', 'organizer', 'volunteer'];
-
 // ---------------------------------------------------------------------------
 // Helper: random int in [min, max]
 // ---------------------------------------------------------------------------
@@ -390,24 +385,15 @@ function randomDate(startYear: number, endYear: number): string {
 }
 
 // ---------------------------------------------------------------------------
-// Main seed logic
+// Exportable seed function
 // ---------------------------------------------------------------------------
-try {
-  const db = new Database(dbPath);
-  db.pragma('journal_mode = WAL');
-  db.pragma('foreign_keys = ON');
 
-  // Verify the DB has a user; seed requires at least one user
-  const user = db.prepare('SELECT id FROM users LIMIT 1').get() as { id: number } | undefined;
-  if (!user) {
-    console.error('No user found in the database. Please run the app setup first (create account via /setup).');
-    process.exit(1);
-  }
-  const userId = user.id;
-
-  console.log(`Seeding database for user ID ${userId}...`);
-
-  // Use a transaction for speed and atomicity
+/**
+ * Seed the database with Altered Carbon demo data.
+ * Can be called programmatically (e.g. from demo bootstrap) or via the
+ * standalone script wrapper below.
+ */
+export function seedDatabase(db: Database.Database, userId: number): void {
   const seed = db.transaction(() => {
     // --- Tags ---
     const insertTag = db.prepare('INSERT INTO tags (user_id, name, color) VALUES (?, ?, ?)');
@@ -563,17 +549,41 @@ try {
 
   seed();
 
-  db.close();
-
-  console.log('\nSeed completed successfully!');
+  console.log(`\nSeed completed successfully!`);
   console.log(`  ${contacts.length} contacts (Altered Carbon universe)`);
   console.log(`  ${events.length} cybersecurity events`);
   console.log(`  ${tags.length} tags`);
   console.log(`  ${attributes.length} attributes`);
   console.log('  1-10 notes per contact');
   console.log('  5-15 participants per event');
+}
 
-} catch (error) {
-  console.error('Error seeding database:', error);
-  process.exit(1);
+// ---------------------------------------------------------------------------
+// Standalone script entry point
+// ---------------------------------------------------------------------------
+// Only runs when executed directly (not when imported)
+const isDirectExecution = require.main === module || process.argv[1]?.endsWith('seed-db.ts');
+
+if (isDirectExecution) {
+  try {
+    const dbPath = process.env.DATABASE_PATH || path.join(__dirname, '../../data/robodex.db');
+    const db = new Database(dbPath);
+    db.pragma('journal_mode = WAL');
+    db.pragma('foreign_keys = ON');
+
+    // Verify the DB has a user; seed requires at least one user
+    const user = db.prepare('SELECT id FROM users LIMIT 1').get() as { id: number } | undefined;
+    if (!user) {
+      console.error('No user found in the database. Please run the app setup first (create account via /setup).');
+      process.exit(1);
+    }
+
+    console.log(`Seeding database for user ID ${user.id}...`);
+    seedDatabase(db, user.id);
+
+    db.close();
+  } catch (error) {
+    console.error('Error seeding database:', error);
+    process.exit(1);
+  }
 }
