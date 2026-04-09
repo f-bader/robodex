@@ -14,6 +14,7 @@ import EventsPage from '@/pages/EventsPage';
 import EventDetailPage from '@/pages/EventDetailPage';
 import InsightsPage from '@/pages/InsightsPage';
 import ImportContactsPage from '@/pages/ImportContactsPage';
+import DemoBanner from '@/components/DemoBanner';
 
 const AUTH_BYPASS = import.meta.env.VITE_AUTH_BYPASS === 'true';
 
@@ -88,6 +89,7 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <AuthProvider>
+          <DemoBanner />
           <Routes>
             <Route path="/setup" element={<SetupPage />} />
             <Route

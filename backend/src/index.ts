@@ -12,6 +12,7 @@ import { runMigrations } from './migrations/migrate';
 import { errorHandler, notFoundHandler } from './middleware/errors';
 import { authenticateRequest } from './middleware/auth';
 import { CronService } from './services/cron.service';
+import { bootstrapDemo } from './scripts/demo-bootstrap';
 import authRoutes from './routes/auth.routes';
 import contactRoutes from './routes/contact.routes';
 import { tagRoutes, attributeRoutes, noteRoutes, contactRelationRoutes, photoRoutes, eventRoutes, dashboardRoutes, recycleBinRoutes, insightRoutes } from './routes/feature.routes';
@@ -66,7 +67,11 @@ app.use('/api/auth', authLimiter);
 
 // Health check endpoint
 app.get('/health', (req, res) => {
-  res.json({ status: 'ok', timestamp: new Date().toISOString() });
+  res.json({
+    status: 'ok',
+    timestamp: new Date().toISOString(),
+    demo_mode: config.demoMode,
+  });
 });
 
 // API routes
@@ -119,13 +124,18 @@ app.use(notFoundHandler);
 app.use(errorHandler);
 
 // Initialize database and start server
-function startServer() {
+async function startServer() {
   try {
     logger.info('Initializing database...');
     initDatabase();
     
     logger.info('Running migrations...');
     runMigrations();
+
+    if (config.demoMode) {
+      logger.info('Demo mode enabled -- bootstrapping demo data...');
+      await bootstrapDemo();
+    }
     
     logger.info('Initializing cron jobs...');
     CronService.initCronJobs();
@@ -133,11 +143,18 @@ function startServer() {
     if (config.authBypass) {
       logger.warn('AUTH_BYPASS is enabled -- all endpoints accessible without authentication');
     }
+
+    if (config.demoMode) {
+      logger.info('Demo mode is active -- all LLM/AI calls return simulated responses');
+    }
     
     app.listen(config.port, () => {
-      logger.info(`🚀 Robodex server running on port ${config.port}`);
+      logger.info(`Robodex server running on port ${config.port}`);
       logger.info(`   Environment: ${config.nodeEnv}`);
       logger.info(`   Database: ${config.databasePath}`);
+      if (config.demoMode) {
+        logger.info(`   Mode: DEMO (AI responses are simulated)`);
+      }
     });
   } catch (error) {
     logger.error('Failed to start server:', error);

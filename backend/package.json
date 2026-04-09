@@ -10,6 +10,7 @@
     "migrate": "node dist/migrations/migrate.js",
     "clean": "tsx src/scripts/clean-db.ts",
     "seed": "tsx src/scripts/seed-db.ts",
+    "demo": "DEMO_MODE=true AUTH_BYPASS=true tsx watch src/index.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage"
