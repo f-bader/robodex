@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { TagController, AttributeController, NoteController, EventController, DashboardController, RecycleBinController, SummaryController, InsightController } from '../controllers/feature.controllers';
 import { PhotoController } from '../controllers/photo.controller';
 import { authenticateRequest } from '../middleware/auth';
+import { aiLimiter, importLimiter, photoUploadLimiter } from '../middleware/rate-limit';
 import { validateRequest } from '../middleware/errors';
 import * as v from '../utils/validators';
 
@@ -38,12 +39,12 @@ contactRelationRoutes.post('/:id/attributes', v.addAttributeToContact, validateR
 contactRelationRoutes.delete('/:id/attributes/:attributeId', AttributeController.removeAttributeFromContact);
 contactRelationRoutes.get('/:id/events', EventController.getContactEvents);
 contactRelationRoutes.get('/:id/summary', SummaryController.getSummary);
-contactRelationRoutes.post('/:id/summary', SummaryController.generateSummary);
+contactRelationRoutes.post('/:id/summary', aiLimiter, SummaryController.generateSummary);
 
 // Photo routes
 export const photoRoutes = Router();
 photoRoutes.use(authenticateRequest);
-photoRoutes.post('/:id/photo', PhotoController.upload.single('photo'), PhotoController.uploadPhoto);
+photoRoutes.post('/:id/photo', photoUploadLimiter, PhotoController.upload.single('photo'), PhotoController.uploadPhoto);
 photoRoutes.delete('/:id/photo', PhotoController.deletePhoto);
 
 // Events routes
@@ -51,24 +52,24 @@ export const eventRoutes = Router();
 eventRoutes.use(authenticateRequest);
 eventRoutes.get('/', EventController.getEvents);
 eventRoutes.post('/', v.createEvent, validateRequest, EventController.createEvent);
-eventRoutes.post('/enrich', v.enrichEvents, validateRequest, EventController.enrichEvents);
+eventRoutes.post('/enrich', aiLimiter, v.enrichEvents, validateRequest, EventController.enrichEvents);
 eventRoutes.post('/bulk', v.bulkCreateEvents, validateRequest, EventController.bulkCreate);
 eventRoutes.get('/external/search', v.searchWhereMyMvpsConferences, validateRequest, EventController.searchWhereMyMvps);
 eventRoutes.get('/import-wheremymvps/preview', EventController.previewWhereMyMvpsImport);
-eventRoutes.post('/import-wheremymvps', v.importWhereMyMvpsConferences, validateRequest, EventController.importWhereMyMvps);
+eventRoutes.post('/import-wheremymvps', importLimiter, v.importWhereMyMvpsConferences, validateRequest, EventController.importWhereMyMvps);
 eventRoutes.get('/:id', EventController.getEvent);
 eventRoutes.put('/:id', v.updateEvent, validateRequest, EventController.updateEvent);
 eventRoutes.delete('/:id', EventController.deleteEvent);
 eventRoutes.post('/:id/contacts', v.linkContact, validateRequest, EventController.linkContact);
 eventRoutes.put('/:id/contacts/:contactEventId', v.updateContactRole, validateRequest, EventController.updateContactRole);
 eventRoutes.delete('/:id/contacts/:contactEventId', EventController.unlinkContact);
-eventRoutes.post('/:id/suggest-contacts', EventController.suggestContacts);
+eventRoutes.post('/:id/suggest-contacts', aiLimiter, EventController.suggestContacts);
 
 // Dashboard routes
 export const dashboardRoutes = Router();
 dashboardRoutes.use(authenticateRequest);
 dashboardRoutes.get('/', DashboardController.getDashboard);
-dashboardRoutes.post('/fun-facts', DashboardController.getFunFacts);
+dashboardRoutes.post('/fun-facts', aiLimiter, DashboardController.getFunFacts);
 
 // Recycle bin routes
 export const recycleBinRoutes = Router();
@@ -81,4 +82,4 @@ recycleBinRoutes.delete('/:id', RecycleBinController.permanentlyDelete);
 export const insightRoutes = Router();
 insightRoutes.use(authenticateRequest);
 insightRoutes.get('/summaries', InsightController.getSummaries);
-insightRoutes.post('/summaries/:period', InsightController.regenerateSummary);
+insightRoutes.post('/summaries/:period', aiLimiter, InsightController.regenerateSummary);

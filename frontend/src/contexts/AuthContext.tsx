@@ -1,7 +1,6 @@
 import { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
 import { authApi } from '@/lib/api';
-
-const AUTH_BYPASS = import.meta.env.VITE_AUTH_BYPASS === 'true';
+import { authBypassEnabled } from '@/lib/auth-bypass';
 
 interface AuthContextType {
   isAuthenticated: boolean;
@@ -14,11 +13,11 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [isAuthenticated, setIsAuthenticated] = useState(AUTH_BYPASS);
-  const [isLoading, setIsLoading] = useState(!AUTH_BYPASS);
+  const [isAuthenticated, setIsAuthenticated] = useState(authBypassEnabled);
+  const [isLoading, setIsLoading] = useState(!authBypassEnabled);
 
   useEffect(() => {
-    if (AUTH_BYPASS) return;
+    if (authBypassEnabled) return;
     // Check auth status by calling the server (cookie-based)
     authApi.me()
       .then(() => setIsAuthenticated(true))

@@ -1,7 +1,9 @@
 import { getDatabase } from '../models/database';
+import config from '../config';
 import { LLMService } from './llm.service';
 import type { LLMConfig } from './llm.service';
 import logger from '../utils/logger';
+import { decryptOptionalSecret } from '../utils/secret-crypto';
 
 function normalizeEventName(name: string): string {
   return name
@@ -327,7 +329,7 @@ export class DashboardService {
 
     const llmConfig: LLMConfig = {
       provider: settings.llm_provider,
-      apiKey: settings.llm_api_key || '',
+      apiKey: config.demoMode ? 'demo-key-not-used' : decryptOptionalSecret(settings.llm_api_key) || '',
       model: settings.llm_model || LLMService.getDefaultModel(settings.llm_provider),
       baseUrl: settings.llm_base_url || undefined,
     };
@@ -406,11 +408,15 @@ Rules:
     let facts: string[];
     try {
       let jsonStr = response.content.trim();
-      const jsonMatch = jsonStr.match(/\[[\s\S]*\]/);
-      if (jsonMatch) {
-        jsonStr = jsonMatch[0];
+      try {
+        facts = JSON.parse(jsonStr);
+      } catch {
+        const jsonMatch = jsonStr.match(/\[[\s\S]*?\]/);
+        if (jsonMatch) {
+          jsonStr = jsonMatch[0];
+        }
+        facts = JSON.parse(jsonStr);
       }
-      facts = JSON.parse(jsonStr);
       if (!Array.isArray(facts) || facts.length === 0) {
         throw new Error('Invalid response format');
       }

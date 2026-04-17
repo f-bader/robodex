@@ -82,11 +82,12 @@ export class TagService {
    */
   static findOrCreateTag(userId: number, name: string): number {
     const db = getDatabase();
+    const normalizedName = name.trim();
 
     // Case-insensitive lookup
     const existing = db
       .prepare('SELECT id FROM tags WHERE user_id = ? AND LOWER(name) = LOWER(?)')
-      .get(userId, name) as { id: number } | undefined;
+      .get(userId, normalizedName) as { id: number } | undefined;
 
     if (existing) {
       return existing.id;
@@ -99,10 +100,27 @@ export class TagService {
     ];
     const color = colors[Math.floor(Math.random() * colors.length)];
 
-    const result = db
-      .prepare('INSERT INTO tags (user_id, name, color) VALUES (?, ?, ?)')
-      .run(userId, name, color);
-    return result.lastInsertRowid as number;
+    try {
+      const result = db
+        .prepare('INSERT INTO tags (user_id, name, color) VALUES (?, ?, ?)')
+        .run(userId, normalizedName, color);
+      return result.lastInsertRowid as number;
+    } catch (error) {
+      const isUniqueViolation = error instanceof Error && error.message.includes('UNIQUE constraint failed');
+      if (!isUniqueViolation) {
+        throw error;
+      }
+
+      const concurrent = db
+        .prepare('SELECT id FROM tags WHERE user_id = ? AND LOWER(name) = LOWER(?)')
+        .get(userId, normalizedName) as { id: number } | undefined;
+
+      if (concurrent) {
+        return concurrent.id;
+      }
+
+      throw error;
+    }
   }
 }
 

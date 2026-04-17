@@ -1,4 +1,5 @@
 import { getDatabase } from '../models/database';
+import { encryptSecret } from '../utils/secret-crypto';
 import { seedDatabase } from './seed-db';
 import logger from '../utils/logger';
 
@@ -37,12 +38,13 @@ export async function bootstrapDemo(): Promise<void> {
   const existingSettings = db.prepare(
     'SELECT user_id FROM settings WHERE user_id = ?'
   ).get(userId) as { user_id: number } | undefined;
+  const encryptedDemoApiKey = encryptSecret('demo-key-not-used');
 
   if (!existingSettings) {
     db.prepare(`
       INSERT INTO settings (user_id, llm_provider, llm_api_key, llm_model, llm_base_url, llm_suggestion_model)
       VALUES (?, ?, ?, ?, ?, ?)
-    `).run(userId, 'openai', 'demo-key-not-used', 'demo-mode', 'https://demo.local', 'demo-mode');
+    `).run(userId, 'openai', encryptedDemoApiKey, 'demo-mode', 'https://demo.local', 'demo-mode');
     logger.info('[Demo] Created settings with demo LLM configuration');
   } else {
     // Update existing settings to ensure LLM is configured
@@ -50,7 +52,7 @@ export async function bootstrapDemo(): Promise<void> {
       UPDATE settings
       SET llm_provider = ?, llm_api_key = ?, llm_model = ?, llm_base_url = ?, llm_suggestion_model = ?
       WHERE user_id = ?
-    `).run('openai', 'demo-key-not-used', 'demo-mode', 'https://demo.local', 'demo-mode', userId);
+    `).run('openai', encryptedDemoApiKey, 'demo-mode', 'https://demo.local', 'demo-mode', userId);
     logger.info('[Demo] Updated settings with demo LLM configuration');
   }
 

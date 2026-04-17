@@ -1,10 +1,31 @@
 import { Request, Response, NextFunction } from 'express';
+import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import { JWTPayload } from '@robodex/shared';
 import { getDatabase } from '../models/database';
 import config from '../config';
-import { getClientIP, hashIP, hashToken } from '../utils/ip';
+import { getClientIP, getValidIPHashes, hashIP, hashToken } from '../utils/ip';
 import logger from '../utils/logger';
+
+function extractBearerToken(authorization?: string): string | undefined {
+  if (!authorization) {
+    return undefined;
+  }
+
+  const match = authorization.match(/^Bearer\s+(.+)$/i);
+  return match?.[1]?.trim() || undefined;
+}
+
+function timingSafeEqualHex(left: string, right: string): boolean {
+  const leftBuffer = Buffer.from(left, 'utf8');
+  const rightBuffer = Buffer.from(right, 'utf8');
+
+  if (leftBuffer.length !== rightBuffer.length) {
+    return false;
+  }
+
+  return crypto.timingSafeEqual(leftBuffer, rightBuffer);
+}
 
 // Extend Express Request type
 declare global {
@@ -84,7 +105,7 @@ export async function authenticateRequest(
 
   try {
     // Extract token from cookie or Authorization header
-    const token = req.cookies?.token || req.headers.authorization?.replace('Bearer ', '');
+    const token = req.cookies?.token || extractBearerToken(req.headers.authorization);
 
     if (!token) {
       res.status(401).json({
@@ -133,9 +154,9 @@ export async function authenticateRequest(
 
     // Validate IP address
     const currentIP = getClientIP(req);
-    const currentIPHash = hashIP(currentIP);
+    const currentIPHashes = getValidIPHashes(currentIP);
 
-    if (currentIPHash !== session.ip_address_hash) {
+    if (!currentIPHashes.some((candidate) => timingSafeEqualHex(candidate, session.ip_address_hash))) {
       // IP changed - invalidate session and require re-authentication
       db.prepare('DELETE FROM sessions WHERE id = ?').run(session.id);
 

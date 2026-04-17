@@ -1,8 +1,10 @@
 import { getDatabase } from '../models/database';
+import config from '../config';
 import { LLMService } from './llm.service';
 import type { LLMConfig } from './llm.service';
 import { EventService } from './feature.service';
 import logger from '../utils/logger';
+import { decryptOptionalSecret } from '../utils/secret-crypto';
 import type {
   EnrichedEventResult,
   SuggestedContact,
@@ -43,20 +45,20 @@ function getLLMConfig(userId: number, useSuggestionModel = false): { config: LLM
     ? settings.llm_suggestion_model
     : defaultModel;
 
-  const config: LLMConfig = {
+  const llmConfig: LLMConfig = {
     provider: settings.llm_provider,
-    apiKey: settings.llm_api_key || '',
+    apiKey: config.demoMode ? 'demo-key-not-used' : decryptOptionalSecret(settings.llm_api_key) || '',
     model: selectedModel,
     baseUrl: settings.llm_base_url || undefined,
   };
 
-  if (!LLMService.validateConfig(config)) {
+  if (!LLMService.validateConfig(llmConfig)) {
     throw new Error('LLM configuration is incomplete. Please check AI settings.');
   }
 
-  const model = config.model || LLMService.getDefaultModel(config.provider);
+  const model = llmConfig.model || LLMService.getDefaultModel(llmConfig.provider);
 
-  return { config, provider: config.provider, model };
+  return { config: llmConfig, provider: llmConfig.provider, model };
 }
 
 /**
@@ -72,9 +74,15 @@ function parseJSONResponse<T>(content: string): T {
     jsonStr = fenceMatch[1].trim();
   }
 
+  try {
+    return JSON.parse(jsonStr);
+  } catch {
+    // Fall through to first-structure extraction when the model wraps JSON in extra text.
+  }
+
   // Try to find a JSON array or object
-  const arrayMatch = jsonStr.match(/\[[\s\S]*\]/);
-  const objectMatch = jsonStr.match(/\{[\s\S]*\}/);
+  const arrayMatch = jsonStr.match(/\[[\s\S]*?\]/);
+  const objectMatch = jsonStr.match(/\{[\s\S]*?\}/);
 
   if (arrayMatch) {
     jsonStr = arrayMatch[0];

@@ -25,6 +25,7 @@ import {
   eventRoutes,
   dashboardRoutes,
   recycleBinRoutes,
+  insightRoutes,
 } from '../src/routes/feature.routes';
 import { backupRoutes, settingsRoutes } from '../src/routes/admin.routes';
 
@@ -38,11 +39,16 @@ export interface TestContext {
   cleanup: () => void;
 }
 
+interface TestAppOptions {
+  authBypass?: boolean;
+  trustProxy?: boolean;
+}
+
 /**
  * Create a fully configured Express app backed by a temporary SQLite database.
  * Mirrors the production setup in src/index.ts but without listen() or cron jobs.
  */
-export function createTestApp(): TestContext {
+export function createTestApp(options: TestAppOptions = {}): TestContext {
   // Close any existing DB connection from a previous test suite
   closeDatabase();
 
@@ -52,13 +58,14 @@ export function createTestApp(): TestContext {
 
   // Mutate the already-imported config singleton to point at the temp DB.
   config.databasePath = dbPath;
-  config.authBypass = process.env.AUTH_BYPASS === 'true';
+  config.authBypass = options.authBypass ?? process.env.AUTH_BYPASS === 'true';
   config.jwtSecret = process.env.JWT_SECRET || 'test-secret-key-for-automated-testing';
   config.nodeEnv = 'test';
+  config.trustProxy = options.trustProxy ?? process.env.TRUST_PROXY === 'true';
   config.demoMode = false;
   config.whereMyMvpsBaseUrl = 'https://wheremymvps.at/api/v1';
   config.whereMyMvpsDemoToken = undefined;
-  config.whereMyMvpsEncryptionKey = 'test-wheremymvps-encryption-key';
+  config.secretEncryptionKey = process.env.SECRET_ENCRYPTION_KEY || 'test-secret-encryption-key-for-automated-testing';
 
   // Reset the auth middleware's cached dev user ID so it creates a fresh one
   // for each test suite's new database
@@ -70,6 +77,10 @@ export function createTestApp(): TestContext {
 
   // Build Express app (same as index.ts minus listen/cron)
   const app = express();
+
+  if (config.trustProxy) {
+    app.set('trust proxy', 1);
+  }
 
   app.use(helmet({ contentSecurityPolicy: false }));
   app.use(cors({ origin: '*', credentials: true }));
@@ -96,6 +107,7 @@ export function createTestApp(): TestContext {
   app.use('/api/events', eventRoutes);
   app.use('/api/dashboard', dashboardRoutes);
   app.use('/api/recycle-bin', recycleBinRoutes);
+  app.use('/api/insights', insightRoutes);
   app.use('/api/settings', settingsRoutes);
   app.use('/api/backups', backupRoutes);
 

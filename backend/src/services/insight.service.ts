@@ -1,8 +1,10 @@
 import { getDatabase } from '../models/database';
+import config from '../config';
 import { LLMService } from './llm.service';
 import type { LLMConfig } from './llm.service';
 import type { InsightSummary, InsightPeriod } from '@robodex/shared';
 import logger from '../utils/logger';
+import { decryptOptionalSecret } from '../utils/secret-crypto';
 
 const VALID_PERIODS: InsightPeriod[] = ['30d', '3m', '6m', '12m'];
 
@@ -64,7 +66,7 @@ export class InsightService {
 
     const llmConfig: LLMConfig = {
       provider: settings.llm_provider,
-      apiKey: settings.llm_api_key || '',
+      apiKey: config.demoMode ? 'demo-key-not-used' : decryptOptionalSecret(settings.llm_api_key) || '',
       model: settings.llm_model || LLMService.getDefaultModel(settings.llm_provider),
       baseUrl: settings.llm_base_url || undefined,
     };

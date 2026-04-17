@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import { AuthService } from '../services/auth.service';
 import { parseId } from '../utils/validation';
-import { authLimiter } from '../middleware/rate-limit';
+import { authLimiter, authRateLimitKey } from '../middleware/rate-limit';
 import logger from '../utils/logger';
 
 export class AuthController {
@@ -67,13 +67,11 @@ export class AuthController {
         return res.status(403).json({ error: 'Setup already complete' });
       }
 
-      const { user_id } = req.body;
-
-      if (!user_id) {
-        return res.status(400).json({ error: 'User ID required' });
+      if (!req.user) {
+        return res.status(401).json({ error: 'Not authenticated' });
       }
 
-      const options = await AuthService.generatePasskeyRegistrationOptions(user_id);
+      const options = await AuthService.generatePasskeyRegistrationOptions(req.user.userId);
 
       res.json({ options });
     } catch (error) {
@@ -92,20 +90,24 @@ export class AuthController {
         return res.status(403).json({ error: 'Setup already complete' });
       }
 
-      const { user_id, credential, device_name } = req.body;
+      if (!req.user) {
+        return res.status(401).json({ error: 'Not authenticated' });
+      }
 
-      if (!user_id || !credential) {
-        return res.status(400).json({ error: 'User ID and credential required' });
+      const { credential, device_name } = req.body;
+
+      if (!credential) {
+        return res.status(400).json({ error: 'Credential required' });
       }
 
       const passkeyId = await AuthService.verifyPasskeyRegistration(
-        user_id,
+        req.user.userId,
         credential,
         device_name
       );
 
       // Setup complete -- reset rate limiter so the fresh session starts clean
-      authLimiter.resetKey(req.ip || 'unknown');
+      authLimiter.resetKey(authRateLimitKey(req));
 
       res.json({
         success: true,
@@ -127,13 +129,11 @@ export class AuthController {
         return res.status(403).json({ error: 'Setup already complete' });
       }
 
-      const { user_id, ...settings } = req.body;
-
-      if (!user_id) {
-        return res.status(400).json({ error: 'User ID required' });
+      if (!req.user) {
+        return res.status(401).json({ error: 'Not authenticated' });
       }
 
-      AuthService.updateEmailSettings(user_id, settings);
+      AuthService.updateEmailSettings(req.user.userId, req.body);
 
       res.json({ success: true });
     } catch (error) {
@@ -147,8 +147,8 @@ export class AuthController {
    */
   static async generateLoginOptions(req: Request, res: Response) {
     try {
-      const options = await AuthService.generatePasskeyAuthenticationOptions();
-      res.json({ options });
+      const { options, challengeId } = await AuthService.generatePasskeyAuthenticationOptions();
+      res.json({ options, challenge_id: challengeId });
     } catch (error) {
       logger.error('Generate login options error:', error);
       res.status(500).json({ error: 'Failed to generate login options' });
@@ -160,14 +160,15 @@ export class AuthController {
    */
   static async verifyLogin(req: Request, res: Response) {
     try {
-      const { credential } = req.body;
+      const { credential, challenge_id } = req.body;
 
-      if (!credential) {
-        return res.status(400).json({ error: 'Credential required' });
+      if (!credential || !challenge_id) {
+        return res.status(400).json({ error: 'Credential and challenge ID required' });
       }
 
       const { token, user } = await AuthService.verifyPasskeyAuthentication(
         credential,
+        challenge_id,
         req
       );
 
@@ -435,7 +436,11 @@ export class AuthController {
       }
 
       res.json({ success: true });
-    } catch (error) {
+    } catch (error: unknown) {
+      if (error instanceof Error && error.message.includes('at least one passkey')) {
+        return res.status(400).json({ error: error.message });
+      }
+
       logger.error('Delete passkey error:', error);
       res.status(500).json({ error: 'Failed to delete passkey' });
     }

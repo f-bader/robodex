@@ -2,7 +2,8 @@ import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest
 import request from 'supertest';
 import { createTestApp, type TestContext } from './helpers';
 import { getDatabase } from '../src/models/database';
-import { decryptSecret } from '../src/utils/secret-crypto';
+import { runMigrations } from '../src/migrations/migrate';
+import { decryptSecret, encryptSecret } from '../src/utils/secret-crypto';
 
 const validPatResponse = {
   exists: true,
@@ -56,6 +57,20 @@ describe('Settings API', () => {
       expect(s.daily_reminder_time).toBe('08:00');
       expect(s.timezone).toBe('UTC');
     });
+
+    it('masks stored SMTP and LLM secrets', async () => {
+      const db = getDatabase();
+      db.prepare(
+        `UPDATE settings
+         SET smtp_password = ?, llm_api_key = ?
+         WHERE user_id = 1`
+      ).run(encryptSecret('smtp-secret'), encryptSecret('sk-live-secret'));
+
+      const res = await request(ctx.app).get('/api/settings');
+      expect(res.status).toBe(200);
+      expect(res.body.settings.smtp_password).toBe('********');
+      expect(res.body.settings.llm_api_key).toBe('********');
+    });
   });
 
   describe('PUT /api/settings (snake_case)', () => {
@@ -92,6 +107,9 @@ describe('Settings API', () => {
           smtpUser: 'alerts@example.com',
           smtpPassword: 'secret',
           emailFrom: 'noreply@example.com',
+          llmProvider: 'openai',
+          llmApiKey: 'sk-secret',
+          llmModel: 'gpt-4o-mini',
         });
       expect(res.status).toBe(200);
       expect(res.body).toHaveProperty('success', true);
@@ -107,6 +125,46 @@ describe('Settings API', () => {
       expect(s.smtp_user).toBe('alerts@example.com');
       expect(s.smtp_password).toBe('********'); // Masked in API response (M6)
       expect(s.smtp_from).toBe('noreply@example.com');
+      expect(s.llm_provider).toBe('openai');
+      expect(s.llm_api_key).toBe('********');
+      expect(s.llm_model).toBe('gpt-4o-mini');
+    });
+
+    it('stores SMTP and LLM secrets encrypted at rest', async () => {
+      const db = getDatabase();
+      const row = db.prepare(
+        'SELECT smtp_password, llm_api_key FROM settings WHERE user_id = 1'
+      ).get() as { smtp_password: string; llm_api_key: string };
+
+      expect(row.smtp_password).toBeTruthy();
+      expect(row.smtp_password).not.toBe('secret');
+      expect(decryptSecret(row.smtp_password)).toBe('secret');
+      expect(row.llm_api_key).toBeTruthy();
+      expect(row.llm_api_key).not.toBe('sk-secret');
+      expect(decryptSecret(row.llm_api_key)).toBe('sk-secret');
+    });
+
+    it('rejects blocked private LLM base URLs for non-ollama providers', async () => {
+      const res = await request(ctx.app)
+        .put('/api/settings')
+        .send({
+          llmProvider: 'openai',
+          llmBaseUrl: 'http://169.254.169.254/latest/meta-data',
+        });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toMatch(/blocked private address/i);
+    });
+
+    it('allows localhost LLM base URLs for ollama', async () => {
+      const res = await request(ctx.app)
+        .put('/api/settings')
+        .send({
+          llmProvider: 'ollama',
+          llmBaseUrl: 'http://localhost:11434',
+        });
+
+      expect(res.status).toBe(200);
     });
   });
 
@@ -170,6 +228,27 @@ describe('Settings API', () => {
       const row = db.prepare('SELECT wmm_token_encrypted FROM settings WHERE user_id = 1').get() as { wmm_token_encrypted: string };
       expect(row.wmm_token_encrypted).toBeTruthy();
       expect(decryptSecret(row.wmm_token_encrypted)).toBe('ctpat_demo_765085f2631bb68b_a000a63a61403b9ea3e3cf4102ceefe017538babe2658a568bd1152778d1895a');
+    });
+
+    it('migrates legacy plaintext SMTP and LLM secrets to encrypted storage', async () => {
+      const db = getDatabase();
+      db.prepare(
+        `UPDATE settings
+         SET smtp_password = ?, llm_api_key = ?
+         WHERE user_id = 1`
+      ).run('legacy-smtp-secret', 'legacy-llm-key');
+      db.prepare('DELETE FROM migrations WHERE name = ?').run('009_encrypt_stored_settings_secrets');
+
+      runMigrations();
+
+      const row = db.prepare(
+        'SELECT smtp_password, llm_api_key FROM settings WHERE user_id = 1'
+      ).get() as { smtp_password: string; llm_api_key: string };
+
+      expect(row.smtp_password).not.toBe('legacy-smtp-secret');
+      expect(row.llm_api_key).not.toBe('legacy-llm-key');
+      expect(decryptSecret(row.smtp_password)).toBe('legacy-smtp-secret');
+      expect(decryptSecret(row.llm_api_key)).toBe('legacy-llm-key');
     });
   });
 });

@@ -31,48 +31,50 @@ export class ContactService {
    */
   static createContact(userId: number, data: any): number {
     const db = getDatabase();
-    const today = new Date().toISOString().split('T')[0];
-    const result = db
-      .prepare(
-        `INSERT INTO contacts (user_id, firstname, lastname, title, company, email, twitter, linkedin, bsky, mastodon, last_contact, contact_frequency, birthday, photo_path)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      )
-      .run(
-        userId,
-        data.firstname,
-        data.lastname || null,
-        data.title || null,
-        data.company || null,
-        data.email || null,
-        data.twitter || null,
-        data.linkedin || null,
-        data.bsky || null,
-        data.mastodon || null,
-        data.last_contact || today,
-        data.contact_frequency || null,
-        data.birthday || null,
-        data.photo_path || null
-      );
+    const createContactTx = db.transaction((transactionUserId: number, transactionData: any) => {
+      const today = new Date().toISOString().split('T')[0];
+      const result = db
+        .prepare(
+          `INSERT INTO contacts (user_id, firstname, lastname, title, company, email, twitter, linkedin, bsky, mastodon, last_contact, contact_frequency, birthday, photo_path)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        )
+        .run(
+          transactionUserId,
+          transactionData.firstname,
+          transactionData.lastname || null,
+          transactionData.title || null,
+          transactionData.company || null,
+          transactionData.email || null,
+          transactionData.twitter || null,
+          transactionData.linkedin || null,
+          transactionData.bsky || null,
+          transactionData.mastodon || null,
+          transactionData.last_contact || today,
+          transactionData.contact_frequency || null,
+          transactionData.birthday || null,
+          transactionData.photo_path || null,
+        );
 
-    const contactId = result.lastInsertRowid as number;
+      const contactId = result.lastInsertRowid as number;
 
-    // Add tags if provided
-    if (data.tag_ids && Array.isArray(data.tag_ids)) {
-      const stmt = db.prepare('INSERT INTO contact_tags (contact_id, tag_id) VALUES (?, ?)');
-      for (const tagId of data.tag_ids) {
-        stmt.run(contactId, tagId);
+      if (transactionData.tag_ids && Array.isArray(transactionData.tag_ids)) {
+        const stmt = db.prepare('INSERT INTO contact_tags (contact_id, tag_id) VALUES (?, ?)');
+        for (const tagId of transactionData.tag_ids) {
+          stmt.run(contactId, tagId);
+        }
       }
-    }
 
-    // Add attributes if provided
-    if (data.attribute_ids && Array.isArray(data.attribute_ids)) {
-      const stmt = db.prepare('INSERT INTO contact_attributes (contact_id, attribute_id) VALUES (?, ?)');
-      for (const attrId of data.attribute_ids) {
-        stmt.run(contactId, attrId);
+      if (transactionData.attribute_ids && Array.isArray(transactionData.attribute_ids)) {
+        const stmt = db.prepare('INSERT INTO contact_attributes (contact_id, attribute_id) VALUES (?, ?)');
+        for (const attrId of transactionData.attribute_ids) {
+          stmt.run(contactId, attrId);
+        }
       }
-    }
 
-    return contactId;
+      return contactId;
+    });
+
+    return createContactTx(userId, data);
   }
 
   /**
@@ -122,63 +124,65 @@ export class ContactService {
    */
   static updateContact(userId: number, contactId: number, data: any): boolean {
     const db = getDatabase();
-    
-    const fields: string[] = [];
-    const values: any[] = [];
 
-    if (data.firstname !== undefined) { fields.push('firstname = ?'); values.push(data.firstname); }
-    if (data.lastname !== undefined) { fields.push('lastname = ?'); values.push(data.lastname); }
-    if (data.title !== undefined) { fields.push('title = ?'); values.push(data.title); }
-    if (data.company !== undefined) { fields.push('company = ?'); values.push(data.company); }
-    if (data.email !== undefined) { fields.push('email = ?'); values.push(data.email); }
-    if (data.twitter !== undefined) { fields.push('twitter = ?'); values.push(data.twitter); }
-    if (data.linkedin !== undefined) { fields.push('linkedin = ?'); values.push(data.linkedin); }
-    if (data.bsky !== undefined) { fields.push('bsky = ?'); values.push(data.bsky); }
-    if (data.mastodon !== undefined) { fields.push('mastodon = ?'); values.push(data.mastodon); }
-    if (data.last_contact !== undefined) {
-      const today = new Date().toISOString().split('T')[0];
-      fields.push('last_contact = ?'); values.push(data.last_contact || today);
-    }
-    if (data.contact_frequency !== undefined) { fields.push('contact_frequency = ?'); values.push(data.contact_frequency); }
-    if (data.birthday !== undefined) { fields.push('birthday = ?'); values.push(data.birthday); }
-    if (data.photo_path !== undefined) { fields.push('photo_path = ?'); values.push(data.photo_path); }
+    const updateContactTx = db.transaction((transactionUserId: number, transactionContactId: number, transactionData: any) => {
+      const fields: string[] = [];
+      const values: any[] = [];
 
-    fields.push('updated_at = CURRENT_TIMESTAMP');
-    values.push(contactId, userId);
+      if (transactionData.firstname !== undefined) { fields.push('firstname = ?'); values.push(transactionData.firstname); }
+      if (transactionData.lastname !== undefined) { fields.push('lastname = ?'); values.push(transactionData.lastname); }
+      if (transactionData.title !== undefined) { fields.push('title = ?'); values.push(transactionData.title); }
+      if (transactionData.company !== undefined) { fields.push('company = ?'); values.push(transactionData.company); }
+      if (transactionData.email !== undefined) { fields.push('email = ?'); values.push(transactionData.email); }
+      if (transactionData.twitter !== undefined) { fields.push('twitter = ?'); values.push(transactionData.twitter); }
+      if (transactionData.linkedin !== undefined) { fields.push('linkedin = ?'); values.push(transactionData.linkedin); }
+      if (transactionData.bsky !== undefined) { fields.push('bsky = ?'); values.push(transactionData.bsky); }
+      if (transactionData.mastodon !== undefined) { fields.push('mastodon = ?'); values.push(transactionData.mastodon); }
+      if (transactionData.last_contact !== undefined) {
+        const today = new Date().toISOString().split('T')[0];
+        fields.push('last_contact = ?'); values.push(transactionData.last_contact || today);
+      }
+      if (transactionData.contact_frequency !== undefined) { fields.push('contact_frequency = ?'); values.push(transactionData.contact_frequency); }
+      if (transactionData.birthday !== undefined) { fields.push('birthday = ?'); values.push(transactionData.birthday); }
+      if (transactionData.photo_path !== undefined) { fields.push('photo_path = ?'); values.push(transactionData.photo_path); }
 
-    const result = db
-      .prepare(`UPDATE contacts SET ${fields.join(', ')} WHERE id = ? AND user_id = ?`)
-      .run(...values);
+      fields.push('updated_at = CURRENT_TIMESTAMP');
+      values.push(transactionContactId, transactionUserId);
 
-    // Update tags if provided
-    if (data.tag_ids !== undefined && Array.isArray(data.tag_ids)) {
-      // Remove existing tags
-      db.prepare('DELETE FROM contact_tags WHERE contact_id = ?').run(contactId);
-      
-      // Add new tags
-      if (data.tag_ids.length > 0) {
-        const stmt = db.prepare('INSERT INTO contact_tags (contact_id, tag_id) VALUES (?, ?)');
-        for (const tagId of data.tag_ids) {
-          stmt.run(contactId, tagId);
+      const result = db
+        .prepare(`UPDATE contacts SET ${fields.join(', ')} WHERE id = ? AND user_id = ?`)
+        .run(...values);
+
+      if (result.changes === 0) {
+        return false;
+      }
+
+      if (transactionData.tag_ids !== undefined && Array.isArray(transactionData.tag_ids)) {
+        db.prepare('DELETE FROM contact_tags WHERE contact_id = ?').run(transactionContactId);
+
+        if (transactionData.tag_ids.length > 0) {
+          const stmt = db.prepare('INSERT INTO contact_tags (contact_id, tag_id) VALUES (?, ?)');
+          for (const tagId of transactionData.tag_ids) {
+            stmt.run(transactionContactId, tagId);
+          }
         }
       }
-    }
 
-    // Update attributes if provided
-    if (data.attribute_ids !== undefined && Array.isArray(data.attribute_ids)) {
-      // Remove existing attributes
-      db.prepare('DELETE FROM contact_attributes WHERE contact_id = ?').run(contactId);
-      
-      // Add new attributes
-      if (data.attribute_ids.length > 0) {
-        const stmt = db.prepare('INSERT INTO contact_attributes (contact_id, attribute_id) VALUES (?, ?)');
-        for (const attrId of data.attribute_ids) {
-          stmt.run(contactId, attrId);
+      if (transactionData.attribute_ids !== undefined && Array.isArray(transactionData.attribute_ids)) {
+        db.prepare('DELETE FROM contact_attributes WHERE contact_id = ?').run(transactionContactId);
+
+        if (transactionData.attribute_ids.length > 0) {
+          const stmt = db.prepare('INSERT INTO contact_attributes (contact_id, attribute_id) VALUES (?, ?)');
+          for (const attrId of transactionData.attribute_ids) {
+            stmt.run(transactionContactId, attrId);
+          }
         }
       }
-    }
 
-    return result.changes > 0;
+      return true;
+    });
+
+    return updateContactTx(userId, contactId, data);
   }
 
   /**

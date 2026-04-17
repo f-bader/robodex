@@ -69,10 +69,12 @@ export interface SetupEmailRequest {
 
 export interface LoginPasskeyOptionsResponse {
   options: any; // PublicKeyCredentialRequestOptions from @simplewebauthn
+  challenge_id: string;
 }
 
 export interface LoginPasskeyVerifyRequest {
   credential: any; // AuthenticationResponseJSON from @simplewebauthn
+  challenge_id: string;
 }
 
 export interface LoginPasskeyVerifyResponse {

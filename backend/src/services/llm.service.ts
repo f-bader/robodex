@@ -1,6 +1,7 @@
 import config from '../config';
 import logger from '../utils/logger';
 import { DemoLLMService } from './demo-llm.service';
+import { validateLLMBaseUrl } from '../utils/llm-url';
 
 export interface LLMConfig {
   provider: string;
@@ -74,7 +75,8 @@ export class LLMService {
 
     const provider = llmConfig.provider.toLowerCase();
     const model = llmConfig.model || DEFAULT_MODELS[provider] || '';
-    const baseUrl = llmConfig.baseUrl || DEFAULT_BASE_URLS[provider] || '';
+    const configuredBaseUrl = llmConfig.baseUrl || DEFAULT_BASE_URLS[provider] || '';
+    const baseUrl = configuredBaseUrl ? await validateLLMBaseUrl(configuredBaseUrl, provider) : '';
     const webSearch = options?.webSearch ?? false;
 
     if (webSearch) {

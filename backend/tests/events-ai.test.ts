@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import request from 'supertest';
 import { createTestApp, createContact, createEvent, type TestContext } from './helpers';
 import { getDatabase } from '../src/models/database';
+import { encryptSecret } from '../src/utils/secret-crypto';
 
 /**
  * Helper: configure LLM settings so AI endpoints pass the config check.
@@ -11,7 +12,7 @@ function configureLLM() {
   db.prepare(`
     UPDATE settings SET llm_provider = ?, llm_api_key = ?, llm_model = ?
     WHERE user_id = 1
-  `).run('openai', 'sk-test-key', 'gpt-4o-mini');
+  `).run('openai', encryptSecret('sk-test-key'), 'gpt-4o-mini');
 }
 
 /**
@@ -205,6 +206,14 @@ describe('Events AI API', () => {
       const res = await request(ctx.app)
         .post('/api/events/bulk')
         .send({ events });
+      expect(res.status).toBe(400);
+    });
+
+    it('returns 400 for invalid bulk event dates', async () => {
+      const res = await request(ctx.app)
+        .post('/api/events/bulk')
+        .send({ events: [{ name: 'BulkBadDate', end_date: 'next-week' }] });
+
       expect(res.status).toBe(400);
     });
 

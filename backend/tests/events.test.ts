@@ -147,6 +147,15 @@ describe('Events API', () => {
       expect(res.status).toBe(409);
       expect(res.body.error).toContain('same name and start date');
     });
+
+    it('returns 400 for invalid event dates', async () => {
+      const res = await request(ctx.app)
+        .post('/api/events')
+        .send({ name: 'Invalid Date Event', event_date: 'not-a-date' });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toBeDefined();
+    });
   });
 
   describe('GET /api/events (after creation)', () => {

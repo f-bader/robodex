@@ -4,33 +4,27 @@ import config from '../config';
 
 /**
  * Extract client IP address from request
- * Handles proxies and load balancers
+ * Delegates proxy handling to Express trust proxy.
  */
 export function getClientIP(req: Request): string {
-  // Check X-Forwarded-For header (proxy/load balancer)
-  const forwarded = req.headers['x-forwarded-for'];
-  if (forwarded) {
-    const ips = (forwarded as string).split(',').map(ip => ip.trim());
-    return ips[0];
-  }
-
-  // Check X-Real-IP header
-  const realIP = req.headers['x-real-ip'];
-  if (realIP) {
-    return realIP as string;
-  }
-
-  // Fallback to connection remote address
   return req.ip || req.socket.remoteAddress || 'unknown';
 }
 
 /**
- * Hash IP address with HMAC-SHA256 using jwtSecret as key.
- * Salted to prevent rainbow table attacks on IP space.
- * Note: Changing the secret invalidates existing session IP hashes.
+ * Hash IP address with HMAC-SHA256 using a dedicated key.
  */
-export function hashIP(ip: string): string {
-  return crypto.createHmac('sha256', config.jwtSecret).update(ip).digest('hex');
+export function hashIP(ip: string, key = config.ipHashHmacKey): string {
+  return crypto.createHmac('sha256', key).update(ip).digest('hex');
+}
+
+export function getValidIPHashes(ip: string): string[] {
+  const hashes = [hashIP(ip, config.ipHashHmacKey)];
+
+  if (config.ipHashHmacKey !== config.jwtSecret) {
+    hashes.push(hashIP(ip, config.jwtSecret));
+  }
+
+  return hashes;
 }
 
 /**

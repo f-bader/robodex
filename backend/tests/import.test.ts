@@ -74,6 +74,17 @@ describe('Import Contacts API', () => {
       expect(bob.birthday).toBe('1990-05-15');
     });
 
+    it('returns 400 for invalid imported date fields', async () => {
+      const res = await request(ctx.app)
+        .post('/api/contacts/import')
+        .send({
+          contacts: [{ firstname: 'BadImportDate', birthday: '32/13/2025' }],
+        });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toBeDefined();
+    });
+
     it('creates tags that do not exist yet', async () => {
       const res = await request(ctx.app)
         .post('/api/contacts/import')

@@ -6,6 +6,8 @@ import config from '../config';
 import { BackupService } from '../services/cron.service';
 import { WhereMyMvpsError, WhereMyMvpsService } from '../services/wheremymvps.service';
 import { getDatabase } from '../models/database';
+import { encryptOptionalSecret, MASKED_SECRET } from '../utils/secret-crypto';
+import { validateLLMBaseUrl } from '../utils/llm-url';
 import { parseId } from '../utils/validation';
 import logger from '../utils/logger';
 
@@ -136,20 +138,35 @@ export class SettingsController {
     try {
       if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
       const db = getDatabase();
-      const settings = db.prepare('SELECT * FROM settings WHERE user_id = ?').get(req.user.userId) as any;
+      const settings = db.prepare(
+        `SELECT
+           user_id,
+           email_notifications_enabled,
+           daily_reminder_time,
+           timezone,
+           auto_link_events,
+           smtp_host,
+           smtp_port,
+           smtp_user,
+           smtp_password,
+           smtp_from,
+           llm_provider,
+           llm_api_key,
+           llm_model,
+           llm_base_url,
+           llm_key_facts_prompt,
+           llm_fun_facts_prompt,
+           llm_suggestion_model
+         FROM settings
+         WHERE user_id = ?`
+      ).get(req.user.userId) as Record<string, unknown> | undefined;
       if (settings && settings.smtp_password) {
         // Mask the SMTP password in API responses
-        settings.smtp_password = '********';
+        settings.smtp_password = MASKED_SECRET;
       }
       if (settings && settings.llm_api_key) {
         // Mask the LLM API key in API responses
-        settings.llm_api_key = '********';
-      }
-      if (settings) {
-        delete settings.wmm_token_encrypted;
-        delete settings.wmm_token_token_id;
-        delete settings.wmm_token_expires_at;
-        delete settings.wmm_token_regenerated_at;
+        settings.llm_api_key = MASKED_SECRET;
       }
       res.json({ settings, demo_mode: config.demoMode });
     } catch (error) {
@@ -184,6 +201,28 @@ export class SettingsController {
       const llmFunFactsPrompt = req.body.llmFunFactsPrompt ?? req.body.llm_fun_facts_prompt;
       const llmSuggestionModel = req.body.llmSuggestionModel ?? req.body.llm_suggestion_model;
 
+      if (llmProvider !== undefined || llmBaseUrl !== undefined) {
+        const currentSettings = db.prepare(
+          'SELECT llm_provider, llm_base_url FROM settings WHERE user_id = ?'
+        ).get(req.user.userId) as { llm_provider?: string | null; llm_base_url?: string | null } | undefined;
+
+        const effectiveProvider = (llmProvider ?? currentSettings?.llm_provider ?? '').trim().toLowerCase();
+        const effectiveBaseUrl = llmBaseUrl ?? currentSettings?.llm_base_url;
+
+        if (effectiveBaseUrl) {
+          if (!effectiveProvider) {
+            return res.status(400).json({ error: 'LLM provider must be configured before setting a custom base URL' });
+          }
+
+          try {
+            await validateLLMBaseUrl(effectiveBaseUrl, effectiveProvider);
+          } catch (error) {
+            const message = error instanceof Error ? error.message : 'Invalid LLM base URL';
+            return res.status(400).json({ error: message });
+          }
+        }
+      }
+
       if (emailEnabled !== undefined) {
         fields.push('email_notifications_enabled = ?');
         values.push(emailEnabled ? 1 : 0);
@@ -208,9 +247,9 @@ export class SettingsController {
         fields.push('smtp_user = ?');
         values.push(smtpUser);
       }
-      if (smtpPassword !== undefined && smtpPassword !== '********') {
+      if (smtpPassword !== undefined && smtpPassword !== MASKED_SECRET) {
         fields.push('smtp_password = ?');
-        values.push(smtpPassword);
+        values.push(encryptOptionalSecret(smtpPassword));
       }
       if (smtpFrom !== undefined) {
         fields.push('smtp_from = ?');
@@ -224,9 +263,9 @@ export class SettingsController {
         fields.push('llm_provider = ?');
         values.push(llmProvider || null);
       }
-      if (llmApiKey !== undefined && llmApiKey !== '********') {
+      if (llmApiKey !== undefined && llmApiKey !== MASKED_SECRET) {
         fields.push('llm_api_key = ?');
-        values.push(llmApiKey || null);
+        values.push(encryptOptionalSecret(llmApiKey || null));
       }
       if (llmModel !== undefined) {
         fields.push('llm_model = ?');

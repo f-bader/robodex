@@ -1,17 +1,19 @@
 import { Router } from 'express';
 import { AuthController } from '../controllers/auth.controller';
 import { authenticateRequest } from '../middleware/auth';
+import { authLimiter } from '../middleware/rate-limit';
 import { validateRequest } from '../middleware/errors';
 import * as v from '../utils/validators';
 
 const router = Router();
+router.use(authLimiter);
 
 // Setup wizard endpoints (no auth required)
 router.get('/setup/init', AuthController.checkSetup);
 router.post('/setup/recovery-phrase', AuthController.setupRecoveryPhrase);
-router.post('/setup/passkey/options', v.setupPasskeyOptions, validateRequest, AuthController.generatePasskeyOptions);
-router.post('/setup/passkey/verify', v.setupPasskeyVerify, validateRequest, AuthController.verifyPasskeyRegistration);
-router.post('/setup/email', v.setupEmail, validateRequest, AuthController.setupEmail);
+router.post('/setup/passkey/options', authenticateRequest, v.setupPasskeyOptions, validateRequest, AuthController.generatePasskeyOptions);
+router.post('/setup/passkey/verify', authenticateRequest, v.setupPasskeyVerify, validateRequest, AuthController.verifyPasskeyRegistration);
+router.post('/setup/email', authenticateRequest, v.setupEmail, validateRequest, AuthController.setupEmail);
 
 // Login endpoints (no auth required)
 router.post('/login/passkey/options', AuthController.generateLoginOptions);

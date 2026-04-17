@@ -1,14 +1,15 @@
 import { Router } from 'express';
 import { BackupController, SettingsController } from '../controllers/admin.controllers';
 import { authenticateRequest } from '../middleware/auth';
+import { backupCreateLimiter, backupUploadLimiter } from '../middleware/rate-limit';
 import { validateRequest } from '../middleware/errors';
 import * as v from '../utils/validators';
 
 export const backupRoutes = Router();
 backupRoutes.use(authenticateRequest);
 backupRoutes.get('/', BackupController.getBackups);
-backupRoutes.post('/create', BackupController.createBackup);
-backupRoutes.post('/upload', BackupController.backupUploadMiddleware, BackupController.uploadBackup);
+backupRoutes.post('/create', backupCreateLimiter, BackupController.createBackup);
+backupRoutes.post('/upload', backupUploadLimiter, BackupController.backupUploadMiddleware, BackupController.uploadBackup);
 backupRoutes.get('/:id/download', BackupController.downloadBackup);
 backupRoutes.post('/:id/restore', BackupController.restoreBackup);
 backupRoutes.delete('/:id', BackupController.deleteBackup);

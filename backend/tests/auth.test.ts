@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
 import { createTestApp, type TestContext } from './helpers';
+import { AuthService } from '../src/services/auth.service';
+import { getDatabase } from '../src/models/database';
 
 /**
  * Auth tests are split into two top-level describes because they need
@@ -14,11 +16,14 @@ import { createTestApp, type TestContext } from './helpers';
 
 describe('Auth API - Setup (no bypass)', () => {
   let ctx: TestContext;
+  const agent = request.agent.bind(request);
+  let authedAgent: ReturnType<typeof request.agent>;
+  let setupToken = '';
+  let recoveryPhrase = '';
 
   beforeAll(() => {
-    process.env.AUTH_BYPASS = 'false';
-    ctx = createTestApp();
-    process.env.AUTH_BYPASS = 'true'; // restore for later suites
+    ctx = createTestApp({ authBypass: false });
+    authedAgent = agent(ctx.app);
   });
 
   afterAll(() => {
@@ -33,7 +38,7 @@ describe('Auth API - Setup (no bypass)', () => {
   });
 
   it('POST /api/auth/setup/recovery-phrase creates user and returns phrase', async () => {
-    const res = await request(ctx.app)
+    const res = await authedAgent
       .post('/api/auth/setup/recovery-phrase');
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
@@ -46,6 +51,8 @@ describe('Auth API - Setup (no bypass)', () => {
     expect(res.headers['set-cookie']).toBeDefined();
     const cookies = res.headers['set-cookie'] as unknown as string[];
     expect(cookies.some((c: string) => c.startsWith('token='))).toBe(true);
+    setupToken = cookies.find((c: string) => c.startsWith('token='))?.split(';')[0].replace('token=', '') || '';
+    recoveryPhrase = res.body.recovery_phrase;
   });
 
   it('POST /api/auth/setup/recovery-phrase again returns 400 (user exists)', async () => {
@@ -67,20 +74,46 @@ describe('Auth API - Setup (no bypass)', () => {
     expect(res.body).toHaveProperty('code', 'NO_TOKEN');
   });
 
+  it('GET /api/auth/me ignores spoofed forwarded headers when trust proxy is disabled', async () => {
+    const res = await authedAgent
+      .get('/api/auth/me')
+      .set('X-Forwarded-For', '8.8.8.8');
+
+    expect(res.status).toBe(200);
+    expect(res.body.user).toHaveProperty('username', 'user');
+  });
+
+  it('GET /api/auth/me accepts a valid Authorization bearer token', async () => {
+    const res = await request(ctx.app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${setupToken}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.user).toHaveProperty('username', 'user');
+  });
+
+  it('GET /api/auth/me rejects malformed Authorization headers', async () => {
+    const res = await request(ctx.app)
+      .get('/api/auth/me')
+      .set('Authorization', `Token ${setupToken}`);
+
+    expect(res.status).toBe(401);
+    expect(res.body.code).toBe('NO_TOKEN');
+  });
+
   // Setup email works during setup flow (user exists but no passkey yet)
-  it('POST /api/auth/setup/email without user_id returns 400', async () => {
+  it('POST /api/auth/setup/email without setup session returns 401', async () => {
     const res = await request(ctx.app)
       .post('/api/auth/setup/email')
       .send({});
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(401);
     expect(res.body).toHaveProperty('error');
   });
 
   it('POST /api/auth/setup/email during setup returns success', async () => {
-    const res = await request(ctx.app)
+    const res = await authedAgent
       .post('/api/auth/setup/email')
       .send({
-        user_id: 1,
         smtpHost: 'smtp.test.com',
         smtpPort: 587,
         smtpUser: 'user@test.com',
@@ -90,6 +123,54 @@ describe('Auth API - Setup (no bypass)', () => {
       });
     expect(res.status).toBe(200);
     expect(res.body).toHaveProperty('success', true);
+  });
+
+  it('POST /api/auth/setup/email rejects incomplete SMTP config when email is enabled', async () => {
+    const res = await authedAgent
+      .post('/api/auth/setup/email')
+      .send({
+        emailEnabled: true,
+        smtpHost: 'smtp.test.com',
+      });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('Validation failed');
+  });
+
+  it('recovery login truncates oversized user-agent headers before storage', async () => {
+    const oversizedUserAgent = 'a'.repeat(400);
+
+    const res = await request(ctx.app)
+      .post('/api/auth/recovery/verify')
+      .set('User-Agent', oversizedUserAgent)
+      .send({ recovery_phrase: recoveryPhrase });
+
+    expect(res.status).toBe(200);
+
+    const db = getDatabase();
+    const session = db.prepare(
+      'SELECT user_agent FROM sessions WHERE user_id = ? ORDER BY id DESC LIMIT 1'
+    ).get(1) as { user_agent: string };
+    expect(session.user_agent.length).toBe(255);
+  });
+
+  it('login challenges are isolated per request and consumed after use', async () => {
+    const first = await AuthService.generatePasskeyAuthenticationOptions();
+    const second = await AuthService.generatePasskeyAuthenticationOptions();
+
+    expect(first.challengeId).not.toBe(second.challengeId);
+
+    await expect(
+      AuthService.verifyPasskeyAuthentication({ id: 'missing-passkey' } as any, first.challengeId, {} as any)
+    ).rejects.toThrow('Passkey not found');
+
+    await expect(
+      AuthService.verifyPasskeyAuthentication({ id: 'missing-passkey' } as any, first.challengeId, {} as any)
+    ).rejects.toThrow('Challenge not found or expired');
+
+    await expect(
+      AuthService.verifyPasskeyAuthentication({ id: 'missing-passkey' } as any, second.challengeId, {} as any)
+    ).rejects.toThrow('Passkey not found');
   });
 });
 
@@ -198,6 +279,30 @@ describe('Auth API - Authenticated', () => {
       const res = await request(ctx.app).delete('/api/auth/passkeys/99999');
       expect(res.status).toBe(404);
       expect(res.body).toHaveProperty('error');
+    });
+
+    it('prevents deleting the last passkey on the account', async () => {
+      const res = await request(ctx.app).get('/api/auth/passkeys');
+      const passkeyId = res.body[0].id;
+
+      const deleteRes = await request(ctx.app).delete(`/api/auth/passkeys/${passkeyId}`);
+      expect(deleteRes.status).toBe(400);
+      expect(deleteRes.body.error).toMatch(/at least one passkey/i);
+    });
+
+    it('allows deleting a passkey when another passkey remains', async () => {
+      const db = getDatabase();
+      db.prepare(
+        `INSERT INTO passkeys (user_id, credential_id, public_key, counter, device_name)
+         VALUES (?, ?, ?, ?, ?)`
+      ).run(1, 'second-passkey', 'second-key', 0, 'Backup Passkey');
+
+      const res = await request(ctx.app).get('/api/auth/passkeys');
+      const backupPasskey = res.body.find((passkey: { device_name: string }) => passkey.device_name === 'Backup Passkey');
+
+      const deleteRes = await request(ctx.app).delete(`/api/auth/passkeys/${backupPasskey.id}`);
+      expect(deleteRes.status).toBe(200);
+      expect(deleteRes.body.success).toBe(true);
     });
   });
 

@@ -1,4 +1,5 @@
 import bcrypt from 'bcrypt';
+import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import { Request } from 'express';
 import {
@@ -16,20 +17,44 @@ import config from '../config';
 import { getClientIP, hashIP, hashToken } from '../utils/ip';
 import { generateRecoveryPhrase } from '../utils/recovery-phrase';
 import logger from '../utils/logger';
+import { encryptOptionalSecret } from '../utils/secret-crypto';
 
 const RP_NAME = 'Robodex';
 const RP_ID = process.env.RP_ID || 'localhost';
 const ORIGIN = process.env.ORIGIN || `http://localhost:${config.port}`;
+const MAX_USER_AGENT_LENGTH = 255;
 
 // In-memory challenge storage with TTL (5 minute expiry)
 const CHALLENGE_TTL_MS = 5 * 60 * 1000;
+const MAX_STORED_CHALLENGES = 1000;
 const challengeStore = new Map<string, { challenge: string; expiresAt: number }>();
 
+function pruneExpiredChallenges(): void {
+  const now = Date.now();
+
+  for (const [key, entry] of challengeStore.entries()) {
+    if (entry.expiresAt <= now) {
+      challengeStore.delete(key);
+    }
+  }
+
+  while (challengeStore.size > MAX_STORED_CHALLENGES) {
+    const oldestKey = challengeStore.keys().next().value;
+    if (!oldestKey) {
+      break;
+    }
+
+    challengeStore.delete(oldestKey);
+  }
+}
+
 function setChallenge(key: string, challenge: string): void {
+  pruneExpiredChallenges();
   challengeStore.set(key, { challenge, expiresAt: Date.now() + CHALLENGE_TTL_MS });
 }
 
 function getChallenge(key: string): string | undefined {
+  pruneExpiredChallenges();
   const entry = challengeStore.get(key);
   if (!entry) return undefined;
   if (Date.now() > entry.expiresAt) {
@@ -37,6 +62,15 @@ function getChallenge(key: string): string | undefined {
     return undefined;
   }
   return entry.challenge;
+}
+
+function popChallenge(key: string): string | undefined {
+  const challenge = getChallenge(key);
+  if (challenge) {
+    challengeStore.delete(key);
+  }
+
+  return challenge;
 }
 
 function deleteChallenge(key: string): void {
@@ -247,10 +281,10 @@ export class AuthService {
       userVerification: 'preferred',
     });
 
-    // Store challenge with special key for login
-    setChallenge('auth_login', options.challenge);
+    const challengeId = crypto.randomUUID();
+    setChallenge(`auth_login_${challengeId}`, options.challenge);
 
-    return options;
+    return { options, challengeId };
   }
 
   /**
@@ -258,12 +292,13 @@ export class AuthService {
    */
   static async verifyPasskeyAuthentication(
     credential: AuthenticationResponseJSON,
+    challengeId: string,
     req: Request
   ): Promise<{ token: string; user: any }> {
     const db = getDatabase();
 
     // Get stored challenge
-    const expectedChallenge = getChallenge('auth_login');
+    const expectedChallenge = popChallenge(`auth_login_${challengeId}`);
     if (!expectedChallenge) {
       throw new Error('Challenge not found or expired');
     }
@@ -294,9 +329,6 @@ export class AuthService {
       throw new Error('Authentication failed');
     }
 
-    // Clear challenge after successful verification
-    deleteChallenge('auth_login');
-
     // Update counter
     db.prepare(
       `UPDATE passkeys SET counter = ?, last_used_at = datetime('now') WHERE id = ?`
@@ -323,7 +355,11 @@ export class AuthService {
     const db = getDatabase();
     const ipAddress = getClientIP(req);
     const ipHash = hashIP(ipAddress);
-    const userAgent = req.headers['user-agent'] || 'Unknown';
+    const rawUserAgentHeader = req.headers['user-agent'];
+    const rawUserAgent = Array.isArray(rawUserAgentHeader)
+      ? rawUserAgentHeader.join(', ')
+      : rawUserAgentHeader || 'Unknown';
+    const userAgent = rawUserAgent.slice(0, MAX_USER_AGENT_LENGTH);
 
     // Create session record
     const expiresAt = new Date();
@@ -437,6 +473,22 @@ export class AuthService {
    */
   static deletePasskey(userId: number, passkeyId: number): boolean {
     const db = getDatabase();
+    const passkey = db
+      .prepare('SELECT id FROM passkeys WHERE id = ? AND user_id = ?')
+      .get(passkeyId, userId) as { id: number } | undefined;
+
+    if (!passkey) {
+      return false;
+    }
+
+    const passkeyCount = db
+      .prepare('SELECT COUNT(*) as count FROM passkeys WHERE user_id = ?')
+      .get(userId) as { count: number };
+
+    if (passkeyCount.count <= 1) {
+      throw new Error('You must keep at least one passkey on your account');
+    }
+
     const result = db
       .prepare('DELETE FROM passkeys WHERE id = ? AND user_id = ?')
       .run(passkeyId, userId);
@@ -466,7 +518,7 @@ export class AuthService {
       smtpHost || null,
       smtpPort || null,
       smtpUser || null,
-      smtpPassword || null,
+      encryptOptionalSecret(smtpPassword || null),
       smtpFrom || null,
       emailEnabled ? 1 : 0,
       userId

@@ -49,6 +49,14 @@ describe('Contact Notes API', () => {
       expect(res.status).toBe(400);
       expect(res.body).toHaveProperty('error');
     });
+
+    it('returns 400 for invalid note_date values', async () => {
+      const res = await request(ctx.app)
+        .post(`/api/contacts/${contactId}/notes`)
+        .send({ content: 'Bad date note', note_date: 'tomorrow-ish' });
+
+      expect(res.status).toBe(400);
+    });
   });
 
   describe('GET /api/contacts/:id/notes (after creation)', () => {

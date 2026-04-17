@@ -7,3 +7,4 @@ process.env.AUTH_BYPASS = 'true';
 process.env.TRUST_PROXY = 'false';
 process.env.PORT = '0';
 process.env.UPLOAD_MAX_SIZE = '5242880';
+process.env.SECRET_ENCRYPTION_KEY = 'test-secret-encryption-key-for-automated-testing';

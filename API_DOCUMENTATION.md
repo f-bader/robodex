@@ -37,10 +37,11 @@ Generate passkey registration options during setup.
 **Request:**
 ```json
 {
-  "user_id": 1,
   "name": "My Device"
 }
 ```
+
+Requires the authenticated setup session cookie created by `POST /auth/setup/recovery-phrase`.
 
 **Response:**
 ```json
@@ -55,11 +56,12 @@ Verify passkey registration during setup.
 **Request:**
 ```json
 {
-  "user_id": 1,
   "credential": { /* WebAuthn RegistrationResponseJSON */ },
   "device_name": "My Device"
 }
 ```
+
+Requires the authenticated setup session cookie created by `POST /auth/setup/recovery-phrase`.
 
 **Response:**
 ```json
@@ -75,7 +77,6 @@ Configure email settings during setup (optional).
 **Request:**
 ```json
 {
-  "user_id": 1,
   "smtp_host": "smtp.gmail.com",
   "smtp_port": 587,
   "smtp_user": "user@gmail.com",
@@ -84,6 +85,8 @@ Configure email settings during setup (optional).
   "email_notifications_enabled": true
 }
 ```
+
+Requires the authenticated setup session cookie created by `POST /auth/setup/recovery-phrase`.
 
 **Response:**
 ```json
@@ -131,7 +134,8 @@ Generate passkey authentication options for login.
 **Response:**
 ```json
 {
-  "options": { /* WebAuthn PublicKeyCredentialRequestOptions */ }
+  "options": { /* WebAuthn PublicKeyCredentialRequestOptions */ },
+  "challenge_id": "7f84c9af-32de-4132-b950-a3dd344f9702"
 }
 ```
 
@@ -141,7 +145,8 @@ Verify passkey authentication for login.
 **Request:**
 ```json
 {
-  "credential": { /* WebAuthn AuthenticationResponseJSON */ }
+  "credential": { /* WebAuthn AuthenticationResponseJSON */ },
+  "challenge_id": "7f84c9af-32de-4132-b950-a3dd344f9702"
 }
 ```
 
@@ -1450,8 +1455,11 @@ Get user settings.
     "smtp_host": "smtp.gmail.com",
     "smtp_port": 587,
     "smtp_user": "user@gmail.com",
-    "smtp_password": "encrypted-password",
+    "smtp_password": "********",
     "smtp_from": "noreply@robodex.com",
+    "llm_provider": "openai",
+    "llm_api_key": "********",
+    "llm_model": "gpt-4o-mini",
     "auto_link_events": 1
   }
 }
