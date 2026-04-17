@@ -123,7 +123,7 @@ export interface CreateContactRequest {
   bsky?: string;
   mastodon?: string;
   last_contact?: string;
-  contact_frequency?: number;
+  contact_frequency?: number | null;
   birthday?: string;
   tag_ids?: number[];
   attribute_ids?: number[];

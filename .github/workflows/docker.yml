@@ -2,19 +2,212 @@ name: Docker
 
 on:
   push:
-    tags: ['v*']
+    branches: [main]
 
 permissions:
-  contents: read
+  contents: write
   packages: write
+  pull-requests: read
+
+concurrency:
+  group: docker-release-main
+  cancel-in-progress: false
 
 jobs:
-  build-and-push:
-    name: Build and Push Docker Image
+  determine-version:
+    name: Determine Release Version
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      major: ${{ steps.version.outputs.major }}
+      minor: ${{ steps.version.outputs.minor }}
+      notes: ${{ steps.version.outputs.notes }}
+      tag-exists: ${{ steps.version.outputs.tag-exists }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Fetch tags
+        run: git fetch --force --tags
+
+      - name: Determine next semantic version
+        id: version
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const { execSync } = require('node:child_process');
+
+            function parseVersion(tag) {
+              const match = tag.match(/^v(\d+)\.(\d+)\.(\d+)$/);
+              if (!match) {
+                throw new Error(`Invalid semantic version tag: ${tag}`);
+              }
+
+              return {
+                major: Number(match[1]),
+                minor: Number(match[2]),
+                patch: Number(match[3]),
+              };
+            }
+
+            function bumpVersion(tag, bump) {
+              const current = parseVersion(tag);
+              if (bump === 'major') {
+                return `v${current.major + 1}.0.0`;
+              }
+
+              if (bump === 'minor') {
+                return `v${current.major}.${current.minor + 1}.0`;
+              }
+
+              return `v${current.major}.${current.minor}.${current.patch + 1}`;
+            }
+
+            function getBumpLevel(message) {
+              const normalized = message.trim();
+              if (!normalized) {
+                return 'none';
+              }
+
+              if (/BREAKING CHANGE:/m.test(normalized) || /^[^\s:]+(?:\([^\n)]+\))?!:/.test(normalized)) {
+                return 'major';
+              }
+
+              if (/^feat(?:\([^\n)]+\))?:/.test(normalized)) {
+                return 'minor';
+              }
+
+              if (/^(fix|perf|refactor|revert|build|ci|docs|style|test|chore)(?:\([^\n)]+\))?:/.test(normalized)) {
+                return 'patch';
+              }
+
+              return 'none';
+            }
+
+            function pickHigherBump(current, candidate) {
+              const priority = { none: 0, patch: 1, minor: 2, major: 3 };
+              return priority[candidate] > priority[current] ? candidate : current;
+            }
+
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const sha = context.sha;
+            const tagsAtHead = execSync(`git tag --points-at ${sha} 'v*'`, { encoding: 'utf8' })
+              .split('\n')
+              .map((tag) => tag.trim())
+              .filter(Boolean)
+              .sort((left, right) => left.localeCompare(right, undefined, { numeric: true }));
+
+            if (tagsAtHead.length > 0) {
+              const existingTag = tagsAtHead[tagsAtHead.length - 1];
+              const parsed = parseVersion(existingTag);
+              core.setOutput('tag', existingTag);
+              core.setOutput('version', existingTag.slice(1));
+              core.setOutput('major', String(parsed.major));
+              core.setOutput('minor', String(parsed.minor));
+              core.setOutput('notes', `- Reused existing release tag ${existingTag} for ${sha}`);
+              core.setOutput('tag-exists', 'true');
+              return;
+            }
+
+            const latestTag = execSync("git tag -l 'v*' --sort=-version:refname", { encoding: 'utf8' })
+              .split('\n')
+              .map((tag) => tag.trim())
+              .find(Boolean) || 'v0.0.0';
+
+            const commitShas = new Set((context.payload.commits || []).map((commit) => commit.id));
+            commitShas.add(sha);
+
+            const associatedPrs = new Map();
+            for (const commitSha of commitShas) {
+              const response = await github.rest.repos.listPullRequestsAssociatedWithCommit({
+                owner,
+                repo,
+                commit_sha: commitSha,
+              });
+
+              for (const pr of response.data) {
+                if (pr.base.ref === 'main' && pr.merged_at) {
+                  associatedPrs.set(pr.number, pr);
+                }
+              }
+            }
+
+            const conventionalMessages = [];
+            for (const pr of associatedPrs.values()) {
+              const commits = await github.paginate(github.rest.pulls.listCommits, {
+                owner,
+                repo,
+                pull_number: pr.number,
+                per_page: 100,
+              });
+
+              for (const commit of commits) {
+                conventionalMessages.push(commit.commit.message);
+              }
+            }
+
+            if (conventionalMessages.length === 0) {
+              for (const commit of context.payload.commits || []) {
+                conventionalMessages.push(commit.message);
+              }
+            }
+
+            let bump = 'none';
+            for (const message of conventionalMessages) {
+              bump = pickHigherBump(bump, getBumpLevel(message));
+            }
+
+            if (bump === 'none') {
+              bump = 'patch';
+            }
+
+            const nextTag = bumpVersion(latestTag, bump);
+            const parsed = parseVersion(nextTag);
+            const notes = associatedPrs.size > 0
+              ? Array.from(associatedPrs.values())
+                  .sort((left, right) => left.number - right.number)
+                  .map((pr) => `- #${pr.number} ${pr.title}`)
+                  .join('\n')
+              : conventionalMessages
+                  .map((message) => `- ${message.split('\n')[0]}`)
+                  .join('\n');
+
+            core.info(`Latest tag: ${latestTag}`);
+            core.info(`Calculated bump: ${bump}`);
+            core.info(`Next tag: ${nextTag}`);
+
+            core.setOutput('tag', nextTag);
+            core.setOutput('version', nextTag.slice(1));
+            core.setOutput('major', String(parsed.major));
+            core.setOutput('minor', String(parsed.minor));
+            core.setOutput('notes', notes || `- Automated release for ${sha}`);
+            core.setOutput('tag-exists', 'false');
+
+  build-and-push:
+    name: Build and Push Docker Image
+    runs-on: ubuntu-latest
+    needs: determine-version
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Create release tag
+        if: needs.determine-version.outputs.tag-exists != 'true'
+        uses: actions/github-script@v8
+        with:
+          script: |
+            await github.rest.git.createRef({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              ref: 'refs/tags/${{ needs.determine-version.outputs.tag }}',
+              sha: context.sha,
+            });
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -32,8 +225,8 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository }}
           tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=${{ needs.determine-version.outputs.version }}
+            type=raw,value=${{ needs.determine-version.outputs.major }}.${{ needs.determine-version.outputs.minor }}
             type=raw,value=latest
 
       - name: Build and push
@@ -45,3 +238,15 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.determine-version.outputs.tag }}
+          name: ${{ needs.determine-version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          body: |
+            Automated Docker release for `${{ github.sha }}`.
+
+            ## Included pull requests / commits
+            ${{ needs.determine-version.outputs.notes }}
