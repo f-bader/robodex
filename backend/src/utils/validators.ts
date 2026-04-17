@@ -13,6 +13,7 @@ const DATE_ONLY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
 function optionalDateField(target: typeof body | typeof query, field: string) {
   return target(field)
+    .customSanitizer((value) => value === '' ? null : value)
     .optional({ values: 'null' })
     .isString()
     .matches(DATE_ONLY_REGEX).withMessage(`${field} must be YYYY-MM-DD`);

@@ -143,7 +143,7 @@ export class ContactService {
         fields.push('last_contact = ?'); values.push(transactionData.last_contact || today);
       }
       if (transactionData.contact_frequency !== undefined) { fields.push('contact_frequency = ?'); values.push(transactionData.contact_frequency); }
-      if (transactionData.birthday !== undefined) { fields.push('birthday = ?'); values.push(transactionData.birthday); }
+      if (transactionData.birthday !== undefined) { fields.push('birthday = ?'); values.push(transactionData.birthday || null); }
       if (transactionData.photo_path !== undefined) { fields.push('photo_path = ?'); values.push(transactionData.photo_path); }
 
       fields.push('updated_at = CURRENT_TIMESTAMP');
