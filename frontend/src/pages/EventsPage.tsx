@@ -24,6 +24,7 @@ export default function EventsPage() {
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [tokenDialogOpen, setTokenDialogOpen] = useState(false);
   const [tokenDialogMessage, setTokenDialogMessage] = useState('');
+  const [tokenDialogReadOnly, setTokenDialogReadOnly] = useState(false);
   const fabMenuRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
 
@@ -47,8 +48,9 @@ export default function EventsPage() {
     });
   };
 
-  const handleTokenError = (message: string) => {
+  const handleTokenError = (message: string, readOnly: boolean = false) => {
     setTokenDialogMessage(message);
+    setTokenDialogReadOnly(readOnly);
     setTokenDialogOpen(true);
   };
 
@@ -328,7 +330,11 @@ export default function EventsPage() {
       <WhereMyMvpsTokenDialog
         open={tokenDialogOpen}
         message={tokenDialogMessage}
-        onClose={() => setTokenDialogOpen(false)}
+        readOnly={tokenDialogReadOnly}
+        onClose={() => {
+          setTokenDialogOpen(false);
+          setTokenDialogReadOnly(false);
+        }}
       />
     </Layout>
   );

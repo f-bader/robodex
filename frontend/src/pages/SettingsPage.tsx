@@ -625,6 +625,23 @@ export default function SettingsPage() {
                     {whereMyMvpsStatus.message}
                   </p>
                 )}
+                <div className="mt-3 space-y-2 text-xs text-on-surface-variant">
+                  <p>
+                    With a valid token, Robodex can preview and import conferences from{' '}
+                    <a
+                      href="https://wheremymvps.at"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-primary hover:underline"
+                    >
+                      wheremymvps.at
+                    </a>{' '}
+                    and suggest matching conferences while you create a new event.
+                  </p>
+                  <p>
+                    Import powered by wheremymvps.at with big thanks to Graham Gold.
+                  </p>
+                </div>
               </div>
 
               {whereMyMvpsStatus?.can_manage_in_ui && (

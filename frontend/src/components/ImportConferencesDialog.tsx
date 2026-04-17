@@ -9,7 +9,7 @@ import type { ImportWhereMyMvpsResponse } from '@robodex/shared';
 interface ImportConferencesDialogProps {
   open: boolean;
   onClose: () => void;
-  onTokenError: (message: string) => void;
+  onTokenError: (message: string, readOnly?: boolean) => void;
   onImported: (result: ImportWhereMyMvpsResponse) => void;
 }
 
@@ -18,6 +18,10 @@ function isTokenError(code?: string): boolean {
     || code === 'WHEREMYMVPS_TOKEN_INVALID'
     || code === 'WHEREMYMVPS_DEMO_TOKEN_INVALID'
     || code === 'WHEREMYMVPS_DEMO_TOKEN_MISSING';
+}
+
+function isReadOnlyTokenError(code?: string): boolean {
+  return code === 'WHEREMYMVPS_DEMO_TOKEN_INVALID' || code === 'WHEREMYMVPS_DEMO_TOKEN_MISSING';
 }
 
 function formatDate(startDate?: string, endDate?: string): string {
@@ -61,13 +65,18 @@ export default function ImportConferencesDialog({
   }, [previewQuery.data]);
 
   useEffect(() => {
+    if (!open) return;
+
     const axiosError = previewQuery.error as { response?: { data?: { code?: string; error?: string } } } | null;
     const code = axiosError?.response?.data?.code;
     if (isTokenError(code)) {
       onClose();
-      onTokenError(axiosError?.response?.data?.error || 'WhereMyMVPs token is required.');
+      onTokenError(
+        axiosError?.response?.data?.error || 'WhereMyMVPs token is required.',
+        isReadOnlyTokenError(code),
+      );
     }
-  }, [onClose, onTokenError, previewQuery.error]);
+  }, [open, onClose, onTokenError, previewQuery.error]);
 
   const importMutation = useMutation({
     mutationFn: (conferenceIds: string[]) => eventApi.importWhereMyMvps({ conferenceIds }),
@@ -82,7 +91,7 @@ export default function ImportConferencesDialog({
 
       if (isTokenError(code)) {
         onClose();
-        onTokenError(message);
+        onTokenError(message, isReadOnlyTokenError(code));
         return;
       }
 
@@ -139,6 +148,18 @@ export default function ImportConferencesDialog({
         {!previewQuery.isLoading && previewQuery.data && (
           <>
             <p className="text-sm text-on-surface-variant">{description}</p>
+            <p className="text-xs text-on-surface-variant">
+              Import powered by{' '}
+              <a
+                href="https://wheremymvps.at"
+                target="_blank"
+                rel="noreferrer"
+                className="text-primary hover:underline"
+              >
+                wheremymvps.at
+              </a>{' '}
+              with big thanks to Graham Gold.
+            </p>
 
             {importable.length > 0 ? (
               <>

@@ -9,6 +9,7 @@ import { showSnackbar } from '@/components/ui/Snackbar';
 interface WhereMyMvpsTokenDialogProps {
   open: boolean;
   message?: string;
+  readOnly?: boolean;
   onClose: () => void;
   onSaved?: () => void;
 }
@@ -16,6 +17,7 @@ interface WhereMyMvpsTokenDialogProps {
 export default function WhereMyMvpsTokenDialog({
   open,
   message,
+  readOnly = false,
   onClose,
   onSaved,
 }: WhereMyMvpsTokenDialogProps) {
@@ -49,31 +51,35 @@ export default function WhereMyMvpsTokenDialog({
 
   return (
     <Dialog open={open} onClose={handleClose} className="max-w-md">
-      <DialogTitle>Enter WhereMyMVPs Token</DialogTitle>
+      <DialogTitle>{readOnly ? 'WhereMyMVPs Unavailable' : 'Enter WhereMyMVPs Token'}</DialogTitle>
       <DialogContent className="space-y-4">
         <p className="text-sm text-on-surface-variant">
           {message || 'Enter a valid token to enable conference import and enrichment.'}
         </p>
-        <TextField
-          label="API Token"
-          type="password"
-          value={token}
-          onChange={(e) => setToken((e.target as HTMLInputElement).value)}
-          placeholder="ctpat_username_..."
-          autoFocus
-        />
+        {!readOnly && (
+          <TextField
+            label="API Token"
+            type="password"
+            value={token}
+            onChange={(e) => setToken((e.target as HTMLInputElement).value)}
+            placeholder="ctpat_username_..."
+            autoFocus
+          />
+        )}
       </DialogContent>
       <DialogActions>
         <Button variant="text" onClick={handleClose} disabled={saveMutation.isPending}>
-          Cancel
+          {readOnly ? 'Close' : 'Cancel'}
         </Button>
-        <Button
-          variant="filled"
-          onClick={() => saveMutation.mutate()}
-          disabled={saveMutation.isPending || !token.trim()}
-        >
-          {saveMutation.isPending ? 'Saving...' : 'Save Token'}
-        </Button>
+        {!readOnly && (
+          <Button
+            variant="filled"
+            onClick={() => saveMutation.mutate()}
+            disabled={saveMutation.isPending || !token.trim()}
+          >
+            {saveMutation.isPending ? 'Saving...' : 'Save Token'}
+          </Button>
+        )}
       </DialogActions>
     </Dialog>
   );

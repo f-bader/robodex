@@ -178,7 +178,18 @@ export default function EventDetailPage() {
     queryKey: ['settings'],
     queryFn: () => settingsApi.get(),
   });
+  const { data: whereMyMvpsStatus } = useQuery({
+    queryKey: ['wheremymvps-status'],
+    queryFn: () => settingsApi.getWhereMyMvpsStatus(),
+    enabled: isNew,
+  });
   const hasLlm = !!settings?.llm_provider;
+  const whereMyMvpsSearchEnabled = isNew && whereMyMvpsStatus?.valid === true;
+  const whereMyMvpsHelperText = !isNew
+    ? undefined
+    : whereMyMvpsSearchEnabled
+      ? undefined
+      : whereMyMvpsStatus?.message || 'Conference search will be available once a valid WhereMyMVPs token is configured.';
 
   // AI autofill mutation
   const enrichMutation = useMutation({
@@ -435,15 +446,26 @@ export default function EventDetailPage() {
             <CardContent className="space-y-4">
               <div>
                 {isNew ? (
-                  <EventNameAutocomplete
-                    value={formData.name || ''}
-                    onChange={(value) => setFormData({ ...formData, name: value })}
-                    onSelect={applyConferenceSelection}
-                    onTokenError={(message) => {
-                      setTokenDialogMessage(message || 'Enter a valid WhereMyMVPs token to search conferences.');
-                      setTokenDialogOpen(true);
-                    }}
-                  />
+                  whereMyMvpsSearchEnabled ? (
+                    <EventNameAutocomplete
+                      value={formData.name || ''}
+                      onChange={(value) => setFormData({ ...formData, name: value })}
+                      onSelect={applyConferenceSelection}
+                      onTokenError={(message) => {
+                        setTokenDialogMessage(message || 'Enter a valid WhereMyMVPs token to search conferences.');
+                        setTokenDialogOpen(true);
+                      }}
+                    />
+                  ) : (
+                    <TextField
+                      label="Event Name"
+                      value={formData.name || ''}
+                      onChange={(e) => setFormData({ ...formData, name: (e.target as HTMLInputElement).value })}
+                      required
+                      placeholder="e.g., Tech Conference 2024"
+                      helperText={whereMyMvpsHelperText}
+                    />
+                  )
                 ) : (
                   <TextField
                     label="Event Name"

@@ -28,7 +28,7 @@ export default function DemoBanner() {
   if (!isDemoMode) return null;
 
   return (
-    <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 lg:bottom-auto lg:top-1 lg:left-auto lg:right-4 lg:translate-x-0">
+    <div className="fixed bottom-20 lg:bottom-4 left-1/2 -translate-x-1/2 z-50 pointer-events-none">
       <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-tertiary-container text-on-tertiary-container text-xs font-medium shadow-[var(--shadow-elevation-1)] select-none">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M12 2L2 7l10 5 10-5-10-5z" />
