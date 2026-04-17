@@ -35,6 +35,8 @@ const CONTACT_FREQUENCY_PRESETS = [
   { label: 'Yearly', value: 365 },
 ];
 
+type ContactFrequencyMode = 'preset' | 'custom' | 'none';
+
 export default function ContactDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -55,9 +57,10 @@ export default function ContactDetailPage() {
     bsky: '',
     mastodon: '',
     last_contact: '',
-    contact_frequency: undefined,
+    contact_frequency: null,
     birthday: '',
   });
+  const [contactFrequencyMode, setContactFrequencyMode] = useState<ContactFrequencyMode>('none');
   const [customFrequency, setCustomFrequency] = useState<string>('');
   const [selectedTags, setSelectedTags] = useState<number[]>([]);
   const [selectedAttributes, setSelectedAttributes] = useState<number[]>([]);
@@ -232,6 +235,9 @@ export default function ContactDetailPage() {
   // Initialize form data from contact
   useEffect(() => {
     if (contact) {
+      const contactFrequency = contact.contact_frequency ?? null;
+      const isPresetFrequency = contactFrequency !== null && CONTACT_FREQUENCY_PRESETS.some((preset) => preset.value === contactFrequency);
+
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setFormData({
         firstname: contact.firstname,
@@ -244,9 +250,11 @@ export default function ContactDetailPage() {
         bsky: contact.bsky || '',
         mastodon: contact.mastodon || '',
         last_contact: contact.last_contact || '',
-        contact_frequency: contact.contact_frequency || undefined,
+        contact_frequency: contactFrequency,
         birthday: contact.birthday || '',
       });
+      setContactFrequencyMode(contactFrequency === null ? 'none' : isPresetFrequency ? 'preset' : 'custom');
+      setCustomFrequency(contactFrequency !== null && !isPresetFrequency ? String(contactFrequency) : '');
       setSelectedTags(contact.tags?.map((t) => t.id) || []);
       setSelectedAttributes(contact.attributes?.map((a) => a.id) || []);
     }
@@ -267,9 +275,25 @@ export default function ContactDetailPage() {
       showSnackbar({ message: 'First name is required', type: 'error' });
       return;
     }
+
+    let contactFrequency: number | null;
+    if (contactFrequencyMode === 'none') {
+      contactFrequency = null;
+    } else if (contactFrequencyMode === 'custom') {
+      const parsedFrequency = Number.parseInt(customFrequency, 10);
+      if (!Number.isInteger(parsedFrequency) || parsedFrequency < 1 || parsedFrequency > 3650) {
+        showSnackbar({ message: 'Custom contact frequency must be between 1 and 3650 days', type: 'error' });
+        return;
+      }
+      contactFrequency = parsedFrequency;
+    } else {
+      contactFrequency = formData.contact_frequency ?? null;
+    }
+
     const data = {
       ...formData,
       firstname: formData.firstname!,
+      contact_frequency: contactFrequency,
       tag_ids: selectedTags,
       attribute_ids: selectedAttributes,
     };
@@ -283,6 +307,9 @@ export default function ContactDetailPage() {
   const handleCancelEdit = () => {
     setIsEditing(false);
     if (contact) {
+      const contactFrequency = contact.contact_frequency ?? null;
+      const isPresetFrequency = contactFrequency !== null && CONTACT_FREQUENCY_PRESETS.some((preset) => preset.value === contactFrequency);
+
       setFormData({
         firstname: contact.firstname,
         lastname: contact.lastname || '',
@@ -294,9 +321,11 @@ export default function ContactDetailPage() {
         bsky: contact.bsky || '',
         mastodon: contact.mastodon || '',
         last_contact: contact.last_contact || '',
-        contact_frequency: contact.contact_frequency || undefined,
+        contact_frequency: contactFrequency,
         birthday: contact.birthday || '',
       });
+      setContactFrequencyMode(contactFrequency === null ? 'none' : isPresetFrequency ? 'preset' : 'custom');
+      setCustomFrequency(contactFrequency !== null && !isPresetFrequency ? String(contactFrequency) : '');
       setSelectedTags(contact.tags?.map((t) => t.id) || []);
       setSelectedAttributes(contact.attributes?.map((a) => a.id) || []);
     }
@@ -781,8 +810,9 @@ export default function ContactDetailPage() {
                             label={preset.label}
                             variant="outlined"
                             size="sm"
-                            selected={formData.contact_frequency === preset.value}
+                            selected={contactFrequencyMode === 'preset' && formData.contact_frequency === preset.value}
                             onClick={() => {
+                              setContactFrequencyMode('preset');
                               setFormData({ ...formData, contact_frequency: preset.value });
                               setCustomFrequency('');
                             }}
@@ -792,35 +822,41 @@ export default function ContactDetailPage() {
                           label="Custom"
                           variant="outlined"
                           size="sm"
-                          selected={
-                            formData.contact_frequency !== undefined &&
-                            !CONTACT_FREQUENCY_PRESETS.some(p => p.value === formData.contact_frequency)
-                          }
-                          onClick={() => setFormData({ ...formData, contact_frequency: undefined })}
+                          selected={contactFrequencyMode === 'custom'}
+                          onClick={() => {
+                            setContactFrequencyMode('custom');
+                            setFormData({
+                              ...formData,
+                              contact_frequency: customFrequency ? Number.parseInt(customFrequency, 10) || null : formData.contact_frequency ?? null,
+                            });
+                          }}
                         />
                         <Chip
                           label="None"
                           variant="outlined"
                           size="sm"
-                          selected={formData.contact_frequency === undefined || formData.contact_frequency === null}
+                          selected={contactFrequencyMode === 'none'}
                           onClick={() => {
-                            setFormData({ ...formData, contact_frequency: undefined });
+                            setContactFrequencyMode('none');
+                            setFormData({ ...formData, contact_frequency: null });
                             setCustomFrequency('');
                           }}
                         />
                       </div>
-                      {formData.contact_frequency !== undefined &&
-                        formData.contact_frequency !== null &&
-                        !CONTACT_FREQUENCY_PRESETS.some(p => p.value === formData.contact_frequency) && (
+                      {contactFrequencyMode === 'custom' && (
                         <div className="mt-2 max-w-[200px]">
                           <TextField
                             label="Days"
                             type="number"
-                            value={customFrequency || String(formData.contact_frequency || '')}
+                            value={customFrequency}
                             onChange={(e) => {
-                              const val = parseInt((e.target as HTMLInputElement).value);
-                              setCustomFrequency((e.target as HTMLInputElement).value);
-                              if (!isNaN(val)) setFormData({ ...formData, contact_frequency: val });
+                              const nextValue = (e.target as HTMLInputElement).value;
+                              const parsedValue = Number.parseInt(nextValue, 10);
+                              setCustomFrequency(nextValue);
+                              setFormData({
+                                ...formData,
+                                contact_frequency: Number.isInteger(parsedValue) ? parsedValue : null,
+                              });
                             }}
                             placeholder="Days"
                           />

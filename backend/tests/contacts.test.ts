@@ -5,8 +5,9 @@ import { createTestApp, createTag, createAttribute, createEvent, type TestContex
 describe('Contacts API', () => {
   let ctx: TestContext;
 
-  beforeAll(() => {
+  beforeAll(async () => {
     ctx = createTestApp();
+    await request(ctx.app).get('/api/auth/me');
   });
 
   afterAll(() => {
@@ -211,6 +212,21 @@ describe('Contacts API', () => {
 
       const after = await request(ctx.app).get(`/api/contacts/${bob.id}`);
       expect(after.body.birthday).toBeNull();
+    });
+
+    it('accepts clearing contact_frequency with null', async () => {
+      const listRes = await request(ctx.app).get('/api/contacts');
+      const bob = listRes.body.contacts.find((c: any) => c.firstname === 'Bob');
+
+      const res = await request(ctx.app)
+        .put(`/api/contacts/${bob.id}`)
+        .send({ contact_frequency: null });
+
+      expect(res.status).toBe(200);
+      expect(res.body.contact_frequency).toBeNull();
+
+      const after = await request(ctx.app).get(`/api/contacts/${bob.id}`);
+      expect(after.body.contact_frequency).toBeNull();
     });
 
     it('rolls back relation replacement when tag update fails', async () => {

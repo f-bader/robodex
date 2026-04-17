@@ -144,6 +144,7 @@ import type { Contact } from '@robodex/shared';
 4. Always import shared types from `@robodex/shared`, never duplicate
 5. No emojis in code or commits unless explicitly requested
 6. Update `API_DOCUMENTATION.md` when adding/modifying endpoints
+7. Use Conventional Commits for branch history and PRs merged to `main` because Docker releases are versioned automatically from conventional commit history (`feat:` -> minor, `fix:` and similar -> patch, `BREAKING CHANGE` / `!` -> major)
 
 ## Key Files
 
