@@ -14,9 +14,11 @@ import { Dialog, DialogTitle, DialogContent, DialogActions } from '@/components/
 import { showSnackbar } from '@/components/ui/Snackbar';
 import EmptyState from '@/components/ui/EmptyState';
 import ContactAutocomplete from '@/components/ContactAutocomplete';
+import EventNameAutocomplete from '@/components/EventNameAutocomplete';
 import SuggestContactsPanel from '@/components/SuggestContactsPanel';
+import WhereMyMvpsTokenDialog from '@/components/WhereMyMvpsTokenDialog';
 import { EditIcon, DeleteIcon, PlusIcon, PeopleIcon, CloseIcon, SaveIcon, EventIcon, MapPinIcon, SparklesIcon } from '@/components/ui/icons';
-import type { CreateEventRequest, UpdateEventRequest } from '@robodex/shared';
+import type { CreateEventRequest, UpdateEventRequest, WhereMyMvpsConference } from '@robodex/shared';
 import { EVENT_ROLE_PRESETS } from '@robodex/shared';
 
 export default function EventDetailPage() {
@@ -48,6 +50,20 @@ export default function EventDetailPage() {
   const [editingRoleId, setEditingRoleId] = useState<number | null>(null);
   const [editingRoleValue, setEditingRoleValue] = useState('');
   const [editingRoleCustom, setEditingRoleCustom] = useState('');
+  const [tokenDialogOpen, setTokenDialogOpen] = useState(false);
+  const [tokenDialogMessage, setTokenDialogMessage] = useState('');
+
+  const applyConferenceSelection = (conference: WhereMyMvpsConference) => {
+    setFormData((prev) => ({
+      ...prev,
+      name: conference.name || prev.name,
+      event_date: conference.startDate || prev.event_date,
+      end_date: conference.endDate || prev.end_date,
+      description: conference.description || prev.description,
+      city: conference.location || prev.city,
+      country: conference.country || prev.country,
+    }));
+  };
 
   // Fetch event data
   const { data: event, isLoading } = useQuery({
@@ -79,8 +95,12 @@ export default function EventDetailPage() {
       setIsEditing(false);
       showSnackbar({ message: 'Event created', type: 'success' });
     },
-    onError: () => {
-      showSnackbar({ message: 'Failed to create event', type: 'error' });
+    onError: (error: unknown) => {
+      const axiosError = error as { response?: { data?: { error?: string } } };
+      showSnackbar({
+        message: axiosError.response?.data?.error || 'Could not create the event. Please try again.',
+        type: 'error',
+      });
     },
   });
 
@@ -92,8 +112,12 @@ export default function EventDetailPage() {
       setIsEditing(false);
       showSnackbar({ message: 'Event updated', type: 'success' });
     },
-    onError: () => {
-      showSnackbar({ message: 'Failed to update event', type: 'error' });
+    onError: (error: unknown) => {
+      const axiosError = error as { response?: { data?: { error?: string } } };
+      showSnackbar({
+        message: axiosError.response?.data?.error || 'Could not update the event. Please try again.',
+        type: 'error',
+      });
     },
   });
 
@@ -410,13 +434,25 @@ export default function EventDetailPage() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div>
-                <TextField
-                  label="Event Name"
-                  value={formData.name || ''}
-                  onChange={(e) => setFormData({ ...formData, name: (e.target as HTMLInputElement).value })}
-                  required
-                  placeholder="e.g., Tech Conference 2024"
-                />
+                {isNew ? (
+                  <EventNameAutocomplete
+                    value={formData.name || ''}
+                    onChange={(value) => setFormData({ ...formData, name: value })}
+                    onSelect={applyConferenceSelection}
+                    onTokenError={(message) => {
+                      setTokenDialogMessage(message || 'Enter a valid WhereMyMVPs token to search conferences.');
+                      setTokenDialogOpen(true);
+                    }}
+                  />
+                ) : (
+                  <TextField
+                    label="Event Name"
+                    value={formData.name || ''}
+                    onChange={(e) => setFormData({ ...formData, name: (e.target as HTMLInputElement).value })}
+                    required
+                    placeholder="e.g., Tech Conference 2024"
+                  />
+                )}
                 {hasLlm && isNew && (
                   <Button
                     variant="tonal"
@@ -737,6 +773,12 @@ export default function EventDetailPage() {
           </Button>
         </DialogActions>
       </Dialog>
+
+      <WhereMyMvpsTokenDialog
+        open={tokenDialogOpen}
+        message={tokenDialogMessage}
+        onClose={() => setTokenDialogOpen(false)}
+      />
     </Layout>
   );
 }

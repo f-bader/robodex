@@ -398,6 +398,25 @@ export const bulkCreateEvents = [
     .isLength({ max: MAX_SHORT }),
 ];
 
+export const searchWhereMyMvpsConferences = [
+  query('q')
+    .isString().withMessage('q must be a string')
+    .trim()
+    .isLength({ min: 3, max: MAX_SHORT }).withMessage(`q must be between 3 and ${MAX_SHORT} chars`),
+];
+
+export const importWhereMyMvpsConferences = [
+  body('conferenceIds')
+    .optional()
+    .isArray({ min: 1, max: MAX_IMPORT }).withMessage(`conferenceIds must be an array of 1-${MAX_IMPORT} items`),
+  body('conferenceIds.*')
+    .optional()
+    .isString().withMessage('conferenceIds values must be strings')
+    .trim()
+    .notEmpty().withMessage('conferenceIds values cannot be empty')
+    .isLength({ max: MAX_SHORT }).withMessage(`conferenceIds values max ${MAX_SHORT} chars`),
+];
+
 // ---- Auth routes ----
 
 export const setupPasskeyOptions = [
@@ -563,4 +582,11 @@ export const updateSettings = [
     .optional({ values: 'null' })
     .isString()
     .isLength({ max: MAX_SHORT }),
+];
+
+export const updateWhereMyMvpsToken = [
+  body('token')
+    .isString().withMessage('token is required')
+    .trim()
+    .isLength({ min: 20, max: MAX_MEDIUM }).withMessage(`token must be between 20 and ${MAX_MEDIUM} chars`),
 ];

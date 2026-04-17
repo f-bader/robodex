@@ -55,6 +55,10 @@ export function createTestApp(): TestContext {
   config.authBypass = process.env.AUTH_BYPASS === 'true';
   config.jwtSecret = process.env.JWT_SECRET || 'test-secret-key-for-automated-testing';
   config.nodeEnv = 'test';
+  config.demoMode = false;
+  config.whereMyMvpsBaseUrl = 'https://wheremymvps.at/api/v1';
+  config.whereMyMvpsDemoToken = undefined;
+  config.whereMyMvpsEncryptionKey = 'test-wheremymvps-encryption-key';
 
   // Reset the auth middleware's cached dev user ID so it creates a fresh one
   // for each test suite's new database
@@ -75,9 +79,11 @@ export function createTestApp(): TestContext {
   app.use(compression());
 
   // Health check
-  app.get('/health', (_req, res) => {
+  const healthHandler = (_req: express.Request, res: express.Response) => {
     res.json({ status: 'ok', timestamp: new Date().toISOString() });
-  });
+  };
+  app.get('/health', healthHandler);
+  app.get('/api/health', healthHandler);
 
   // API routes
   app.use('/api/auth', authRoutes);

@@ -243,6 +243,55 @@ export interface UpdateSettingsRequest {
   llmSuggestionModel?: string;
 }
 
+export interface UpdateWhereMyMvpsTokenRequest {
+  token: string;
+}
+
+export interface WhereMyMvpsTokenStatus {
+  configured: boolean;
+  valid: boolean;
+  needs_token: boolean;
+  source: 'demo_env' | 'stored';
+  can_manage_in_ui: boolean;
+  token_id?: string;
+  expires_at?: string;
+  regenerated_at?: string;
+  lifetime_hours?: number;
+  scopes?: string[];
+  message?: string;
+}
+
+export interface WhereMyMvpsConference {
+  id: string;
+  name: string;
+  location?: string;
+  country?: string;
+  startDate?: string;
+  endDate?: string;
+  description?: string;
+}
+
+export interface SearchWhereMyMvpsConferencesResponse {
+  conferences: WhereMyMvpsConference[];
+}
+
+export interface WhereMyMvpsImportPreviewResponse {
+  importable: WhereMyMvpsConference[];
+  skipped: number;
+  total: number;
+}
+
+export interface ImportWhereMyMvpsRequest {
+  conferenceIds?: string[];
+}
+
+export interface ImportWhereMyMvpsResponse {
+  imported: number;
+  skipped: number;
+  total: number;
+  events: EventWithContacts[];
+}
+
 // Contact Summaries
 export interface ContactSummaryResponse {
   summary: string[] | null;

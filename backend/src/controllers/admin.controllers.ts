@@ -4,6 +4,7 @@ import path from 'path';
 import os from 'os';
 import config from '../config';
 import { BackupService } from '../services/cron.service';
+import { WhereMyMvpsError, WhereMyMvpsService } from '../services/wheremymvps.service';
 import { getDatabase } from '../models/database';
 import { parseId } from '../utils/validation';
 import logger from '../utils/logger';
@@ -144,6 +145,12 @@ export class SettingsController {
         // Mask the LLM API key in API responses
         settings.llm_api_key = '********';
       }
+      if (settings) {
+        delete settings.wmm_token_encrypted;
+        delete settings.wmm_token_token_id;
+        delete settings.wmm_token_expires_at;
+        delete settings.wmm_token_regenerated_at;
+      }
       res.json({ settings, demo_mode: config.demoMode });
     } catch (error) {
       logger.error('Get settings error:', error);
@@ -251,6 +258,32 @@ export class SettingsController {
     } catch (error) {
       logger.error('Update settings error:', error);
       res.status(500).json({ error: 'Failed to update settings' });
+    }
+  }
+
+  static async getWhereMyMvpsStatus(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const status = await WhereMyMvpsService.getStatus(req.user.userId);
+      res.json(status);
+    } catch (error) {
+      logger.error('Get WhereMyMVPs status error:', error);
+      res.status(500).json({ error: 'Failed to get WhereMyMVPs status' });
+    }
+  }
+
+  static async updateWhereMyMvpsToken(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const status = await WhereMyMvpsService.storeToken(req.user.userId, req.body.token);
+      res.json(status);
+    } catch (error) {
+      if (error instanceof WhereMyMvpsError) {
+        return res.status(error.status).json({ error: error.message, code: error.code });
+      }
+
+      logger.error('Update WhereMyMVPs token error:', error);
+      res.status(500).json({ error: 'Failed to update WhereMyMVPs token' });
     }
   }
 }

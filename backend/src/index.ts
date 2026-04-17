@@ -66,13 +66,16 @@ app.use(compression());
 app.use('/api/auth', authLimiter);
 
 // Health check endpoint
-app.get('/health', (req, res) => {
+const healthHandler = (req: express.Request, res: express.Response) => {
   res.json({
     status: 'ok',
     timestamp: new Date().toISOString(),
     demo_mode: config.demoMode,
   });
-});
+};
+
+app.get('/health', healthHandler);
+app.get('/api/health', healthHandler);
 
 // API routes
 app.use('/api/auth', authRoutes);
@@ -135,6 +138,9 @@ async function startServer() {
     if (config.demoMode) {
       logger.info('Demo mode enabled -- bootstrapping demo data...');
       await bootstrapDemo();
+      logger.info(
+        `WhereMyMVPs demo config: token_present=${Boolean(config.whereMyMvpsDemoToken)}, base_url=${config.whereMyMvpsBaseUrl}`,
+      );
     }
     
     logger.info('Initializing cron jobs...');

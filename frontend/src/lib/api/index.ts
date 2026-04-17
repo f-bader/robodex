@@ -5,6 +5,8 @@ import type {
   RecycleBinItem,
   Settings,
   UpdateSettingsRequest,
+  WhereMyMvpsTokenStatus,
+  UpdateWhereMyMvpsTokenRequest,
   Backup,
   InsightSummary,
   InsightPeriod,
@@ -47,6 +49,16 @@ export const settingsApi = {
 
   update: async (settings: UpdateSettingsRequest): Promise<Settings> => {
     const { data } = await apiClient.put('/settings', settings);
+    return data;
+  },
+
+  getWhereMyMvpsStatus: async (): Promise<WhereMyMvpsTokenStatus> => {
+    const { data } = await apiClient.get('/settings/wheremymvps');
+    return data;
+  },
+
+  updateWhereMyMvpsToken: async (request: UpdateWhereMyMvpsTokenRequest): Promise<WhereMyMvpsTokenStatus> => {
+    const { data } = await apiClient.put('/settings/wheremymvps/token', request);
     return data;
   },
 };

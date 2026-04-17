@@ -4,6 +4,10 @@ import path from 'path';
 // Load environment variables from backend directory
 dotenv.config({ path: path.join(__dirname, '../.env') });
 
+function envFlag(value?: string): boolean {
+  return value?.trim().toLowerCase() === 'true';
+}
+
 interface Config {
   port: number;
   nodeEnv: string;
@@ -21,9 +25,12 @@ interface Config {
     from: string;
   };
   emailNotificationsEnabled: boolean;
+  whereMyMvpsBaseUrl: string;
+  whereMyMvpsDemoToken?: string;
+  whereMyMvpsEncryptionKey?: string;
 }
 
-const demoMode = process.env.DEMO_MODE === 'true';
+const demoMode = envFlag(process.env.DEMO_MODE);
 
 const config: Config = {
   port: parseInt(process.env.PORT || '3000', 10),
@@ -31,10 +38,13 @@ const config: Config = {
   jwtSecret: process.env.JWT_SECRET || '',
   databasePath: process.env.DATABASE_PATH || './data/robodex.db',
   uploadMaxSize: parseInt(process.env.UPLOAD_MAX_SIZE || '5242880', 10),
-  trustProxy: process.env.TRUST_PROXY === 'true',
-  authBypass: demoMode || process.env.AUTH_BYPASS === 'true',
+  trustProxy: envFlag(process.env.TRUST_PROXY),
+  authBypass: demoMode || envFlag(process.env.AUTH_BYPASS),
   demoMode,
-  emailNotificationsEnabled: process.env.EMAIL_NOTIFICATIONS_ENABLED === 'true',
+  emailNotificationsEnabled: envFlag(process.env.EMAIL_NOTIFICATIONS_ENABLED),
+  whereMyMvpsBaseUrl: process.env.WHEREMYMVPS_API_URL || 'https://wheremymvps.at/api/v1',
+  whereMyMvpsDemoToken: process.env.WHEREMYMVPS_API_TOKEN,
+  whereMyMvpsEncryptionKey: process.env.WHEREMYMVPS_TOKEN_ENCRYPTION_KEY,
 };
 
 // Add SMTP config if all required fields are present

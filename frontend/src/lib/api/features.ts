@@ -17,6 +17,11 @@ import type {
   BulkCreateEventsRequest,
   BulkCreateEventsResponse,
   SuggestContactsResponse,
+  WhereMyMvpsConference,
+  SearchWhereMyMvpsConferencesResponse,
+  WhereMyMvpsImportPreviewResponse,
+  ImportWhereMyMvpsRequest,
+  ImportWhereMyMvpsResponse,
 } from '@robodex/shared';
 
 // Tags API
@@ -151,6 +156,23 @@ export const eventApi = {
 
   bulkCreate: async (request: BulkCreateEventsRequest): Promise<BulkCreateEventsResponse> => {
     const { data } = await apiClient.post('/events/bulk', request);
+    return data;
+  },
+
+  searchWhereMyMvps: async (query: string): Promise<WhereMyMvpsConference[]> => {
+    const { data } = await apiClient.get<SearchWhereMyMvpsConferencesResponse>('/events/external/search', {
+      params: { q: query },
+    });
+    return data.conferences;
+  },
+
+  previewWhereMyMvpsImport: async (): Promise<WhereMyMvpsImportPreviewResponse> => {
+    const { data } = await apiClient.get('/events/import-wheremymvps/preview');
+    return data;
+  },
+
+  importWhereMyMvps: async (request?: ImportWhereMyMvpsRequest): Promise<ImportWhereMyMvpsResponse> => {
+    const { data } = await apiClient.post('/events/import-wheremymvps', request || {});
     return data;
   },
 
