@@ -9,6 +9,14 @@ const MAX_SHORT = 255; // names, titles, emails, etc.
 const MAX_MEDIUM = 1000; // descriptions, locations, URLs, roles
 const MAX_LONG = 10000; // note content
 const MAX_IMPORT = 1000; // max import array size
+const DATE_ONLY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+
+function optionalDateField(target: typeof body | typeof query, field: string) {
+  return target(field)
+    .optional({ values: 'null' })
+    .isString()
+    .matches(DATE_ONLY_REGEX).withMessage(`${field} must be YYYY-MM-DD`);
+}
 
 // ---- Contact routes ----
 
@@ -50,17 +58,11 @@ export const createContact = [
     .optional({ values: 'null' })
     .isString()
     .isLength({ max: MAX_SHORT }),
-  body('last_contact')
-    .optional({ values: 'null' })
-    .isString()
-    .isLength({ max: 30 }),
+  optionalDateField(body, 'last_contact'),
   body('contact_frequency')
     .optional({ values: 'null' })
     .isInt({ min: 1, max: 3650 }).withMessage('contact_frequency must be 1-3650'),
-  body('birthday')
-    .optional({ values: 'null' })
-    .isString()
-    .isLength({ max: 30 }),
+  optionalDateField(body, 'birthday'),
   body('tag_ids')
     .optional()
     .isArray({ max: 100 }).withMessage('tag_ids must be an array'),
@@ -113,17 +115,11 @@ export const updateContact = [
     .optional({ values: 'null' })
     .isString()
     .isLength({ max: MAX_SHORT }),
-  body('last_contact')
-    .optional({ values: 'null' })
-    .isString()
-    .isLength({ max: 30 }),
+  optionalDateField(body, 'last_contact'),
   body('contact_frequency')
     .optional({ values: 'null' })
     .isInt({ min: 1, max: 3650 }),
-  body('birthday')
-    .optional({ values: 'null' })
-    .isString()
-    .isLength({ max: 30 }),
+  optionalDateField(body, 'birthday'),
   body('tag_ids')
     .optional()
     .isArray({ max: 100 }),
@@ -146,11 +142,13 @@ export const searchContacts = [
   query('tags')
     .optional()
     .isString()
-    .isLength({ max: MAX_SHORT }),
+    .isLength({ max: MAX_SHORT })
+    .matches(/^\d+(,\d+)*$/).withMessage('tags must be comma-separated positive integers'),
   query('attributes')
     .optional()
     .isString()
-    .isLength({ max: MAX_SHORT }),
+    .isLength({ max: MAX_SHORT })
+    .matches(/^\d+(,\d+)*$/).withMessage('attributes must be comma-separated positive integers'),
 ];
 
 export const importContacts = [
@@ -176,10 +174,7 @@ export const importContacts = [
     .optional()
     .isString()
     .isLength({ max: MAX_SHORT }),
-  body('contacts.*.birthday')
-    .optional()
-    .isString()
-    .isLength({ max: 30 }),
+  optionalDateField(body, 'contacts.*.birthday'),
   body('contacts.*.tag_names')
     .optional()
     .isArray({ max: 50 }),
@@ -255,10 +250,7 @@ export const createNote = [
     .trim()
     .notEmpty().withMessage('Content is required')
     .isLength({ max: MAX_LONG }).withMessage(`content max ${MAX_LONG} chars`),
-  body('note_date')
-    .optional({ values: 'null' })
-    .isString()
-    .isLength({ max: 30 }),
+  optionalDateField(body, 'note_date'),
 ];
 
 export const updateNote = [
@@ -266,10 +258,7 @@ export const updateNote = [
     .optional()
     .isString()
     .isLength({ max: MAX_LONG }),
-  body('note_date')
-    .optional({ values: 'null' })
-    .isString()
-    .isLength({ max: 30 }),
+  optionalDateField(body, 'note_date'),
 ];
 
 // ---- Event routes ----
@@ -280,14 +269,8 @@ export const createEvent = [
     .trim()
     .notEmpty().withMessage('Name is required')
     .isLength({ max: MAX_SHORT }).withMessage(`name max ${MAX_SHORT} chars`),
-  body('event_date')
-    .optional({ values: 'null' })
-    .isString()
-    .isLength({ max: 30 }),
-  body('end_date')
-    .optional({ values: 'null' })
-    .isString()
-    .isLength({ max: 30 }),
+  optionalDateField(body, 'event_date'),
+  optionalDateField(body, 'end_date'),
   body('description')
     .optional({ values: 'null' })
     .isString()
@@ -312,14 +295,8 @@ export const updateEvent = [
     .isString()
     .trim()
     .isLength({ max: MAX_SHORT }),
-  body('event_date')
-    .optional({ values: 'null' })
-    .isString()
-    .isLength({ max: 30 }),
-  body('end_date')
-    .optional({ values: 'null' })
-    .isString()
-    .isLength({ max: 30 }),
+  optionalDateField(body, 'event_date'),
+  optionalDateField(body, 'end_date'),
   body('description')
     .optional({ values: 'null' })
     .isString()
@@ -372,14 +349,8 @@ export const bulkCreateEvents = [
     .trim()
     .notEmpty().withMessage('Event name cannot be empty')
     .isLength({ max: MAX_SHORT }),
-  body('events.*.event_date')
-    .optional({ values: 'null' })
-    .isString()
-    .isLength({ max: 30 }),
-  body('events.*.end_date')
-    .optional({ values: 'null' })
-    .isString()
-    .isLength({ max: 30 }),
+  optionalDateField(body, 'events.*.event_date'),
+  optionalDateField(body, 'events.*.end_date'),
   body('events.*.description')
     .optional({ values: 'null' })
     .isString()
@@ -419,14 +390,9 @@ export const importWhereMyMvpsConferences = [
 
 // ---- Auth routes ----
 
-export const setupPasskeyOptions = [
-  body('user_id')
-    .notEmpty().withMessage('User ID required'),
-];
+export const setupPasskeyOptions = [];
 
 export const setupPasskeyVerify = [
-  body('user_id')
-    .notEmpty().withMessage('User ID required'),
   body('credential')
     .notEmpty().withMessage('Credential required'),
   body('device_name')
@@ -436,13 +402,81 @@ export const setupPasskeyVerify = [
 ];
 
 export const setupEmail = [
-  body('user_id')
-    .notEmpty().withMessage('User ID required'),
+  body('emailEnabled')
+    .optional()
+    .isBoolean(),
+  body('email_notifications_enabled')
+    .optional()
+    .isBoolean(),
+  body('smtpHost')
+    .optional({ values: 'null' })
+    .isString()
+    .trim()
+    .isLength({ max: MAX_SHORT }),
+  body('smtp_host')
+    .optional({ values: 'null' })
+    .isString()
+    .trim()
+    .isLength({ max: MAX_SHORT }),
+  body('smtpPort')
+    .optional({ values: 'null' })
+    .isInt({ min: 1, max: 65535 }),
+  body('smtp_port')
+    .optional({ values: 'null' })
+    .isInt({ min: 1, max: 65535 }),
+  body('smtpUser')
+    .optional({ values: 'null' })
+    .isString()
+    .trim()
+    .isLength({ max: MAX_SHORT }),
+  body('smtp_user')
+    .optional({ values: 'null' })
+    .isString()
+    .trim()
+    .isLength({ max: MAX_SHORT }),
+  body('smtpPassword')
+    .optional({ values: 'null' })
+    .isString()
+    .isLength({ max: MAX_LONG }),
+  body('smtp_password')
+    .optional({ values: 'null' })
+    .isString()
+    .isLength({ max: MAX_LONG }),
+  body('emailFrom')
+    .optional({ values: 'null' })
+    .isString()
+    .trim()
+    .isLength({ max: MAX_SHORT }),
+  body('smtp_from')
+    .optional({ values: 'null' })
+    .isString()
+    .trim()
+    .isLength({ max: MAX_SHORT }),
+  body().custom((_, { req }) => {
+    const emailEnabled = req.body.emailEnabled ?? req.body.email_notifications_enabled;
+    if (!emailEnabled) {
+      return true;
+    }
+
+    const smtpHost = req.body.smtpHost ?? req.body.smtp_host;
+    const smtpPort = req.body.smtpPort ?? req.body.smtp_port;
+    const smtpUser = req.body.smtpUser ?? req.body.smtp_user;
+    const smtpPassword = req.body.smtpPassword ?? req.body.smtp_password;
+    const smtpFrom = req.body.emailFrom ?? req.body.smtp_from;
+
+    if (!smtpHost || !smtpPort || !smtpUser || !smtpPassword || !smtpFrom) {
+      throw new Error('SMTP host, port, user, password, and from address are required when email notifications are enabled');
+    }
+
+    return true;
+  }),
 ];
 
 export const loginVerify = [
   body('credential')
     .notEmpty().withMessage('Credential required'),
+  body('challenge_id')
+    .isUUID().withMessage('Valid challenge ID required'),
 ];
 
 export const recoveryVerify = [

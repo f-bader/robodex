@@ -1,7 +1,9 @@
 import { getDatabase } from '../models/database';
+import config from '../config';
 import { LLMService } from './llm.service';
 import type { LLMConfig } from './llm.service';
 import logger from '../utils/logger';
+import { decryptOptionalSecret } from '../utils/secret-crypto';
 
 const AUTO_SUMMARY_THRESHOLD = 3;
 
@@ -120,7 +122,7 @@ export class SummaryService {
 
     const llmConfig: LLMConfig = {
       provider: settings.llm_provider,
-      apiKey: settings.llm_api_key || '',
+      apiKey: config.demoMode ? 'demo-key-not-used' : decryptOptionalSecret(settings.llm_api_key) || '',
       model: settings.llm_model || LLMService.getDefaultModel(settings.llm_provider),
       baseUrl: settings.llm_base_url || undefined,
     };
@@ -171,11 +173,15 @@ Extract the 3 most important key facts about this person as a JSON array of stri
     try {
       // Try to extract JSON array from the response (handle markdown code blocks)
       let jsonStr = response.content.trim();
-      const jsonMatch = jsonStr.match(/\[[\s\S]*\]/);
-      if (jsonMatch) {
-        jsonStr = jsonMatch[0];
+      try {
+        keyFacts = JSON.parse(jsonStr);
+      } catch {
+        const jsonMatch = jsonStr.match(/\[[\s\S]*?\]/);
+        if (jsonMatch) {
+          jsonStr = jsonMatch[0];
+        }
+        keyFacts = JSON.parse(jsonStr);
       }
-      keyFacts = JSON.parse(jsonStr);
       if (!Array.isArray(keyFacts) || keyFacts.length === 0) {
         throw new Error('Invalid response format');
       }

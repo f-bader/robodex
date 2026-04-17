@@ -1,7 +1,7 @@
 import axios, { AxiosError } from 'axios';
+import { authBypassEnabled } from './auth-bypass';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || '/api';
-const AUTH_BYPASS = import.meta.env.VITE_AUTH_BYPASS === 'true';
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
@@ -25,7 +25,7 @@ apiClient.interceptors.response.use(
     }
 
     // Handle unauthorized (401)
-    if (error.response?.status === 401 && !AUTH_BYPASS) {
+    if (error.response?.status === 401 && !authBypassEnabled) {
       if (window.location.pathname !== '/login' && window.location.pathname !== '/setup') {
         window.location.href = '/login';
       }

@@ -1,6 +1,8 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
 import request from 'supertest';
 import { createTestApp, createContact, createTag, createEvent, createNote, type TestContext } from './helpers';
+import { getDatabase } from '../src/models/database';
+import { encryptSecret } from '../src/utils/secret-crypto';
 
 function upcomingBirthday(daysAhead: number): string {
   const date = new Date();
@@ -49,6 +51,11 @@ describe('Dashboard API', () => {
 
   afterAll(() => {
     ctx.cleanup();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   describe('GET /api/dashboard', () => {
@@ -100,6 +107,28 @@ describe('Dashboard API', () => {
       const res = await request(ctx.app).get('/api/dashboard');
       expect(Array.isArray(res.body.recentContacts)).toBe(true);
       expect(res.body.recentContacts.length).toBeGreaterThanOrEqual(1);
+    });
+  });
+
+  describe('POST /api/dashboard/fun-facts', () => {
+    it('parses the first JSON array from LLM output without greedy capture', async () => {
+      const db = getDatabase();
+      db.prepare(
+        `UPDATE settings SET llm_provider = ?, llm_api_key = ?, llm_model = ? WHERE user_id = 1`
+      ).run('openai', encryptSecret('sk-test-key'), 'gpt-4o-mini');
+
+      vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+        choices: [{ message: { content: '["Fact A","Fact B"] trailing [noise]' } }],
+      }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })));
+
+      const res = await request(ctx.app)
+        .post('/api/dashboard/fun-facts')
+        .expect(200);
+
+      expect(res.body.facts).toEqual(['Fact A', 'Fact B']);
     });
   });
 });

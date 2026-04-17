@@ -91,6 +91,29 @@ describe('Contacts API', () => {
       expect(res.status).toBe(400);
       expect(res.body).toHaveProperty('error');
     });
+
+    it('returns 400 for invalid date fields', async () => {
+      const res = await request(ctx.app)
+        .post('/api/contacts')
+        .send({ firstname: 'BrokenDate', birthday: 'not-a-date' });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toBeDefined();
+    });
+
+    it('rolls back contact creation when relation insert fails', async () => {
+      const before = await request(ctx.app).get('/api/contacts');
+
+      const res = await request(ctx.app)
+        .post('/api/contacts')
+        .send({ firstname: 'RollbackCreate', tag_ids: [99999] });
+
+      expect(res.status).toBe(500);
+
+      const after = await request(ctx.app).get('/api/contacts');
+      expect(after.body.total).toBe(before.body.total);
+      expect(after.body.contacts.some((contact: any) => contact.firstname === 'RollbackCreate')).toBe(false);
+    });
   });
 
   describe('GET /api/contacts (after creation)', () => {
@@ -166,6 +189,20 @@ describe('Contacts API', () => {
         .send({ firstname: 'Ghost' });
       expect(res.status).toBe(404);
     });
+
+    it('rolls back relation replacement when tag update fails', async () => {
+      const listRes = await request(ctx.app).get('/api/contacts');
+      const charlie = listRes.body.contacts.find((c: any) => c.firstname === 'Charlie');
+      const previousTagNames = charlie.tags.map((tag: { name: string }) => tag.name);
+
+      const res = await request(ctx.app)
+        .put(`/api/contacts/${charlie.id}`)
+        .send({ tag_ids: [99999] });
+      expect(res.status).toBe(500);
+
+      const after = await request(ctx.app).get(`/api/contacts/${charlie.id}`);
+      expect(after.body.tags.map((tag: { name: string }) => tag.name)).toEqual(previousTagNames);
+    });
   });
 
   describe('GET /api/contacts/search', () => {
@@ -193,6 +230,15 @@ describe('Contacts API', () => {
         expect(res.status).toBe(200);
         expect(res.body).toHaveProperty('results');
       }
+    });
+
+    it('returns 400 for invalid tag filters', async () => {
+      const res = await request(ctx.app)
+        .get('/api/contacts/search')
+        .query({ tags: '1,abc' });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toBeDefined();
     });
 
     it('returns empty results for non-matching query', async () => {

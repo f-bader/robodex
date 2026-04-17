@@ -53,12 +53,17 @@ COPY --from=build-frontend /app/frontend/dist ./public
 RUN apt-get purge -y python3 make g++ && apt-get autoremove -y
 
 # Create directories for persistent data
-RUN mkdir -p /app/data /app/uploads /app/backups
+RUN mkdir -p /app/data /app/uploads /app/backups && \
+    groupadd --system --gid 1001 nodejs && \
+    useradd --system --uid 1001 --gid nodejs --home-dir /app --shell /usr/sbin/nologin appuser && \
+    chown -R appuser:nodejs /app
 
 ENV NODE_ENV=production
 ENV PORT=3000
 
 EXPOSE 3000
+
+USER appuser
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
     CMD node -e "fetch('http://localhost:3000/health').then(r => { if (!r.ok) process.exit(1) })"

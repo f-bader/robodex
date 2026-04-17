@@ -1,5 +1,6 @@
 import { getDatabase } from '../models/database';
 import logger from '../utils/logger';
+import { encryptSecret } from '../utils/secret-crypto';
 
 export interface Migration {
   id: number;
@@ -28,6 +29,7 @@ export function runMigrations(): void {
     { name: '006_add_suggestion_model', up: migration_006_add_suggestion_model },
     { name: '007_add_insight_summaries', up: migration_007_add_insight_summaries },
     { name: '008_add_wheremymvps_settings', up: migration_008_add_wheremymvps_settings },
+    { name: '009_encrypt_stored_settings_secrets', up: migration_009_encrypt_stored_settings_secrets },
   ];
 
   for (const migration of migrations) {
@@ -369,4 +371,39 @@ function migration_008_add_wheremymvps_settings(db: any): void {
   if (!settingsCols.some((col: { name: string }) => col.name === 'wmm_token_regenerated_at')) {
     db.exec(`ALTER TABLE settings ADD COLUMN wmm_token_regenerated_at TEXT;`);
   }
+}
+
+// Migration 009: Encrypt plaintext SMTP and LLM secrets already stored in settings
+function migration_009_encrypt_stored_settings_secrets(db: any): void {
+  const rows = db.prepare(
+    `SELECT user_id, smtp_password, llm_api_key
+     FROM settings
+     WHERE smtp_password IS NOT NULL OR llm_api_key IS NOT NULL`
+  ).all() as Array<{
+    user_id: number;
+    smtp_password: string | null;
+    llm_api_key: string | null;
+  }>;
+
+  if (rows.length === 0) {
+    return;
+  }
+
+  const updateRow = db.prepare(
+    `UPDATE settings
+     SET smtp_password = ?, llm_api_key = ?
+     WHERE user_id = ?`
+  );
+
+  const migrateSecrets = db.transaction((settingsRows: typeof rows) => {
+    for (const row of settingsRows) {
+      updateRow.run(
+        row.smtp_password ? encryptSecret(row.smtp_password) : null,
+        row.llm_api_key ? encryptSecret(row.llm_api_key) : null,
+        row.user_id,
+      );
+    }
+  });
+
+  migrateSecrets(rows);
 }

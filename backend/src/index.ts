@@ -17,7 +17,6 @@ import authRoutes from './routes/auth.routes';
 import contactRoutes from './routes/contact.routes';
 import { tagRoutes, attributeRoutes, noteRoutes, contactRelationRoutes, photoRoutes, eventRoutes, dashboardRoutes, recycleBinRoutes, insightRoutes } from './routes/feature.routes';
 import { backupRoutes, settingsRoutes } from './routes/admin.routes';
-import { authLimiter } from './middleware/rate-limit';
 
 const app = express();
 
@@ -61,9 +60,6 @@ app.use(cookieParser());
 
 // Compression
 app.use(compression());
-
-// Rate limiting for auth endpoints
-app.use('/api/auth', authLimiter);
 
 // Health check endpoint
 const healthHandler = (req: express.Request, res: express.Response) => {
@@ -152,6 +148,7 @@ async function startServer() {
 
     if (config.demoMode) {
       logger.info('Demo mode is active -- all LLM/AI calls return simulated responses');
+      logger.warn('DEMO_MODE implies AUTH_BYPASS -- the instance is intentionally unsecured for demos');
     }
     
     app.listen(config.port, () => {

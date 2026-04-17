@@ -6,6 +6,19 @@ import { parseId } from '../utils/validation';
 import logger from '../utils/logger';
 import type { ImportContactItem, ImportContactsResponse } from '@robodex/shared';
 
+function parseIdList(value: unknown): number[] | null | undefined {
+  if (typeof value !== 'string' || value.trim() === '') {
+    return undefined;
+  }
+
+  const parsed = value.split(',').map((item) => Number(item.trim()));
+  if (parsed.some((item) => !Number.isInteger(item) || item <= 0)) {
+    return null;
+  }
+
+  return parsed;
+}
+
 export class ContactController {
   /**
    * Get all contacts
@@ -140,8 +153,12 @@ export class ContactController {
       }
 
       const query = req.query.q as string;
-      const tags = req.query.tags ? (req.query.tags as string).split(',').map(Number) : undefined;
-      const attributes = req.query.attributes ? (req.query.attributes as string).split(',').map(Number) : undefined;
+      const tags = parseIdList(req.query.tags);
+      const attributes = parseIdList(req.query.attributes);
+
+      if (tags === null || attributes === null) {
+        return res.status(400).json({ error: 'tags and attributes must be comma-separated positive integers' });
+      }
 
       const contacts = ContactService.searchContacts(req.user.userId, query, tags, attributes);
 

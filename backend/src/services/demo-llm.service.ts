@@ -142,12 +142,8 @@ export class DemoLLMService {
 
     // If no numbered list, try to extract single event name
     if (eventNames.length === 0) {
-      const singleMatch = userPrompt.match(/Enrich this event:\s*\n\s*(.+)/);
-      if (singleMatch) {
-        eventNames.push(singleMatch[1].trim());
-      } else {
-        eventNames.push('Unknown Event');
-      }
+      const singleMatch = userPrompt.match(/Enrich this event:\s*\n\s*([^\n]+)/);
+      eventNames.push(singleMatch?.[1]?.trim() || 'Unknown Event');
     }
 
     const enriched = eventNames.map(name => ({

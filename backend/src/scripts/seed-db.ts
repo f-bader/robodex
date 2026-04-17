@@ -566,6 +566,11 @@ const isDirectExecution = require.main === module || process.argv[1]?.endsWith('
 
 if (isDirectExecution) {
   try {
+    if (process.env.NODE_ENV === 'production' && process.env.ALLOW_PRODUCTION_SEED !== 'true') {
+      console.error('Refusing to seed a production database. Set ALLOW_PRODUCTION_SEED=true to override intentionally.');
+      process.exit(1);
+    }
+
     const dbPath = process.env.DATABASE_PATH || path.join(__dirname, '../../data/robodex.db');
     const db = new Database(dbPath);
     db.pragma('journal_mode = WAL');

@@ -10,6 +10,15 @@ import { InsightService } from './insight.service';
 import { runMigrations } from '../migrations/migrate';
 import nodemailer from 'nodemailer';
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 export class CronService {
   /**
    * Initialize all cron jobs
@@ -216,6 +225,11 @@ export class CronService {
         const transporter = nodemailer.createTransport({
           host: config.smtp.host,
           port: config.smtp.port,
+          secure: config.smtp.port === 465,
+          requireTLS: true,
+          tls: {
+            minVersion: 'TLSv1.2',
+          },
           auth: {
             user: config.smtp.user,
             pass: config.smtp.password,
@@ -227,7 +241,8 @@ export class CronService {
         if (reminders.length > 0) {
           emailBody += '<h3>Contacts to Reconnect With:</h3><ul>';
           (reminders as any[]).forEach((contact) => {
-            emailBody += `<li><strong>${contact.firstname} ${contact.lastname || ''}</strong> - ${contact.overdue_days} days overdue</li>`;
+            const fullName = escapeHtml(`${contact.firstname} ${contact.lastname || ''}`.trim());
+            emailBody += `<li><strong>${fullName}</strong> - ${contact.overdue_days} days overdue</li>`;
           });
           emailBody += '</ul>';
         }
@@ -235,7 +250,8 @@ export class CronService {
         if ((birthdays as any[]).length > 0) {
           emailBody += '<h3>Upcoming Birthdays:</h3><ul>';
           (birthdays as any[]).forEach((contact) => {
-            emailBody += `<li><strong>${contact.firstname} ${contact.lastname || ''}</strong> - ${contact.birthday}</li>`;
+            const fullName = escapeHtml(`${contact.firstname} ${contact.lastname || ''}`.trim());
+            emailBody += `<li><strong>${fullName}</strong> - ${contact.birthday}</li>`;
           });
           emailBody += '</ul>';
         }

@@ -14,7 +14,6 @@ export default function SetupPage() {
   const [recoveryPhrase, setRecoveryPhrase] = useState('');
   const [saved, setSaved] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [userId, setUserId] = useState<number | null>(null);
   const [passkeyName, setPasskeyName] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -38,7 +37,6 @@ export default function SetupPage() {
     try {
       const response = await authApi.setupRecoveryPhrase();
       setRecoveryPhrase(response.recovery_phrase);
-      setUserId(response.user_id);
       login();
     } catch (err: unknown) {
       const error = err as { response?: { data?: { error?: string } } };
@@ -66,15 +64,10 @@ export default function SetupPage() {
     e.preventDefault();
     setError('');
 
-    if (!userId) {
-      setError('User ID not found. Please restart setup.');
-      return;
-    }
-
     setLoading(true);
 
     try {
-      await authApi.registerPasskey(userId, passkeyName || undefined);
+      await authApi.registerPasskey(passkeyName || undefined);
       setCurrentStep('email');
     } catch (err: unknown) {
       const error = err as { response?: { data?: { error?: string } } };

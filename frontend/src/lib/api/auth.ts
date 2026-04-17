@@ -25,19 +25,15 @@ export const authApi = {
   },
 
   // Step 2: Register passkey
-  registerPasskey: async (userId: number, name?: string): Promise<void> => {
+  registerPasskey: async (name?: string): Promise<void> => {
     // Get registration options from server
-    const { data } = await apiClient.post('/auth/setup/passkey/options', { 
-      user_id: userId,
-      name 
-    });
+    const { data } = await apiClient.post('/auth/setup/passkey/options');
     
     // Start WebAuthn registration
     const credential = await startRegistration(data.options);
     
     // Complete registration
-    await apiClient.post('/auth/setup/passkey/verify', { 
-      user_id: userId,
+    await apiClient.post('/auth/setup/passkey/verify', {
       credential,
       device_name: name
     });
@@ -57,7 +53,10 @@ export const authApi = {
     const credential = await startAuthentication(data.options);
     
     // Complete authentication
-    const { data: response } = await apiClient.post<LoginResponse>('/auth/login/passkey/verify', { credential });
+    const { data: response } = await apiClient.post<LoginResponse>('/auth/login/passkey/verify', {
+      credential,
+      challenge_id: data.challenge_id,
+    });
     return response;
   },
 

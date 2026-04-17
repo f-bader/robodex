@@ -1,7 +1,8 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
 import request from 'supertest';
 import { createTestApp, createContact, createNote, type TestContext } from './helpers';
 import { getDatabase } from '../src/models/database';
+import { encryptSecret } from '../src/utils/secret-crypto';
 
 describe('Contact Summaries', () => {
   let ctx: TestContext;
@@ -12,6 +13,11 @@ describe('Contact Summaries', () => {
 
   afterAll(() => {
     ctx.cleanup();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   describe('GET /api/contacts/:id/summary', () => {
@@ -148,7 +154,7 @@ describe('Contact Summaries', () => {
       db.prepare(`
         UPDATE settings SET llm_provider = ?, llm_api_key = ?, llm_model = ?
         WHERE user_id = 1
-      `).run('openai', 'sk-test-key', 'gpt-4o-mini');
+      `).run('openai', encryptSecret('sk-test-key'), 'gpt-4o-mini');
 
       const res = await request(ctx.app)
         .post(`/api/contacts/${contact.id}/summary`)
@@ -170,6 +176,29 @@ describe('Contact Summaries', () => {
       await request(ctx.app)
         .post('/api/contacts/abc/summary')
         .expect(400);
+    });
+
+    it('parses the first JSON array from LLM output without greedy capture', async () => {
+      const contact = await createContact(ctx.app, { firstname: 'Parser' });
+      await createNote(ctx.app, contact.id, { content: 'Likes Rust and public speaking.' });
+
+      const db = getDatabase();
+      db.prepare(
+        `UPDATE settings SET llm_provider = ?, llm_api_key = ?, llm_model = ? WHERE user_id = 1`
+      ).run('openai', encryptSecret('sk-test-key'), 'gpt-4o-mini');
+
+      vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+        choices: [{ message: { content: 'Useful facts:\n["Fact 1","Fact 2","Fact 3"]\nIgnore trailing [noise]' } }],
+      }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })));
+
+      const res = await request(ctx.app)
+        .post(`/api/contacts/${contact.id}/summary`)
+        .expect(200);
+
+      expect(res.body.summary).toEqual(['Fact 1', 'Fact 2', 'Fact 3']);
     });
   });
 });
