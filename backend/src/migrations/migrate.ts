@@ -27,6 +27,7 @@ export function runMigrations(): void {
     { name: '005_add_custom_prompts', up: migration_005_add_custom_prompts },
     { name: '006_add_suggestion_model', up: migration_006_add_suggestion_model },
     { name: '007_add_insight_summaries', up: migration_007_add_insight_summaries },
+    { name: '008_add_wheremymvps_settings', up: migration_008_add_wheremymvps_settings },
   ];
 
   for (const migration of migrations) {
@@ -242,6 +243,10 @@ function migration_001_initial_schema(db: any): void {
       llm_model TEXT,
       llm_base_url TEXT,
       llm_suggestion_model TEXT,
+      wmm_token_encrypted TEXT,
+      wmm_token_token_id TEXT,
+      wmm_token_expires_at TEXT,
+      wmm_token_regenerated_at TEXT,
       FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     );
 
@@ -347,4 +352,21 @@ function migration_007_add_insight_summaries(db: any): void {
     CREATE UNIQUE INDEX IF NOT EXISTS idx_insight_summaries_user_period
       ON insight_summaries(user_id, period);
   `);
+}
+
+// Migration 008: Add WhereMyMVPs token storage columns to settings
+function migration_008_add_wheremymvps_settings(db: any): void {
+  const settingsCols = db.prepare("PRAGMA table_info(settings)").all() as { name: string }[];
+  if (!settingsCols.some((col: { name: string }) => col.name === 'wmm_token_encrypted')) {
+    db.exec(`ALTER TABLE settings ADD COLUMN wmm_token_encrypted TEXT;`);
+  }
+  if (!settingsCols.some((col: { name: string }) => col.name === 'wmm_token_token_id')) {
+    db.exec(`ALTER TABLE settings ADD COLUMN wmm_token_token_id TEXT;`);
+  }
+  if (!settingsCols.some((col: { name: string }) => col.name === 'wmm_token_expires_at')) {
+    db.exec(`ALTER TABLE settings ADD COLUMN wmm_token_expires_at TEXT;`);
+  }
+  if (!settingsCols.some((col: { name: string }) => col.name === 'wmm_token_regenerated_at')) {
+    db.exec(`ALTER TABLE settings ADD COLUMN wmm_token_regenerated_at TEXT;`);
+  }
 }

@@ -1,7 +1,8 @@
 import { Request, Response } from 'express';
 import { TagService, AttributeService, NoteService } from '../services/common.service';
-import { EventService, DashboardService, RecycleBinService } from '../services/feature.service';
+import { EventService, DashboardService, RecycleBinService, DuplicateEventError } from '../services/feature.service';
 import { EventAIService } from '../services/event-ai.service';
+import { WhereMyMvpsError, WhereMyMvpsService } from '../services/wheremymvps.service';
 import { SummaryService } from '../services/summary.service';
 import { InsightService } from '../services/insight.service';
 import { parseId } from '../utils/validation';
@@ -272,6 +273,10 @@ export class EventController {
       const event = EventService.getEvent(req.user.userId, eventId);
       res.status(201).json({ event });
     } catch (error) {
+      if (error instanceof DuplicateEventError) {
+        return res.status(409).json({ error: error.message });
+      }
+
       logger.error('Create event error:', error);
       res.status(500).json({ error: 'Failed to create event' });
     }
@@ -287,6 +292,10 @@ export class EventController {
       const event = EventService.getEvent(req.user.userId, eventId);
       res.json({ event });
     } catch (error) {
+      if (error instanceof DuplicateEventError) {
+        return res.status(409).json({ error: error.message });
+      }
+
       logger.error('Update event error:', error);
       res.status(500).json({ error: 'Failed to update event' });
     }
@@ -401,6 +410,55 @@ export class EventController {
     } catch (error) {
       logger.error('Bulk create events error:', error);
       res.status(500).json({ error: 'Failed to create events' });
+    }
+  }
+
+  static async searchWhereMyMvps(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const query = typeof req.query.q === 'string' ? req.query.q : '';
+      const conferences = await WhereMyMvpsService.searchConferences(req.user.userId, query);
+      res.json({ conferences });
+    } catch (error) {
+      if (error instanceof WhereMyMvpsError) {
+        return res.status(error.status).json({ error: error.message, code: error.code });
+      }
+
+      logger.error('Search WhereMyMVPs conferences error:', error);
+      res.status(500).json({ error: 'Failed to search conferences' });
+    }
+  }
+
+  static async previewWhereMyMvpsImport(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const result = await WhereMyMvpsService.previewImportConferences(req.user.userId);
+      res.json(result);
+    } catch (error) {
+      if (error instanceof WhereMyMvpsError) {
+        return res.status(error.status).json({ error: error.message, code: error.code });
+      }
+
+      logger.error('Preview WhereMyMVPs conferences error:', error);
+      res.status(500).json({ error: 'Failed to preview conferences' });
+    }
+  }
+
+  static async importWhereMyMvps(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const conferenceIds = Array.isArray(req.body?.conferenceIds)
+        ? req.body.conferenceIds.filter((value: unknown): value is string => typeof value === 'string')
+        : undefined;
+      const result = await WhereMyMvpsService.importAllConferences(req.user.userId, conferenceIds);
+      res.status(201).json(result);
+    } catch (error) {
+      if (error instanceof WhereMyMvpsError) {
+        return res.status(error.status).json({ error: error.message, code: error.code });
+      }
+
+      logger.error('Import WhereMyMVPs conferences error:', error);
+      res.status(500).json({ error: 'Failed to import conferences' });
     }
   }
 

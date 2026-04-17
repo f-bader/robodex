@@ -16,4 +16,6 @@ backupRoutes.delete('/:id', BackupController.deleteBackup);
 export const settingsRoutes = Router();
 settingsRoutes.use(authenticateRequest);
 settingsRoutes.get('/', SettingsController.getSettings);
+settingsRoutes.get('/wheremymvps', SettingsController.getWhereMyMvpsStatus);
+settingsRoutes.put('/wheremymvps/token', v.updateWhereMyMvpsToken, validateRequest, SettingsController.updateWhereMyMvpsToken);
 settingsRoutes.put('/', v.updateSettings, validateRequest, SettingsController.updateSettings);

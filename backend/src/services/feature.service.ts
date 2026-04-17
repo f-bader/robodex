@@ -3,7 +3,38 @@ import { LLMService } from './llm.service';
 import type { LLMConfig } from './llm.service';
 import logger from '../utils/logger';
 
+function normalizeEventName(name: string): string {
+  return name
+    .normalize('NFKD')
+    .toLowerCase()
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '');
+}
+
+export class DuplicateEventError extends Error {
+  constructor() {
+    super('An event with the same name and start date already exists.');
+    this.name = 'DuplicateEventError';
+  }
+}
+
 export class EventService {
+  private static hasDuplicateEvent(userId: number, name: string, eventDate?: string | null, excludeEventId?: number): boolean {
+    if (!eventDate) {
+      return false;
+    }
+
+    const db = getDatabase();
+    const rows = db.prepare(
+      `SELECT id, name
+       FROM events
+       WHERE user_id = ? AND event_date = ?`
+    ).all(userId, eventDate) as Array<{ id: number; name: string }>;
+
+    const normalizedName = normalizeEventName(name);
+    return rows.some((row) => row.id !== excludeEventId && normalizeEventName(row.name) === normalizedName);
+  }
+
   static getEvents(userId: number) {
     const db = getDatabase();
     const events = db
@@ -44,6 +75,10 @@ export class EventService {
   }
 
   static createEvent(userId: number, data: any) {
+    if (this.hasDuplicateEvent(userId, data.name, data.event_date)) {
+      throw new DuplicateEventError();
+    }
+
     const db = getDatabase();
     const result = db
       .prepare(
@@ -65,6 +100,17 @@ export class EventService {
 
   static updateEvent(userId: number, eventId: number, data: any) {
     const db = getDatabase();
+    const existingEvent = db.prepare('SELECT name, event_date FROM events WHERE id = ? AND user_id = ?').get(eventId, userId) as { name: string; event_date?: string | null } | undefined;
+    if (!existingEvent) {
+      return false;
+    }
+
+    const nextName = data.name !== undefined ? data.name : existingEvent.name;
+    const nextEventDate = data.event_date !== undefined ? data.event_date : existingEvent.event_date;
+    if (this.hasDuplicateEvent(userId, nextName, nextEventDate, eventId)) {
+      throw new DuplicateEventError();
+    }
+
     const fields: string[] = [];
     const values: any[] = [];
 
@@ -102,9 +148,7 @@ export class EventService {
     fields.push('updated_at = CURRENT_TIMESTAMP');
     values.push(eventId, userId);
 
-    const result = db
-      .prepare(`UPDATE events SET ${fields.join(', ')} WHERE id = ? AND user_id = ?`)
-      .run(...values);
+    const result = db.prepare(`UPDATE events SET ${fields.join(', ')} WHERE id = ? AND user_id = ?`).run(...values);
     return result.changes > 0;
   }
 

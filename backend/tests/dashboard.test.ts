@@ -2,6 +2,14 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
 import { createTestApp, createContact, createTag, createEvent, createNote, type TestContext } from './helpers';
 
+function upcomingBirthday(daysAhead: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() + daysAhead);
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `1990-${month}-${day}`;
+}
+
 describe('Dashboard API', () => {
   let ctx: TestContext;
 
@@ -24,7 +32,7 @@ describe('Dashboard API', () => {
     await createContact(ctx.app, {
       firstname: 'Birthday',
       lastname: 'Person',
-      birthday: '1990-04-15',
+      birthday: upcomingBirthday(7),
     });
 
     await createTag(ctx.app, { name: 'DashTag' });

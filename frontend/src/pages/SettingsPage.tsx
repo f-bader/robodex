@@ -11,6 +11,7 @@ import { showSnackbar } from '@/components/ui/Snackbar';
 import EmptyState from '@/components/ui/EmptyState';
 import Layout from '@/components/Layout';
 import AppBar from '@/components/AppBar';
+import WhereMyMvpsTokenDialog from '@/components/WhereMyMvpsTokenDialog';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   KeyIcon, ShieldIcon, MailIcon, DatabaseIcon, TrashIcon,
@@ -28,6 +29,7 @@ export default function SettingsPage() {
 
   // Delete confirmations
   const [deleteTarget, setDeleteTarget] = useState<{ type: string; id: string; name: string } | null>(null);
+  const [whereMyMvpsDialogOpen, setWhereMyMvpsDialogOpen] = useState(false);
 
   // Passkeys
   const [newPasskeyName, setNewPasskeyName] = useState('');
@@ -103,6 +105,11 @@ export default function SettingsPage() {
   const { data: existingSettings } = useQuery({
     queryKey: ['settings'],
     queryFn: () => settingsApi.get(),
+  });
+
+  const { data: whereMyMvpsStatus } = useQuery({
+    queryKey: ['wheremymvps-status'],
+    queryFn: () => settingsApi.getWhereMyMvpsStatus(),
   });
 
   const defaultEmailConfig = {
@@ -580,6 +587,72 @@ export default function SettingsPage() {
           </CardContent>
         </Card>
 
+        <Card variant="outlined">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <KeyIcon size={20} />
+              WhereMyMVPs
+            </CardTitle>
+            <CardDescription>
+              Manage the token used for conference import and automatic event enrichment
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3">
+              <div className="rounded-[var(--radius-md)] bg-surface-container px-4 py-3">
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <p className="text-sm font-medium text-on-surface">
+                      {whereMyMvpsStatus?.valid ? 'Connected' : whereMyMvpsStatus?.configured ? 'Needs attention' : 'Not configured'}
+                    </p>
+                    <p className="text-xs text-on-surface-variant mt-1">
+                      {whereMyMvpsStatus?.source === 'demo_env'
+                        ? 'Managed by the server environment in demo mode.'
+                        : 'Stored securely on the server and refreshed automatically before expiry.'}
+                    </p>
+                  </div>
+                  <div className={`text-xs font-medium px-2 py-1 rounded-full ${whereMyMvpsStatus?.valid ? 'bg-primary/12 text-primary' : 'bg-error/12 text-error'}`}>
+                    {whereMyMvpsStatus?.valid ? 'Active' : 'Inactive'}
+                  </div>
+                </div>
+                {whereMyMvpsStatus?.expires_at && (
+                  <p className="text-xs text-on-surface-variant mt-3">
+                    Expires: {formatDate(whereMyMvpsStatus.expires_at)}
+                  </p>
+                )}
+                {whereMyMvpsStatus?.message && (
+                  <p className={`text-xs mt-3 ${whereMyMvpsStatus.valid ? 'text-on-surface-variant' : 'text-error'}`}>
+                    {whereMyMvpsStatus.message}
+                  </p>
+                )}
+                <div className="mt-3 space-y-2 text-xs text-on-surface-variant">
+                  <p>
+                    With a valid token, Robodex can preview and import conferences from{' '}
+                    <a
+                      href="https://wheremymvps.at"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-primary hover:underline"
+                    >
+                      wheremymvps.at
+                    </a>{' '}
+                    and suggest matching conferences while you create a new event.
+                  </p>
+                  <p>
+                    Import powered by wheremymvps.at with big thanks to Graham Gold.
+                  </p>
+                </div>
+              </div>
+
+              {whereMyMvpsStatus?.can_manage_in_ui && (
+                <Button variant="tonal" onClick={() => setWhereMyMvpsDialogOpen(true)}>
+                  {whereMyMvpsStatus.configured ? 'Replace Token' : 'Add Token'}
+                </Button>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+
         {/* AI / LLM */}
         <Card variant="outlined">
           <CardHeader>
@@ -949,6 +1022,12 @@ export default function SettingsPage() {
           </Button>
         </DialogActions>
       </Dialog>
+
+      <WhereMyMvpsTokenDialog
+        open={whereMyMvpsDialogOpen}
+        message={whereMyMvpsStatus?.message}
+        onClose={() => setWhereMyMvpsDialogOpen(false)}
+      />
     </Layout>
   );
 }

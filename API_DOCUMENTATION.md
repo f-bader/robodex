@@ -1161,6 +1161,96 @@ The `errors` array contains per-index failures: `{ "index": 0, "error": "message
 - `400` — Events array missing/empty or validation errors
 - `500` — Transaction failed
 
+### GET /events/external/search?q=black
+Search conferences from the wheremymvps.at API for event creation autofill. Requires a valid WhereMyMVPs token and at least 3 query characters.
+
+**Response:**
+```json
+{
+  "conferences": [
+    {
+      "id": "conf-blackhat-usa-2026",
+      "name": "Black Hat USA 2026",
+      "location": "Las Vegas",
+      "country": "USA",
+      "startDate": "2026-08-01",
+      "endDate": "2026-08-06",
+      "description": "The most technical and relevant information security event series in the world."
+    }
+  ]
+}
+```
+
+**Error responses:**
+- `400` — Missing or too-short query
+- `409` — Token missing or invalid
+- `502` — Upstream API failed
+
+### GET /events/import-wheremymvps/preview
+Preview which conferences from the wheremymvps.at API are eligible for import. Only importable conferences are returned; duplicates are counted in `skipped`.
+
+**Response:**
+```json
+{
+  "importable": [
+    {
+      "id": "conf-blackhat-asia-2026",
+      "name": "Black Hat Asia 2026",
+      "location": "Singapore",
+      "country": "Singapore",
+      "startDate": "2026-04-21",
+      "endDate": "2026-04-24",
+      "description": "Black Hat Asia returns to Marina Bay Sands in Singapore."
+    }
+  ],
+  "skipped": 8,
+  "total": 50
+}
+```
+
+**Error responses:**
+- `409` — Token missing or invalid
+- `502` — Upstream API failed
+
+### POST /events/import-wheremymvps
+Import selected conferences from the wheremymvps.at API into local events. Existing events are skipped when both normalized event name and start date already match.
+
+**Request:**
+```json
+{
+  "conferenceIds": ["conf-blackhat-asia-2026", "conf-secureworld-houston-2026"]
+}
+```
+
+- `conferenceIds` (optional): Array of conference IDs selected from the preview response. If omitted, all currently importable conferences are imported.
+
+**Response (201):**
+```json
+{
+  "imported": 42,
+  "skipped": 8,
+  "total": 50,
+  "events": [
+    {
+      "id": 101,
+      "user_id": 1,
+      "name": "Black Hat Asia 2026",
+      "event_date": "2026-04-21",
+      "end_date": "2026-04-24",
+      "description": "Black Hat Asia returns to Marina Bay Sands in Singapore.",
+      "city": "Singapore",
+      "country": "Singapore",
+      "contacts": []
+    }
+  ]
+}
+```
+
+**Error responses:**
+- `409` — Token missing or invalid
+- `502` — Upstream API failed
+- `500` — Local import failed
+
 ### POST /events/:id/suggest-contacts
 Use AI to suggest notable speakers and organizers for an event, fuzzy-matched against the user's existing contacts. Requires LLM settings to be configured.
 
@@ -1392,6 +1482,46 @@ Update user settings.
 }
 ```
 
+### GET /settings/wheremymvps
+Get the status of the stored or demo-provided WhereMyMVPs token.
+
+**Response:**
+```json
+{
+  "configured": true,
+  "valid": true,
+  "needs_token": false,
+  "source": "stored",
+  "can_manage_in_ui": true,
+  "token_id": "78b1126b751392cb",
+  "expires_at": "2026-04-19T08:00:34.643Z",
+  "regenerated_at": "2026-04-17T08:00:34.643Z",
+  "lifetime_hours": 48,
+  "scopes": ["conferences:read"]
+}
+```
+
+In demo mode, `source` is `demo_env`, `can_manage_in_ui` is `false`, and the token is never exposed in the UI or API.
+
+### PUT /settings/wheremymvps/token
+Store or replace the production WhereMyMVPs token. The backend validates it immediately, regenerates it to a 48-hour lifetime when needed, then stores it encrypted.
+
+**Request:**
+```json
+{
+  "token": "ctpat_USERNAME_765085f2631bb68b_a000a63a61403b9ea3e3cf4102ceefe017538babe2658a568bd1152778d1895a"
+}
+```
+
+**Response:**
+Same shape as `GET /settings/wheremymvps`.
+
+**Error responses:**
+- `400` — Invalid token format or demo mode is read-only
+- `409` — Token invalid or expired
+- `500` — Encryption/configuration failure
+- `502` — Upstream API failed
+
 ---
 
 ## Backup Endpoints
@@ -1528,13 +1658,17 @@ Common HTTP status codes:
    - POST `/backups/upload` -> `{...}`
 
 3. **Wrapped object endpoints** return objects with a named key:
-   - POST `/contacts` -> `{ contact: {...}, auto_linked_events?: [...] }`
-   - GET `/events/:id` -> `{ event: {...} }`
-   - POST `/events` -> `{ event: {...} }`
-   - POST `/events/bulk` -> `{ events: [...], errors: [...] }`
-   - POST `/events/enrich` -> `{ events: [...], llm_provider, llm_model }`
-   - POST `/events/:id/suggest-contacts` -> `{ suggestions: [...], llm_provider, llm_model }`
-   - PUT `/events/:id` -> `{ event: {...} }`
+    - POST `/contacts` -> `{ contact: {...}, auto_linked_events?: [...] }`
+    - GET `/events/:id` -> `{ event: {...} }`
+    - POST `/events` -> `{ event: {...} }`
+    - POST `/events/bulk` -> `{ events: [...], errors: [...] }`
+    - GET `/events/external/search` -> `{ conferences: [...] }`
+    - GET `/events/import-wheremymvps/preview` -> `{ importable: [...], skipped, total }`
+    - POST `/events/enrich` -> `{ events: [...], llm_provider, llm_model }`
+    - POST `/events/import-wheremymvps` -> `{ imported, skipped, total, events: [...] }`
+    - POST `/events/:id/suggest-contacts` -> `{ suggestions: [...], llm_provider, llm_model }`
+    - PUT `/events/:id` -> `{ event: {...} }`
+    - GET `/settings/wheremymvps` -> `{ configured, valid, ... }`
 
 4. **List endpoints with metadata** return wrapped objects:
    - `/contacts` -> `{ contacts: [...], total: number }`

@@ -1,21 +1,30 @@
 import { useState, useRef, useEffect } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { eventApi, settingsApi } from '@/lib/api';
 import Layout from '@/components/Layout';
 import AppBar from '@/components/AppBar';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import FAB from '@/components/ui/FAB';
 import EmptyState from '@/components/ui/EmptyState';
 import Chip from '@/components/ui/Chip';
 import BulkEventDialog from '@/components/BulkEventDialog';
+import ImportConferencesDialog from '@/components/ImportConferencesDialog';
+import WhereMyMvpsTokenDialog from '@/components/WhereMyMvpsTokenDialog';
+import { showSnackbar } from '@/components/ui/Snackbar';
 import { EventIcon, PlusIcon, MapPinIcon, PeopleIcon, GridIcon, ListIcon, SparklesIcon } from '@/components/ui/icons';
 
 export default function EventsPage() {
+  const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [fabMenuOpen, setFabMenuOpen] = useState(false);
   const [bulkDialogOpen, setBulkDialogOpen] = useState(false);
+  const [importDialogOpen, setImportDialogOpen] = useState(false);
+  const [tokenDialogOpen, setTokenDialogOpen] = useState(false);
+  const [tokenDialogMessage, setTokenDialogMessage] = useState('');
+  const [tokenDialogReadOnly, setTokenDialogReadOnly] = useState(false);
   const fabMenuRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
 
@@ -30,6 +39,20 @@ export default function EventsPage() {
   });
 
   const hasLlm = !!settings?.llm_provider;
+
+  const handleImportSuccess = (data: Awaited<ReturnType<typeof eventApi.importWhereMyMvps>>) => {
+    queryClient.invalidateQueries({ queryKey: ['events'] });
+    showSnackbar({
+      message: `Imported ${data.imported} conference${data.imported !== 1 ? 's' : ''}${data.skipped > 0 ? `, skipped ${data.skipped}` : ''}`,
+      type: 'success',
+    });
+  };
+
+  const handleTokenError = (message: string, readOnly: boolean = false) => {
+    setTokenDialogMessage(message);
+    setTokenDialogReadOnly(readOnly);
+    setTokenDialogOpen(true);
+  };
 
   // Close FAB menu on outside click
   useEffect(() => {
@@ -80,7 +103,14 @@ export default function EventsPage() {
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         actions={
-          <div className="hidden sm:flex items-center gap-1">
+          <div className="hidden sm:flex items-center gap-2">
+            <Button
+              variant="tonal"
+              size="sm"
+              onClick={() => setImportDialogOpen(true)}
+            >
+              Import Conferences
+            </Button>
             <button
               onClick={() => setViewMode('grid')}
               className={`flex items-center justify-center w-10 h-10 rounded-full transition-colors cursor-pointer ${
@@ -247,6 +277,16 @@ export default function EventsPage() {
               <PlusIcon size={18} />
               <span>Create Event</span>
             </button>
+            <button
+              onClick={() => {
+                setFabMenuOpen(false);
+                setImportDialogOpen(true);
+              }}
+              className="w-full flex items-center gap-3 px-4 py-3 text-sm text-on-surface hover:bg-on-surface/8 transition-colors cursor-pointer"
+            >
+              <EventIcon size={18} />
+              <span>Import Conferences</span>
+            </button>
             {hasLlm && (
               <button
                 onClick={() => {
@@ -267,11 +307,7 @@ export default function EventsPage() {
           label="New event"
           variant="primary"
           onClick={() => {
-            if (hasLlm) {
-              setFabMenuOpen((prev) => !prev);
-            } else {
-              navigate('/events/new');
-            }
+            setFabMenuOpen((prev) => !prev);
           }}
         />
       </div>
@@ -283,6 +319,25 @@ export default function EventsPage() {
           onClose={() => setBulkDialogOpen(false)}
         />
       )}
+
+      {importDialogOpen && (
+        <ImportConferencesDialog
+          open={importDialogOpen}
+          onClose={() => setImportDialogOpen(false)}
+          onTokenError={handleTokenError}
+          onImported={handleImportSuccess}
+        />
+      )}
+
+      <WhereMyMvpsTokenDialog
+        open={tokenDialogOpen}
+        message={tokenDialogMessage}
+        readOnly={tokenDialogReadOnly}
+        onClose={() => {
+          setTokenDialogOpen(false);
+          setTokenDialogReadOnly(false);
+        }}
+      />
     </Layout>
   );
 }

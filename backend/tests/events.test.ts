@@ -1,6 +1,56 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
 import request from 'supertest';
 import { createTestApp, createContact, type TestContext } from './helpers';
+import { getDatabase } from '../src/models/database';
+import { encryptSecret, decryptSecret } from '../src/utils/secret-crypto';
+
+const stalePatResponse = {
+  exists: true,
+  tokenId: 'token-old',
+  createdAt: '2026-04-17T08:00:34.643Z',
+  expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+  lastUsedAt: '2026-04-17T07:57:44.776Z',
+  regeneratedAt: '2026-04-17T08:00:34.643Z',
+  lifetimeHours: 24,
+  scopes: ['conferences:read'],
+  defaultLifetimeHours: 24,
+  minLifetimeHours: 24,
+  maxLifetimeHours: 2160,
+  validScopes: ['conferences:read'],
+};
+
+const regeneratedPatResponse = {
+  ...stalePatResponse,
+  token: 'ctpat_rotated_765085f2631bb68b_a000a63a61403b9ea3e3cf4102ceefe017538babe2658a568bd1152778d1895b',
+  tokenId: 'token-new',
+  expiresAt: '2026-04-19T08:00:34.643Z',
+  regeneratedAt: '2026-04-17T09:00:34.643Z',
+  lifetimeHours: 48,
+};
+
+const conferenceResponse = {
+  '@odata.count': 2,
+  value: [
+    {
+      id: 'conf-blackhat-usa-2026',
+      name: 'Black Hat USA 2026',
+      location: 'Las Vegas',
+      country: 'USA',
+      startDate: '2026-08-01',
+      endDate: '2026-08-06',
+      description: 'Security conference',
+    },
+    {
+      id: 'conf-shmoocon-2026',
+      name: 'ShmooCon 2026',
+      location: 'Washington',
+      country: 'USA',
+      startDate: '2026-01-16',
+      endDate: '2026-01-18',
+      description: 'Community conference',
+    },
+  ],
+};
 
 describe('Events API', () => {
   let ctx: TestContext;
@@ -14,6 +64,11 @@ describe('Events API', () => {
 
   afterAll(() => {
     ctx.cleanup();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   // -----------------------------------------------------------------------
@@ -78,13 +133,27 @@ describe('Events API', () => {
       expect(res.status).toBe(400);
       expect(res.body).toHaveProperty('error');
     });
+
+    it('returns 409 for duplicate names with same start date after normalization', async () => {
+      await request(ctx.app)
+        .post('/api/events')
+        .send({ name: 'Troopers 2026', event_date: '2026-06-22' })
+        .expect(201);
+
+      const res = await request(ctx.app)
+        .post('/api/events')
+        .send({ name: 'T R O O P E R S - 2026', event_date: '2026-06-22' });
+
+      expect(res.status).toBe(409);
+      expect(res.body.error).toContain('same name and start date');
+    });
   });
 
   describe('GET /api/events (after creation)', () => {
     it('returns created events', async () => {
       const res = await request(ctx.app).get('/api/events');
       expect(res.status).toBe(200);
-      expect(res.body.length).toBe(3);
+      expect(res.body.length).toBe(4);
     });
 
     it('events include contacts array', async () => {
@@ -160,6 +229,26 @@ describe('Events API', () => {
         .put('/api/events/99999')
         .send({ name: 'Ghost' });
       expect(res.status).toBe(404);
+    });
+
+    it('returns 409 when update would create a normalized duplicate on same start date', async () => {
+      const first = await request(ctx.app)
+        .post('/api/events')
+        .send({ name: 'BlueHat IL', event_date: '2026-06-23' })
+        .expect(201);
+
+      const second = await request(ctx.app)
+        .post('/api/events')
+        .send({ name: 'Different Event', event_date: '2026-06-23' })
+        .expect(201);
+
+      const res = await request(ctx.app)
+        .put(`/api/events/${second.body.event.id}`)
+        .send({ name: 'Blue Hat - IL' });
+
+      expect(first.body.event.id).not.toBe(second.body.event.id);
+      expect(res.status).toBe(409);
+      expect(res.body.error).toContain('same name and start date');
     });
   });
 
@@ -258,6 +347,253 @@ describe('Events API', () => {
     it('returns 404 for non-existent event', async () => {
       const res = await request(ctx.app).delete('/api/events/99999');
       expect(res.status).toBe(404);
+    });
+  });
+
+  describe('WhereMyMVPs conference integration', () => {
+    beforeAll(() => {
+      const db = getDatabase();
+      db.prepare(
+        `UPDATE settings
+         SET wmm_token_encrypted = ?, wmm_token_token_id = ?, wmm_token_expires_at = ?, wmm_token_regenerated_at = ?
+         WHERE user_id = 1`
+      ).run(
+        encryptSecret('ctpat_seed_765085f2631bb68b_a000a63a61403b9ea3e3cf4102ceefe017538babe2658a568bd1152778d1895a'),
+        'token-old',
+        stalePatResponse.expiresAt,
+        stalePatResponse.regeneratedAt,
+      );
+    });
+
+    it('searches conferences and rotates the token to 48 hours', async () => {
+      const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = input.toString();
+        if (url.endsWith('/pat')) {
+          return new Response(JSON.stringify(stalePatResponse), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        if (url.endsWith('/pat/regenerate')) {
+          expect(init?.method).toBe('POST');
+          return new Response(JSON.stringify(regeneratedPatResponse), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        if (url.includes('/conferences?')) {
+          return new Response(JSON.stringify(conferenceResponse), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+
+        throw new Error(`Unexpected fetch URL: ${url}`);
+      });
+      vi.stubGlobal('fetch', fetchMock);
+
+      const res = await request(ctx.app).get('/api/events/external/search').query({ q: 'black' });
+      expect(res.status).toBe(200);
+      expect(res.body.conferences).toHaveLength(2);
+      expect(res.body.conferences[0].name).toBe('Black Hat USA 2026');
+
+      const db = getDatabase();
+      const row = db.prepare('SELECT wmm_token_encrypted, wmm_token_token_id FROM settings WHERE user_id = 1').get() as { wmm_token_encrypted: string; wmm_token_token_id: string };
+      expect(decryptSecret(row.wmm_token_encrypted)).toBe(regeneratedPatResponse.token);
+      expect(row.wmm_token_token_id).toBe('token-new');
+    });
+
+    it('imports conferences and skips exact duplicates by name and start date', async () => {
+      await request(ctx.app)
+        .post('/api/events')
+        .send({ name: 'Black Hat USA 2026', event_date: '2026-08-01' })
+        .expect(201);
+
+      const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+        const url = input.toString();
+        if (url.endsWith('/pat')) {
+          return new Response(JSON.stringify(regeneratedPatResponse), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        if (url.endsWith('/conferences')) {
+          return new Response(JSON.stringify(conferenceResponse), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+
+        throw new Error(`Unexpected fetch URL: ${url}`);
+      });
+      vi.stubGlobal('fetch', fetchMock);
+
+      const res = await request(ctx.app).post('/api/events/import-wheremymvps');
+      expect(res.status).toBe(201);
+      expect(res.body.imported).toBe(1);
+      expect(res.body.skipped).toBe(1);
+
+      const eventsRes = await request(ctx.app).get('/api/events');
+      const imported = eventsRes.body.find((event: { name: string }) => event.name === 'ShmooCon 2026');
+      expect(imported).toBeDefined();
+      expect(imported.city).toBe('Washington');
+      expect(imported.country).toBe('USA');
+    });
+
+    it('previews only importable conferences and reports skipped duplicates', async () => {
+      await request(ctx.app)
+        .post('/api/events')
+        .send({ name: 'BSides Leeds 2026', event_date: '2026-06-13' })
+        .expect(201);
+
+      const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+        const url = input.toString();
+        if (url.endsWith('/pat')) {
+          return new Response(JSON.stringify(regeneratedPatResponse), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        if (url.endsWith('/conferences')) {
+          return new Response(JSON.stringify({
+            '@odata.count': 2,
+            value: [
+              {
+                id: 'conf-bsides-leeds-2026',
+                name: 'BSides Leeds 2026',
+                location: 'Leeds',
+                country: 'UK',
+                startDate: '2026-06-13',
+                endDate: '2026-06-13',
+                description: 'Regional security conference',
+              },
+              {
+                id: 'conf-bsides-vancouver-2026',
+                name: 'BSides Vancouver 2026',
+                location: 'Vancouver',
+                country: 'Canada',
+                startDate: '2026-05-31',
+                endDate: '2026-06-01',
+                description: 'Community security conference',
+              },
+            ],
+          }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+
+        throw new Error(`Unexpected fetch URL: ${url}`);
+      });
+      vi.stubGlobal('fetch', fetchMock);
+
+      const res = await request(ctx.app).get('/api/events/import-wheremymvps/preview');
+      expect(res.status).toBe(200);
+      expect(res.body.total).toBe(2);
+      expect(res.body.skipped).toBe(1);
+      expect(res.body.importable).toHaveLength(1);
+      expect(res.body.importable[0].name).toBe('BSides Vancouver 2026');
+    });
+
+    it('imports only the selected conference IDs', async () => {
+      const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+        const url = input.toString();
+        if (url.endsWith('/pat')) {
+          return new Response(JSON.stringify(regeneratedPatResponse), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        if (url.endsWith('/conferences')) {
+          return new Response(JSON.stringify({
+            '@odata.count': 3,
+            value: [
+              ...conferenceResponse.value,
+              {
+                id: 'conf-secureworld-houston-2026',
+                name: 'SecureWorld Houston 2026',
+                location: 'Houston',
+                country: 'USA',
+                startDate: '2026-04-30',
+                endDate: '2026-04-30',
+                description: 'Regional security conference',
+              },
+            ],
+          }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+
+        throw new Error(`Unexpected fetch URL: ${url}`);
+      });
+      vi.stubGlobal('fetch', fetchMock);
+
+      const res = await request(ctx.app)
+        .post('/api/events/import-wheremymvps')
+        .send({ conferenceIds: ['conf-secureworld-houston-2026'] });
+
+      expect(res.status).toBe(201);
+      expect(res.body.total).toBe(1);
+      expect(res.body.imported).toBe(1);
+      expect(res.body.skipped).toBe(0);
+      expect(res.body.events).toHaveLength(1);
+      expect(res.body.events[0].name).toBe('SecureWorld Houston 2026');
+
+      const eventsRes = await request(ctx.app).get('/api/events');
+      expect(eventsRes.body.some((event: { name: string }) => event.name === 'SecureWorld Houston 2026')).toBe(true);
+      expect(res.body.events.some((event: { name: string }) => event.name === 'ShmooCon 2026')).toBe(false);
+    });
+
+    it('skips duplicates case-insensitively and ignores whitespace and special chars', async () => {
+      await request(ctx.app)
+        .post('/api/events')
+        .send({ name: 'W I L D   W E S T  H A C K I N  F E S T  2026', event_date: '2026-10-07' })
+        .expect(201);
+
+      const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+        const url = input.toString();
+        if (url.includes('/pat')) {
+          return new Response(JSON.stringify(regeneratedPatResponse), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        if (url.endsWith('/conferences')) {
+          return new Response(JSON.stringify({
+            '@odata.count': 1,
+            value: [
+              {
+                id: 'conf-wild-west-2026',
+                name: 'Wild West Hackin Fest 2026',
+                location: 'Deadwood',
+                country: 'USA',
+                startDate: '2026-10-07',
+                endDate: '2026-10-09',
+                description: 'Security event',
+              },
+            ],
+          }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+
+        throw new Error(`Unexpected fetch URL: ${url}`);
+      });
+      vi.stubGlobal('fetch', fetchMock);
+
+      const res = await request(ctx.app).post('/api/events/import-wheremymvps');
+      expect(res.status).toBe(201);
+      expect(res.body.imported).toBe(0);
+      expect(res.body.skipped).toBe(1);
+
+      const eventsRes = await request(ctx.app).get('/api/events');
+      const sameDateEvents = eventsRes.body.filter((event: { event_date: string }) => (
+        event.event_date === '2026-10-07'
+      ));
+      expect(sameDateEvents).toHaveLength(1);
+      expect(eventsRes.body.some((event: { name: string }) => event.name === 'Wild West Hackin Fest 2026')).toBe(false);
     });
   });
 });
