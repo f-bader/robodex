@@ -42,6 +42,19 @@ describe('Contact Notes API', () => {
       expect(res.body).toHaveProperty('id');
     });
 
+    it('accepts an empty optional note_date and falls back to today', async () => {
+      const res = await request(ctx.app)
+        .post(`/api/contacts/${contactId}/notes`)
+        .send({ content: 'Blank note date', note_date: '' });
+
+      expect(res.status).toBe(201);
+
+      const notesRes = await request(ctx.app).get(`/api/contacts/${contactId}/notes`);
+      const createdNote = notesRes.body.find((note: { id: number; content: string; note_date: string }) => note.id === res.body.id);
+      expect(createdNote.content).toBe('Blank note date');
+      expect(createdNote.note_date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    });
+
     it('returns 400 when content is missing', async () => {
       const res = await request(ctx.app)
         .post(`/api/contacts/${contactId}/notes`)
@@ -63,7 +76,7 @@ describe('Contact Notes API', () => {
     it('returns created notes', async () => {
       const res = await request(ctx.app).get(`/api/contacts/${contactId}/notes`);
       expect(res.status).toBe(200);
-      expect(res.body.length).toBe(2);
+      expect(res.body.length).toBe(3);
     });
 
     it('notes have expected fields', async () => {
@@ -119,7 +132,7 @@ describe('Contact Notes API', () => {
 
       // Verify count decreased
       const afterRes = await request(ctx.app).get(`/api/contacts/${contactId}/notes`);
-      expect(afterRes.body.length).toBe(1);
+      expect(afterRes.body.length).toBe(2);
     });
 
     it('returns 404 for non-existent note', async () => {

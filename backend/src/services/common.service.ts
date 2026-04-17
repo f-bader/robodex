@@ -236,8 +236,9 @@ export class NoteService {
       values.push(content);
     }
     if (noteDate !== undefined) {
+      const normalizedNoteDate = noteDate || new Date().toISOString().split('T')[0];
       fields.push('note_date = ?');
-      values.push(noteDate);
+      values.push(normalizedNoteDate);
     }
 
     if (fields.length === 0) return false;

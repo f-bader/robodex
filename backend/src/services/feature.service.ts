@@ -122,11 +122,11 @@ export class EventService {
     }
     if (data.event_date !== undefined) {
       fields.push('event_date = ?');
-      values.push(data.event_date);
+      values.push(data.event_date || null);
     }
     if (data.end_date !== undefined) {
       fields.push('end_date = ?');
-      values.push(data.end_date);
+      values.push(data.end_date || null);
     }
     if (data.description !== undefined) {
       fields.push('description = ?');

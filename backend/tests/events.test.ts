@@ -126,6 +126,19 @@ describe('Events API', () => {
       expect(res.body.event.end_date).toBe('2025-10-03');
     });
 
+    it('accepts an empty optional end_date and stores null', async () => {
+      const res = await request(ctx.app)
+        .post('/api/events')
+        .send({
+          name: 'Nullable End Date',
+          event_date: '2025-12-01',
+          end_date: '',
+        });
+
+      expect(res.status).toBe(201);
+      expect(res.body.event.end_date).toBeNull();
+    });
+
     it('returns 400 when name is missing', async () => {
       const res = await request(ctx.app)
         .post('/api/events')
@@ -162,7 +175,7 @@ describe('Events API', () => {
     it('returns created events', async () => {
       const res = await request(ctx.app).get('/api/events');
       expect(res.status).toBe(200);
-      expect(res.body.length).toBe(4);
+      expect(res.body.length).toBe(5);
     });
 
     it('events include contacts array', async () => {

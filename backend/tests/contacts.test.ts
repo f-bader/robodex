@@ -65,6 +65,15 @@ describe('Contacts API', () => {
       expect(res.body.contact.birthday).toBe('1990-06-15');
     });
 
+    it('accepts an empty optional birthday and stores null', async () => {
+      const res = await request(ctx.app)
+        .post('/api/contacts')
+        .send({ firstname: 'NoBirthday', birthday: '' });
+
+      expect(res.status).toBe(201);
+      expect(res.body.contact.birthday).toBeNull();
+    });
+
     it('creates a contact with tag_ids and attribute_ids', async () => {
       const tag = await createTag(ctx.app, { name: 'VIP' });
       const attr = await createAttribute(ctx.app, { name: 'Speaker' });
@@ -120,8 +129,8 @@ describe('Contacts API', () => {
     it('returns all contacts with total count', async () => {
       const res = await request(ctx.app).get('/api/contacts');
       expect(res.status).toBe(200);
-      expect(res.body.total).toBe(3); // Alice, Bob, Charlie
-      expect(res.body.contacts.length).toBe(3);
+      expect(res.body.total).toBe(4); // Alice, Bob, NoBirthday, Charlie
+      expect(res.body.contacts.length).toBe(4);
     });
 
     it('each contact has enriched fields', async () => {
@@ -188,6 +197,20 @@ describe('Contacts API', () => {
         .put('/api/contacts/99999')
         .send({ firstname: 'Ghost' });
       expect(res.status).toBe(404);
+    });
+
+    it('accepts clearing birthday with an empty string', async () => {
+      const listRes = await request(ctx.app).get('/api/contacts');
+      const bob = listRes.body.contacts.find((c: any) => c.firstname === 'Bob');
+
+      const res = await request(ctx.app)
+        .put(`/api/contacts/${bob.id}`)
+        .send({ birthday: '' });
+
+      expect(res.status).toBe(200);
+
+      const after = await request(ctx.app).get(`/api/contacts/${bob.id}`);
+      expect(after.body.birthday).toBeNull();
     });
 
     it('rolls back relation replacement when tag update fails', async () => {
