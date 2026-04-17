@@ -34,23 +34,26 @@ export default function EventNameAutocomplete({
     staleTime: 30_000,
   });
 
+  const axiosError = error as { response?: { data?: { code?: string; error?: string } } } | null;
+  const errorCode = axiosError?.response?.data?.code;
+  const errorMessage = axiosError?.response?.data?.error;
+  const hasBlockingError = isTokenError(errorCode)
+    || errorCode === 'WHEREMYMVPS_DEMO_TOKEN_INVALID'
+    || errorCode === 'WHEREMYMVPS_DEMO_TOKEN_MISSING';
+
   useEffect(() => {
-    const axiosError = error as { response?: { data?: { code?: string; error?: string } } } | null;
-    const code = axiosError?.response?.data?.code;
-    if (isTokenError(code)) {
-      onTokenError(axiosError?.response?.data?.error);
-      setShowSuggestions(false);
+    if (isTokenError(errorCode)) {
+      onTokenError(errorMessage);
       return;
     }
 
-    if (code === 'WHEREMYMVPS_DEMO_TOKEN_INVALID' || code === 'WHEREMYMVPS_DEMO_TOKEN_MISSING') {
+    if (errorCode === 'WHEREMYMVPS_DEMO_TOKEN_INVALID' || errorCode === 'WHEREMYMVPS_DEMO_TOKEN_MISSING') {
       showSnackbar({
-        message: axiosError?.response?.data?.error || 'WhereMyMVPs is unavailable in this demo.',
+        message: errorMessage || 'WhereMyMVPs is unavailable in this demo.',
         type: 'error',
       });
-      setShowSuggestions(false);
     }
-  }, [error, onTokenError]);
+  }, [errorCode, errorMessage, onTokenError]);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -86,7 +89,7 @@ export default function EventNameAutocomplete({
         helperText={query.length > 0 && query.length < 3 ? 'Type at least 3 characters to search WhereMyMVPs.' : undefined}
       />
 
-      {showSuggestions && query.length >= 3 && (
+      {showSuggestions && query.length >= 3 && !hasBlockingError && (
         <div className="absolute z-20 w-full mt-1 bg-surface-container rounded-[var(--radius-sm)] shadow-[var(--shadow-elevation-2)] border border-outline-variant/50 max-h-72 overflow-y-auto">
           {isLoading && (
             <div className="px-4 py-3 text-sm text-on-surface-variant">Searching conferences...</div>

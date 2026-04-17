@@ -320,12 +320,14 @@ export default function EventsPage() {
         />
       )}
 
-      <ImportConferencesDialog
-        open={importDialogOpen}
-        onClose={() => setImportDialogOpen(false)}
-        onTokenError={handleTokenError}
-        onImported={handleImportSuccess}
-      />
+      {importDialogOpen && (
+        <ImportConferencesDialog
+          open={importDialogOpen}
+          onClose={() => setImportDialogOpen(false)}
+          onTokenError={handleTokenError}
+          onImported={handleImportSuccess}
+        />
+      )}
 
       <WhereMyMvpsTokenDialog
         open={tokenDialogOpen}

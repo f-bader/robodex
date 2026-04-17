@@ -44,25 +44,13 @@ export default function ImportConferencesDialog({
   onTokenError,
   onImported,
 }: ImportConferencesDialogProps) {
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [selectedIds, setSelectedIds] = useState<Set<string> | null>(null);
 
   const previewQuery = useQuery({
     queryKey: ['wheremymvps-import-preview'],
     queryFn: () => eventApi.previewWhereMyMvpsImport(),
     enabled: open,
   });
-
-  useEffect(() => {
-    if (!open) {
-      setSelectedIds(new Set());
-    }
-  }, [open]);
-
-  useEffect(() => {
-    if (previewQuery.data?.importable) {
-      setSelectedIds(new Set(previewQuery.data.importable.map((conference) => conference.id)));
-    }
-  }, [previewQuery.data]);
 
   useEffect(() => {
     if (!open) return;
@@ -99,8 +87,16 @@ export default function ImportConferencesDialog({
     },
   });
 
-  const importable = previewQuery.data?.importable || [];
-  const selectedCount = selectedIds.size;
+  const importable = useMemo(() => previewQuery.data?.importable || [], [previewQuery.data]);
+  const currentSelectedIds = useMemo(() => {
+    if (selectedIds === null) {
+      return new Set(importable.map((conference) => conference.id));
+    }
+
+    const importableIds = new Set(importable.map((conference) => conference.id));
+    return new Set(Array.from(selectedIds).filter((conferenceId) => importableIds.has(conferenceId)));
+  }, [importable, selectedIds]);
+  const selectedCount = currentSelectedIds.size;
   const allSelected = importable.length > 0 && selectedCount === importable.length;
   const description = useMemo(() => {
     if (!previewQuery.data) return '';
@@ -109,7 +105,9 @@ export default function ImportConferencesDialog({
 
   const toggleConference = (conferenceId: string) => {
     setSelectedIds((prev) => {
-      const next = new Set(prev);
+      const next = prev === null
+        ? new Set(importable.map((conference) => conference.id))
+        : new Set(prev);
       if (next.has(conferenceId)) {
         next.delete(conferenceId);
       } else {
@@ -120,12 +118,12 @@ export default function ImportConferencesDialog({
   };
 
   const handleImport = () => {
-    if (selectedIds.size === 0) {
+    if (currentSelectedIds.size === 0) {
       showSnackbar({ message: 'Select at least one conference to import.', type: 'error' });
       return;
     }
 
-    importMutation.mutate(Array.from(selectedIds));
+    importMutation.mutate(Array.from(currentSelectedIds));
   };
 
   return (
@@ -168,7 +166,7 @@ export default function ImportConferencesDialog({
                     <Button
                       variant="text"
                       size="sm"
-                      onClick={() => setSelectedIds(new Set(importable.map((conference) => conference.id)))}
+                      onClick={() => setSelectedIds(null)}
                       disabled={allSelected}
                     >
                       Select all
@@ -188,17 +186,17 @@ export default function ImportConferencesDialog({
                   {importable.map((conference) => {
                     const location = [conference.location, conference.country].filter(Boolean).join(', ');
                     return (
-                      <label
-                        key={conference.id}
-                        className={`flex items-start gap-3 p-4 rounded-[var(--radius-md)] border cursor-pointer transition-colors ${
-                          selectedIds.has(conference.id)
+                        <label
+                          key={conference.id}
+                          className={`flex items-start gap-3 p-4 rounded-[var(--radius-md)] border cursor-pointer transition-colors ${
+                          currentSelectedIds.has(conference.id)
                             ? 'border-primary/30 bg-primary/5'
                             : 'border-outline/20 bg-surface-container/30'
                         }`}
                       >
                         <input
                           type="checkbox"
-                          checked={selectedIds.has(conference.id)}
+                          checked={currentSelectedIds.has(conference.id)}
                           onChange={() => toggleConference(conference.id)}
                           className="mt-1 w-4 h-4 accent-[var(--color-primary)] cursor-pointer"
                         />
