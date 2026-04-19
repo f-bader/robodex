@@ -3,11 +3,104 @@ import request from 'supertest';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
-import { execFileSync } from 'child_process';
+import * as tar from 'tar';
+import zlib from 'zlib';
 import { createTestApp, createContact, type TestContext } from './helpers';
 import { _resetDevUser } from '../src/middleware/auth';
 import { BackupService } from '../src/services/cron.service';
 import { getDatabase } from '../src/models/database';
+
+interface RawTarEntry {
+  name: string;
+  type: '0' | '1' | '2' | '5';
+  data?: Buffer;
+  linkName?: string;
+  mode?: number;
+}
+
+function writeTarString(header: Buffer, value: string, offset: number, length: number): void {
+  const encoded = Buffer.from(value);
+  encoded.copy(header, offset, 0, Math.min(encoded.length, length));
+}
+
+function writeTarOctal(header: Buffer, value: number, offset: number, length: number): void {
+  const octal = value.toString(8).padStart(length - 2, '0');
+  const encoded = Buffer.from(`${octal}\0 `);
+  encoded.copy(header, offset, 0, Math.min(encoded.length, length));
+}
+
+function buildTarHeader(entry: RawTarEntry): Buffer {
+  const header = Buffer.alloc(512, 0);
+  const size = entry.type === '0' ? (entry.data?.length ?? 0) : 0;
+
+  writeTarString(header, entry.name, 0, 100);
+  writeTarOctal(header, entry.mode ?? (entry.type === '5' ? 0o755 : 0o644), 100, 8);
+  writeTarOctal(header, 0, 108, 8);
+  writeTarOctal(header, 0, 116, 8);
+  writeTarOctal(header, size, 124, 12);
+  writeTarOctal(header, Math.floor(Date.now() / 1000), 136, 12);
+  header.fill(0x20, 148, 156);
+  header.write(entry.type, 156, 1, 'ascii');
+  writeTarString(header, entry.linkName ?? '', 157, 100);
+  writeTarString(header, 'ustar', 257, 6);
+  writeTarString(header, '00', 263, 2);
+
+  let checksum = 0;
+  for (const byte of header) {
+    checksum += byte;
+  }
+  writeTarOctal(header, checksum, 148, 8);
+
+  return header;
+}
+
+function createRawTarGzArchive(archiveName: string, entries: RawTarEntry[]): string {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'backup-upload-test-'));
+  const archivePath = path.join(tmpDir, archiveName);
+  const chunks: Buffer[] = [];
+
+  for (const entry of entries) {
+    chunks.push(buildTarHeader(entry));
+
+    if (entry.type === '0') {
+      const data = entry.data ?? Buffer.alloc(0);
+      chunks.push(data);
+
+      const padding = (512 - (data.length % 512)) % 512;
+      if (padding > 0) {
+        chunks.push(Buffer.alloc(padding, 0));
+      }
+    }
+  }
+
+  chunks.push(Buffer.alloc(1024, 0));
+  fs.writeFileSync(archivePath, zlib.gzipSync(Buffer.concat(chunks)));
+
+  return archivePath;
+}
+
+function storeBackupArchive(filename: string, archivePath: string): number {
+  const backupDir = path.join(__dirname, '../../backups');
+  fs.mkdirSync(backupDir, { recursive: true });
+
+  const destination = path.join(backupDir, filename);
+  fs.copyFileSync(archivePath, destination);
+
+  const stats = fs.statSync(destination);
+  const result = getDatabase().prepare('INSERT INTO backups (filename, size_bytes) VALUES (?, ?)').run(filename, stats.size);
+  return Number(result.lastInsertRowid);
+}
+
+function removeStoredBackup(filename: string, backupId?: number): void {
+  const destination = path.join(__dirname, '../../backups', filename);
+  if (fs.existsSync(destination)) {
+    fs.unlinkSync(destination);
+  }
+
+  if (backupId !== undefined) {
+    getDatabase().prepare('DELETE FROM backups WHERE id = ?').run(backupId);
+  }
+}
 
 describe('Backups API', () => {
   let ctx: TestContext;
@@ -177,9 +270,14 @@ describe('Backups API', () => {
       tempDb.exec('CREATE TABLE test (id INTEGER PRIMARY KEY)');
       tempDb.close();
 
-      // Create the tar.gz archive
       const archivePath = path.join(tmpDir, archiveName);
-      execFileSync('tar', ['-czf', archivePath, '-C', tmpDir, 'robodex-backup-test']);
+      tar.c({
+        cwd: tmpDir,
+        file: archivePath,
+        gzip: true,
+        portable: true,
+        sync: true,
+      }, ['robodex-backup-test']);
 
       return archivePath;
     }
@@ -235,6 +333,51 @@ describe('Backups API', () => {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     });
 
+    it('rejects archives with absolute-path entries', async () => {
+      const archivePath = createRawTarGzArchive('absolute-path.tar.gz', [
+        { name: '/tmp/robodex-evil.txt', type: '0', data: Buffer.from('evil') },
+      ]);
+
+      const res = await request(ctx.app)
+        .post('/api/backups/upload')
+        .attach('file', archivePath, 'absolute-path.tar.gz');
+
+      expect(res.status).toBe(400);
+      expect(res.body).toHaveProperty('error', 'Invalid backup archive');
+
+      fs.rmSync(path.dirname(archivePath), { recursive: true, force: true });
+    });
+
+    it('rejects archives with path traversal entries', async () => {
+      const archivePath = createRawTarGzArchive('path-traversal.tar.gz', [
+        { name: '../../evil.txt', type: '0', data: Buffer.from('evil') },
+      ]);
+
+      const res = await request(ctx.app)
+        .post('/api/backups/upload')
+        .attach('file', archivePath, 'path-traversal.tar.gz');
+
+      expect(res.status).toBe(400);
+      expect(res.body).toHaveProperty('error', 'Invalid backup archive');
+
+      fs.rmSync(path.dirname(archivePath), { recursive: true, force: true });
+    });
+
+    it('rejects archives with hardlink entries', async () => {
+      const archivePath = createRawTarGzArchive('hardlink.tar.gz', [
+        { name: 'robodex-backup-test/robodex.db', type: '1', linkName: '/etc/hosts' },
+      ]);
+
+      const res = await request(ctx.app)
+        .post('/api/backups/upload')
+        .attach('file', archivePath, 'hardlink.tar.gz');
+
+      expect(res.status).toBe(400);
+      expect(res.body).toHaveProperty('error', 'Invalid backup archive');
+
+      fs.rmSync(path.dirname(archivePath), { recursive: true, force: true });
+    });
+
     it('handles duplicate filenames by appending timestamp', async () => {
       const uniqueId = Date.now();
       const name = `dup-test-${uniqueId}.tar.gz`;
@@ -267,6 +410,44 @@ describe('Backups API', () => {
       // Clean up temp dirs
       fs.rmSync(path.dirname(archive1), { recursive: true, force: true });
       fs.rmSync(path.dirname(archive2), { recursive: true, force: true });
+    });
+  });
+
+  describe('malicious restore handling', () => {
+    it('rejects archives with symlinked database entries during restore', async () => {
+      const archivePath = createRawTarGzArchive('symlink-restore.tar.gz', [
+        { name: 'robodex-backup-malicious/', type: '5' },
+        { name: 'robodex-backup-malicious/robodex.db', type: '2', linkName: '/etc/hosts' },
+      ]);
+      const filename = `symlink-restore-${Date.now()}.tar.gz`;
+      const backupId = storeBackupArchive(filename, archivePath);
+
+      const res = await request(ctx.app)
+        .post(`/api/backups/${backupId}/restore`);
+
+      expect(res.status).toBe(500);
+      expect(res.body.error).toMatch(/unsupported entry types|links/i);
+
+      removeStoredBackup(filename, backupId);
+      fs.rmSync(path.dirname(archivePath), { recursive: true, force: true });
+    });
+
+    it('rejects archives whose database is not a SQLite file during restore', async () => {
+      const archivePath = createRawTarGzArchive('not-sqlite.tar.gz', [
+        { name: 'robodex-backup-invalid/', type: '5' },
+        { name: 'robodex-backup-invalid/robodex.db', type: '0', data: Buffer.from('not a sqlite database') },
+      ]);
+      const filename = `not-sqlite-${Date.now()}.tar.gz`;
+      const backupId = storeBackupArchive(filename, archivePath);
+
+      const res = await request(ctx.app)
+        .post(`/api/backups/${backupId}/restore`);
+
+      expect(res.status).toBe(500);
+      expect(res.body.error).toMatch(/valid SQLite database/i);
+
+      removeStoredBackup(filename, backupId);
+      fs.rmSync(path.dirname(archivePath), { recursive: true, force: true });
     });
   });
 
@@ -303,12 +484,17 @@ describe('Backups API', () => {
 
       const orphanName = `robodex-backup-orphan-test-${Date.now()}.tar.gz`;
       const orphanPath = path.join(backupDir, orphanName);
-      // Create a minimal tar.gz file
       const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'reconcile-test-'));
       const innerDir = path.join(tmpDir, 'data');
       fs.mkdirSync(innerDir);
       fs.writeFileSync(path.join(innerDir, 'robodex.db'), 'placeholder');
-      execFileSync('tar', ['-czf', orphanPath, '-C', tmpDir, 'data']);
+      tar.c({
+        cwd: tmpDir,
+        file: orphanPath,
+        gzip: true,
+        portable: true,
+        sync: true,
+      }, ['data']);
       fs.rmSync(tmpDir, { recursive: true, force: true });
 
       // Confirm it's not in the DB yet

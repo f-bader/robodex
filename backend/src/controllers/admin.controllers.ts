@@ -15,7 +15,7 @@ import logger from '../utils/logger';
 // BackupService.uploadBackup() moves them to the final backups/ location.
 const backupUpload = multer({
   dest: os.tmpdir(),
-  limits: { fileSize: 500 * 1024 * 1024 }, // 500 MB
+  limits: { fileSize: 200 * 1024 * 1024 }, // 200 MB
   fileFilter: (_req, file, cb) => {
     const ext = path.extname(file.originalname).toLowerCase();
     // Accept .gz (the final extension of .tar.gz)
