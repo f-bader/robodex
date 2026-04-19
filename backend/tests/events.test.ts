@@ -23,7 +23,7 @@ const regeneratedPatResponse = {
   ...stalePatResponse,
   token: 'ctpat_rotated_765085f2631bb68b_a000a63a61403b9ea3e3cf4102ceefe017538babe2658a568bd1152778d1895b',
   tokenId: 'token-new',
-  expiresAt: '2026-04-19T08:00:34.643Z',
+  expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
   regeneratedAt: '2026-04-17T09:00:34.643Z',
   lifetimeHours: 48,
 };

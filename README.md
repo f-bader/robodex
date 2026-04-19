@@ -4,15 +4,17 @@ A personal CRM (Contact Relationship Manager) for keeping track of your network.
 
 ## Features
 
-- Contact management with tags, attributes, and notes
-- Event tracking with contact linking
+- Contact management with tags, attributes, notes, photos, and recycle bin restore
+- Event tracking with contact linking and bulk import
+- WhereMyMVPs.at conference search, preview, and import integration
 - Full-text search across contacts, tags, attributes, and notes
-- AI-powered insights (key facts, fun facts) via OpenAI, Anthropic, or Ollama
-- WebAuthn passkey authentication (no passwords)
+- AI-powered summaries and contact suggestions via OpenAI, Anthropic, or Ollama
+- WebAuthn passkey authentication with recovery phrase fallback
+- Session and passkey management
 - Dark mode with system preference detection
 - Mobile-friendly with bottom navigation
 - Email notifications for reconnect reminders and birthdays
-- Database backup and restore
+- Database backup, restore, and upload
 - Import contacts from CSV
 
 ## Tech Stack
@@ -42,6 +44,168 @@ cp .env.example backend/.env
 ```
 
 The app is available at `http://localhost:5173` (frontend dev server), which proxies API requests to `http://localhost:3000`.
+
+---
+
+## Deploying with Docker
+
+The fastest way to deploy Robodex. Pre-built images are published to GitHub Container Registry -- no cloning or building required. Caddy handles automatic HTTPS.
+
+### Prerequisites
+
+- A server with Docker and Docker Compose installed
+- A domain name with DNS pointed at your server IP (e.g. `crm.example.com`)
+
+### 1. Create a Project Directory
+
+```bash
+mkdir robodex && cd robodex
+```
+
+### 2. Create the Environment File
+
+```bash
+cat > .env << 'EOF'
+# REQUIRED -- generate a strong secret:
+#   openssl rand -base64 32
+JWT_SECRET=CHANGE_ME
+
+# REQUIRED -- encryption key for stored provider/API secrets
+SECRET_ENCRYPTION_KEY=CHANGE_ME_TO_ANOTHER_LONG_RANDOM_SECRET
+
+# Optional but recommended -- separate key for session IP hashing
+# IP_HASH_HMAC_KEY=CHANGE_ME_TO_ANOTHER_LONG_RANDOM_SECRET
+
+# Database (inside the container)
+DATABASE_PATH=/app/data/robodex.db
+
+# WebAuthn -- replace with your actual domain
+RP_ID=crm.example.com
+ORIGIN=https://crm.example.com
+FRONTEND_URL=https://crm.example.com
+
+# Trust proxy headers from Caddy
+TRUST_PROXY=true
+EOF
+```
+
+**Replace `crm.example.com` with your actual domain** and generate a real `JWT_SECRET`.
+
+### 3. Create the Caddyfile
+
+```bash
+cat > Caddyfile << 'EOF'
+crm.example.com {
+    reverse_proxy robodex:3000
+    encode gzip zstd
+}
+EOF
+```
+
+**Replace `crm.example.com` with your actual domain.** Caddy automatically provisions and renews HTTPS certificates from Let's Encrypt.
+
+### 4. Create docker-compose.yml
+
+```bash
+cat > docker-compose.yml << 'EOF'
+services:
+  robodex:
+    image: ghcr.io/f-bader/robodex:latest
+    container_name: robodex
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      - NODE_ENV=production
+    volumes:
+      - robodex-data:/app/data
+      - robodex-uploads:/app/uploads
+      - robodex-backups:/app/backups
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/health').then(r => { if (!r.ok) process.exit(1) })"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - robodex
+
+volumes:
+  robodex-data:
+  robodex-uploads:
+  robodex-backups:
+  caddy-data:
+  caddy-config:
+EOF
+```
+
+### 5. Start
+
+```bash
+docker compose up -d
+```
+
+That's it. Caddy obtains a TLS certificate automatically. Your app is live at `https://crm.example.com`.
+
+Three named volumes store persistent data:
+
+| Volume | Container Path | Contents |
+|--------|---------------|----------|
+| `robodex-data` | `/app/data` | SQLite database |
+| `robodex-uploads` | `/app/uploads` | Contact photos |
+| `robodex-backups` | `/app/backups` | Database backups |
+
+### 6. Verify
+
+```bash
+# Check containers are running
+docker compose ps
+
+# Check logs
+docker compose logs -f robodex
+
+# Test the health endpoint
+curl https://crm.example.com/health
+```
+
+Visit `https://crm.example.com` in your browser. You should see the setup page.
+
+### Updating
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
+Named volumes persist across updates -- your database, uploads, and backups are safe.
+
+### Docker Backups
+
+Back up the SQLite database from a running container:
+
+```bash
+docker compose exec robodex cp /app/data/robodex.db /app/backups/robodex-$(date +%Y%m%d).db
+```
+
+Or copy it to the host:
+
+```bash
+docker compose cp robodex:/app/data/robodex.db ./robodex-backup.db
+```
+
+---
+
 
 ---
 
@@ -121,6 +285,12 @@ PORT=3000
 # REQUIRED -- generate a strong secret:
 #   openssl rand -base64 32
 JWT_SECRET=CHANGE_ME_TO_A_RANDOM_SECRET
+
+# REQUIRED -- encryption key for stored provider/API secrets
+SECRET_ENCRYPTION_KEY=CHANGE_ME_TO_ANOTHER_LONG_RANDOM_SECRET
+
+# Optional but recommended -- separate key for session IP hashing
+# IP_HASH_HMAC_KEY=CHANGE_ME_TO_ANOTHER_LONG_RANDOM_SECRET
 
 # Database location
 DATABASE_PATH=/opt/robodex/data/robodex.db
@@ -353,6 +523,7 @@ You should also back up:
 | Variable | Description |
 |----------|-------------|
 | `JWT_SECRET` | Secret key for signing JWT tokens. Generate with `openssl rand -base64 32`. |
+| `SECRET_ENCRYPTION_KEY` | Encryption key used to protect stored integration secrets/settings. Use a long random value. |
 
 ### Recommended for Production
 
@@ -363,6 +534,7 @@ You should also back up:
 | `ORIGIN` | `http://localhost:3000` | WebAuthn origin. Set to your full URL (e.g. `https://crm.example.com`). |
 | `FRONTEND_URL` | `http://localhost:5173` | Allowed CORS origin. Set to your full URL (e.g. `https://crm.example.com`). |
 | `TRUST_PROXY` | `false` | Set to `true` when running behind a reverse proxy (Caddy, nginx). |
+| `IP_HASH_HMAC_KEY` | `JWT_SECRET` | Optional dedicated key for hashing session IP bindings. Set to a different long random value for better isolation. |
 
 ### Optional
 
@@ -378,6 +550,19 @@ You should also back up:
 | `SMTP_PASSWORD` | -- | SMTP password. |
 | `SMTP_FROM` | -- | Sender address for emails. |
 | `EMAIL_NOTIFICATIONS_ENABLED` | `false` | Enable email notifications (requires SMTP config). |
+| `DEMO_MODE` | `false` | Enables demo mode with simulated AI responses and sample data. Not allowed in production. |
+| `AUTH_BYPASS` | `false` | Bypass authentication for local development/tests only. Allowed only in development/test environments. |
+| `WHEREMYMVPS_API_URL` | `https://wheremymvps.at/api/v1` | Base URL for WhereMyMVPs integration. |
+| `WHEREMYMVPS_API_TOKEN` | -- | Optional demo token used for WhereMyMVPs conference integration. |
+| `WHEREMYMVPS_TOKEN_ENCRYPTION_KEY` | -- | Deprecated fallback for secret encryption. Use `SECRET_ENCRYPTION_KEY` instead. |
+| `ALLOW_PRODUCTION_SEED` | `false` | Safety override for running the seed script in production environments. |
+
+### Frontend (optional)
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `VITE_API_URL` | `/api` | Frontend API base URL. Leave unset in development to use Vite proxy. |
+| `VITE_AUTH_BYPASS` | `false` | Enables frontend auth bypass mode for local development/testing only. |
 
 ---
 
@@ -425,159 +610,6 @@ certbot --nginx -d crm.example.com
 ```
 
 Certbot will modify the nginx config to add HTTPS and set up automatic renewal.
-
----
-
-## Deploying with Docker
-
-The fastest way to deploy Robodex. Pre-built images are published to GitHub Container Registry -- no cloning or building required. Caddy handles automatic HTTPS.
-
-### Prerequisites
-
-- A server with Docker and Docker Compose installed
-- A domain name with DNS pointed at your server IP (e.g. `crm.example.com`)
-
-### 1. Create a Project Directory
-
-```bash
-mkdir robodex && cd robodex
-```
-
-### 2. Create the Environment File
-
-```bash
-cat > .env << 'EOF'
-# REQUIRED -- generate a strong secret:
-#   openssl rand -base64 32
-JWT_SECRET=CHANGE_ME
-
-# Database (inside the container)
-DATABASE_PATH=/app/data/robodex.db
-
-# WebAuthn -- replace with your actual domain
-RP_ID=crm.example.com
-ORIGIN=https://crm.example.com
-FRONTEND_URL=https://crm.example.com
-
-# Trust proxy headers from Caddy
-TRUST_PROXY=true
-EOF
-```
-
-**Replace `crm.example.com` with your actual domain** and generate a real `JWT_SECRET`.
-
-### 3. Create the Caddyfile
-
-```bash
-cat > Caddyfile << 'EOF'
-crm.example.com {
-    reverse_proxy robodex:3000
-    encode gzip zstd
-}
-EOF
-```
-
-**Replace `crm.example.com` with your actual domain.** Caddy automatically provisions and renews HTTPS certificates from Let's Encrypt.
-
-### 4. Create docker-compose.yml
-
-```bash
-cat > docker-compose.yml << 'EOF'
-services:
-  robodex:
-    image: ghcr.io/f-bader/robodex:latest
-    container_name: robodex
-    restart: unless-stopped
-    env_file:
-      - .env
-    environment:
-      - NODE_ENV=production
-    volumes:
-      - robodex-data:/app/data
-      - robodex-uploads:/app/uploads
-      - robodex-backups:/app/backups
-    healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/health').then(r => { if (!r.ok) process.exit(1) })"]
-      interval: 30s
-      timeout: 5s
-      start_period: 10s
-      retries: 3
-
-  caddy:
-    image: caddy:2
-    restart: unless-stopped
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy-data:/data
-      - caddy-config:/config
-    depends_on:
-      - robodex
-
-volumes:
-  robodex-data:
-  robodex-uploads:
-  robodex-backups:
-  caddy-data:
-  caddy-config:
-EOF
-```
-
-### 5. Start
-
-```bash
-docker compose up -d
-```
-
-That's it. Caddy obtains a TLS certificate automatically. Your app is live at `https://crm.example.com`.
-
-Three named volumes store persistent data:
-
-| Volume | Container Path | Contents |
-|--------|---------------|----------|
-| `robodex-data` | `/app/data` | SQLite database |
-| `robodex-uploads` | `/app/uploads` | Contact photos |
-| `robodex-backups` | `/app/backups` | Database backups |
-
-### 6. Verify
-
-```bash
-# Check containers are running
-docker compose ps
-
-# Check logs
-docker compose logs -f robodex
-
-# Test the health endpoint
-curl https://crm.example.com/health
-```
-
-Visit `https://crm.example.com` in your browser. You should see the setup page.
-
-### Updating
-
-```bash
-docker compose pull
-docker compose up -d
-```
-
-Named volumes persist across updates -- your database, uploads, and backups are safe.
-
-### Docker Backups
-
-Back up the SQLite database from a running container:
-
-```bash
-docker compose exec robodex cp /app/data/robodex.db /app/backups/robodex-$(date +%Y%m%d).db
-```
-
-Or copy it to the host:
-
-```bash
-docker compose cp robodex:/app/data/robodex.db ./robodex-backup.db
-```
 
 ---
 
