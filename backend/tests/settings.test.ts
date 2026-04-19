@@ -9,7 +9,7 @@ const validPatResponse = {
   exists: true,
   tokenId: 'token-123',
   createdAt: '2026-04-17T08:00:34.643Z',
-  expiresAt: '2026-04-19T08:00:34.643Z',
+  expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
   lastUsedAt: '2026-04-17T07:57:44.776Z',
   regeneratedAt: '2026-04-17T08:00:34.643Z',
   lifetimeHours: 48,
