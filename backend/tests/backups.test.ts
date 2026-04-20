@@ -222,6 +222,12 @@ describe('Backups API', () => {
         );
         expect(restoredNames).toContain('Before Backup');
         expect(restoredNames).not.toContain('After Backup');
+
+        const backupsAfterRestoreRes = await request(ctx.app).get('/api/backups');
+        const autobackup = backupsAfterRestoreRes.body.find(
+          (b: any) => b.filename.startsWith('robodex-autobackup-')
+        );
+        expect(autobackup).toBeDefined();
       }
     });
   });

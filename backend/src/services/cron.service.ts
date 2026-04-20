@@ -13,6 +13,8 @@ import nodemailer from 'nodemailer';
 
 const SQLITE_MAGIC_HEADER = Buffer.from('SQLite format 3\0', 'utf8');
 const GZIP_MAGIC_HEADER = Buffer.from([0x1f, 0x8b]);
+const BACKUP_NAME_PREFIX = 'robodex-backup';
+const AUTO_BACKUP_NAME_PREFIX = 'robodex-autobackup';
 const SAFE_ARCHIVE_ENTRY_TYPES = new Set([
   'Directory',
   'ExtendedHeader',
@@ -31,6 +33,13 @@ function escapeHtml(value: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+function isManagedBackupName(filename: string): boolean {
+  return (
+    filename.startsWith(`${BACKUP_NAME_PREFIX}-`) ||
+    filename.startsWith(`${AUTO_BACKUP_NAME_PREFIX}-`)
+  );
 }
 
 export class CronService {
@@ -97,11 +106,11 @@ export class CronService {
   /**
    * Perform automated backup
    */
-  static performBackup() {
+  static performBackup(namePrefix: string = BACKUP_NAME_PREFIX) {
     try {
       const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
       const backupDir = path.join(__dirname, '../../../backups');
-      const backupName = `robodex-backup-${timestamp}`;
+      const backupName = `${namePrefix}-${timestamp}`;
       const backupPath = path.join(backupDir, backupName);
 
       // Ensure backup directory exists
@@ -151,9 +160,11 @@ export class CronService {
       // Clean old backups (keep last 7)
       const backups = fs
         .readdirSync(backupDir)
-        .filter((f) => f.startsWith('robodex-backup-'))
-        .sort()
-        .reverse();
+        .filter((f) => isManagedBackupName(f))
+        .sort(
+          (a, b) =>
+            fs.statSync(path.join(backupDir, b)).mtimeMs - fs.statSync(path.join(backupDir, a)).mtimeMs
+        );
 
       backups.slice(7).forEach((oldBackup) => {
         const oldPath = path.join(backupDir, oldBackup);
@@ -553,7 +564,7 @@ export class BackupService {
 
     // Files on disk
     const filesOnDisk = new Set(
-      fs.readdirSync(backupDir).filter((f) => f.startsWith('robodex-backup-') || f.endsWith('.tar.gz'))
+      fs.readdirSync(backupDir).filter((f) => isManagedBackupName(f) || f.endsWith('.tar.gz'))
     );
 
     // Rows in DB
@@ -656,7 +667,7 @@ export class BackupService {
       // Create a pre-restore backup automatically (after extraction so the
       // backup cleanup in performBackup cannot delete the file we need)
       try {
-        CronService.performBackup();
+        CronService.performBackup(AUTO_BACKUP_NAME_PREFIX);
         logger.info('Pre-restore backup created');
       } catch (err) {
         logger.warn('Failed to create pre-restore backup, proceeding anyway:', err);
