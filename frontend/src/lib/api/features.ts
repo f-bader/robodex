@@ -132,6 +132,11 @@ export const eventApi = {
     await apiClient.delete(`/events/${id}`);
   },
 
+  copy: async (id: string): Promise<EventWithContacts> => {
+    const { data } = await apiClient.post(`/events/${id}/copy`);
+    return data.event;
+  },
+
   linkContact: async (eventId: string, request: LinkContactToEventRequest): Promise<void> => {
     await apiClient.post(`/events/${eventId}/contacts`, request);
   },

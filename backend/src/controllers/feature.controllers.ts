@@ -315,6 +315,21 @@ export class EventController {
     }
   }
 
+  static async copyEvent(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+      const eventId = parseId(req.params.id);
+      if (!eventId) return res.status(400).json({ error: 'Invalid event ID' });
+      const newEventId = EventService.copyEvent(req.user.userId, eventId);
+      if (!newEventId) return res.status(404).json({ error: 'Event not found' });
+      const event = EventService.getEvent(req.user.userId, newEventId);
+      res.status(201).json({ event });
+    } catch (error) {
+      logger.error('Copy event error:', error);
+      res.status(500).json({ error: 'Failed to copy event' });
+    }
+  }
+
   static async linkContact(req: Request, res: Response) {
     try {
       if (!req.user) return res.status(401).json({ error: 'Not authenticated' });

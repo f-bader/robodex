@@ -87,6 +87,55 @@ test.describe('Events CRUD', () => {
     await expect(page).toHaveURL('/events');
   });
 
+  test('copies an event into a new draft with organizers only', async ({ page }) => {
+    const organizerId = await seedContact(page, {
+      firstname: 'Olivia',
+      lastname: 'Organizer',
+    });
+    const speakerId = await seedContact(page, {
+      firstname: 'Sam',
+      lastname: 'Speaker',
+    });
+    const attendeeId = await seedContact(page, {
+      firstname: 'Alex',
+      lastname: 'Attendee',
+    });
+    const eventId = await seedEvent(page, {
+      name: 'Copy Source Event',
+      date: '2025-08-10',
+      endDate: '2025-08-12',
+      location: 'Main Venue',
+      city: 'Amsterdam',
+      country: 'Netherlands',
+      description: 'Source description',
+    });
+
+    await page.request.post(`/api/events/${eventId}/contacts`, {
+      data: { contact_id: organizerId, role: 'organizer' },
+    });
+    await page.request.post(`/api/events/${eventId}/contacts`, {
+      data: { contact_id: speakerId, role: 'speaker' },
+    });
+    await page.request.post(`/api/events/${eventId}/contacts`, {
+      data: { contact_id: attendeeId, role: 'attendee' },
+    });
+
+    await page.goto(`/events/${eventId}`);
+    await page.getByRole('button', { name: 'Copy' }).click();
+
+    await expect(page.getByText('Event copied. Set the new dates before saving.')).toBeVisible();
+    await expect(page).toHaveURL(/\/events\/\d+$/);
+    await expect(page.getByRole('button', { name: 'Save' })).toBeVisible();
+    await expect(page.getByLabel('Event Name')).toHaveValue('Copy Source Event (Copy)');
+    await expect(page.getByLabel('Description')).toHaveValue('Source description');
+    await expect(page.getByLabel('Location')).toHaveValue('Main Venue');
+    await expect(page.getByLabel('City')).toHaveValue('Amsterdam');
+    await expect(page.getByLabel('Country')).toHaveValue('Netherlands');
+    await expect(page.getByLabel('Start Date')).toHaveValue('');
+    await expect(page.getByLabel('End Date')).toHaveValue('');
+    await expect(page.getByText('Linked Contacts')).toBeHidden();
+  });
+
   test('links a contact to an event', async ({ page }) => {
     const contactId = await seedContact(page, {
       firstname: 'Speaker',

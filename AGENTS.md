@@ -146,6 +146,7 @@ import type { Contact } from '@robodex/shared';
 6. Update `API_DOCUMENTATION.md` when adding/modifying endpoints
 7. Update `LICENSE`, `NOTICE`, and `THIRD_PARTY_NOTICES.md` when release licensing, bundled asset provenance, or third-party attribution requirements change
 8. Use Conventional Commits for branch history and PRs merged to `main` because Docker releases are versioned automatically from conventional commit history (`feat:` -> minor, `fix:` and similar -> patch, `BREAKING CHANGE` / `!` -> major)
+9. Before creating a PR, run the relevant local verification commands for every touched package and fix failures first. Frontend changes require `cd frontend && npm run lint && npm run build`; backend changes require at least the relevant backend tests and `cd backend && npm run build`; shared type changes require `cd shared && npm run build` plus rebuilding dependent packages; e2e changes require the relevant Playwright spec when feasible.
 
 ## Key Files
 
