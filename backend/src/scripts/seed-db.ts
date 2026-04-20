@@ -3,7 +3,7 @@ import Database from 'better-sqlite3';
 import path from 'path';
 
 // ---------------------------------------------------------------------------
-// Altered Carbon universe characters (50+)
+// Original cyberpunk demo contacts (50+)
 // ---------------------------------------------------------------------------
 interface SeedContact {
   firstname: string;
@@ -19,63 +19,63 @@ interface SeedContact {
 }
 
 const contacts: SeedContact[] = [
-  { firstname: 'Takeshi', lastname: 'Kovacs', title: 'Envoy', company: 'CTAC', email: 'takeshi.kovacs@envoys.net', twitter: '@last_envoy', birthday: '2100-03-15', contact_frequency: 7 },
-  { firstname: 'Laurens', lastname: 'Bancroft', title: 'Meth Patriarch', company: 'Bancroft Industries', email: 'laurens@bancroft.corp', linkedin: 'laurensbancroft', birthday: '1952-11-20', contact_frequency: 30 },
-  { firstname: 'Miriam', lastname: 'Bancroft', title: 'Socialite', company: 'Bancroft Industries', email: 'miriam@bancroft.corp', birthday: '1968-06-10', contact_frequency: 30 },
-  { firstname: 'Kristin', lastname: 'Ortega', title: 'Lieutenant', company: 'Bay City Police Department', email: 'k.ortega@bcpd.gov', twitter: '@ortega_bcpd', birthday: '2126-09-03', contact_frequency: 7 },
-  { firstname: 'Quellcrist', lastname: 'Falconer', title: 'Revolutionary Leader', company: 'Quellist Movement', email: 'quell@uprising.org', birthday: '2060-01-01', contact_frequency: 90 },
-  { firstname: 'Vernon', lastname: 'Elliot', title: 'Former Soldier', company: 'Independent', email: 'vernon.elliot@mail.com', birthday: '2118-05-22', contact_frequency: 14 },
-  { firstname: 'Ava', lastname: 'Elliot', title: 'AI Researcher', company: 'Elliot Consulting', email: 'ava.elliot@mail.com', birthday: '2120-08-14', contact_frequency: 14 },
-  { firstname: 'Lizzie', lastname: 'Elliot', title: 'Student', company: 'Bay City University', email: 'lizzie.elliot@bcu.edu', birthday: '2140-12-01', contact_frequency: 30 },
-  { firstname: 'Reileen', lastname: 'Kawahara', title: 'Crime Lord', company: 'Head in the Clouds', email: 'reileen@hitc.com', linkedin: 'reileenkawahara', birthday: '2102-07-19', contact_frequency: 90 },
-  { firstname: 'Poe', title: 'AI Hotel Manager', company: 'The Raven Hotel', email: 'poe@ravenhotel.ai', twitter: '@theravenhotel', contact_frequency: 7 },
-  { firstname: 'Trepp', title: 'Bounty Hunter', company: 'Freelance', email: 'trepp@bounty.net', contact_frequency: 30 },
-  { firstname: 'Dimitri', lastname: 'Kadmin', title: 'Mercenary', company: 'Kadmin Security', email: 'dimi@kadmin.sec', birthday: '2105-02-28', contact_frequency: 90 },
-  { firstname: 'Carnage', title: 'Fight Promoter', company: 'Carnage Dome', email: 'carnage@fightdome.com', contact_frequency: 90 },
-  { firstname: 'Jaeger', title: 'CTAC Operative', company: 'CTAC', email: 'jaeger@ctac.mil', contact_frequency: 30 },
-  { firstname: 'Tanaseda', lastname: 'Hideki', title: 'Yakuza Boss', company: 'Tanaseda Syndicate', email: 'hideki@tanaseda.org', birthday: '1980-04-15', contact_frequency: 90 },
-  { firstname: 'Danica', lastname: 'Harlan', title: 'Governor', company: 'Harlan World Government', email: 'danica.harlan@hwgov.org', linkedin: 'danicaharlan', birthday: '2100-10-08', contact_frequency: 30 },
-  { firstname: 'Konrad', lastname: 'Harlan', title: 'Founder', company: "Harlan's World", email: 'konrad@harlansworld.com', birthday: '2020-03-30', contact_frequency: 365 },
-  { firstname: 'Dig', lastname: '301', title: 'Archaeologue', company: 'Protectorate Archaeology Division', email: 'dig301@pad.gov', contact_frequency: 30 },
-  { firstname: 'Myka', title: 'Clone Specialist', company: 'Psychasec', email: 'myka@psychasec.com', contact_frequency: 30 },
-  { firstname: 'Samir', lastname: 'Abboud', title: 'Detective', company: 'Bay City Police Department', email: 's.abboud@bcpd.gov', birthday: '2128-01-17', contact_frequency: 14 },
-  { firstname: 'Oumou', lastname: 'Prescott', title: 'Attorney', company: 'Prescott & Associates', email: 'o.prescott@prescottlaw.com', linkedin: 'oumooprescott', birthday: '2110-07-22', contact_frequency: 30 },
-  { firstname: 'Isaac', lastname: 'Carrera', title: 'Commander', company: 'Protectorate Military', email: 'i.carrera@protectorate.mil', birthday: '2080-11-05', contact_frequency: 90 },
-  { firstname: 'Nadia', lastname: 'Makita', title: 'Sleeve Designer', company: 'Psychasec', email: 'n.makita@psychasec.com', birthday: '2115-04-12', contact_frequency: 30 },
-  { firstname: 'Yukito', lastname: 'Kovacs', title: 'Elder Brother', company: 'CTAC', email: 'yukito.kovacs@ctac.mil', birthday: '2098-08-09', contact_frequency: 90 },
-  { firstname: 'Iffy', title: 'Hacker', company: 'Underground Network', email: 'iffy@darknet.onion', twitter: '@iffy_null', contact_frequency: 14 },
-  { firstname: 'Mickey', title: 'Organic Damage Specialist', company: 'Bay City Clinic', email: 'mickey@odspec.com', contact_frequency: 30 },
-  { firstname: 'Hemingway', title: 'AI Concierge', company: 'Hotel & Resort AI Services', email: 'hemingway@hotelai.com', contact_frequency: 30 },
-  { firstname: 'Leung', title: 'Triad Enforcer', company: 'Wei Clinic Triad', email: 'leung@weiclinic.com', contact_frequency: 90 },
-  { firstname: 'Oshima', title: 'Interrogation Specialist', company: 'CTAC', email: 'oshima@ctac.mil', contact_frequency: 90 },
-  { firstname: 'Rei', title: 'Sleeve Broker', company: 'Underground Market', email: 'rei@sleevemarket.net', contact_frequency: 30 },
-  { firstname: 'Tanaka', title: 'Protectorate Agent', company: 'UN Protectorate', email: 'tanaka@unprot.gov', contact_frequency: 30 },
-  { firstname: 'Virginia', lastname: 'Vidaura', title: 'Envoy Trainer', company: 'Quellist Movement', email: 'vidaura@envoys.net', birthday: '2070-02-14', contact_frequency: 14 },
-  { firstname: 'Jimmy', lastname: 'deSoto', title: 'Envoy', company: 'Quellist Movement', email: 'jimmy.desoto@envoys.net', birthday: '2095-06-30', contact_frequency: 30 },
-  { firstname: 'Semetaire', title: 'Vodou Priest', company: 'New Hoodoo Network', email: 'semetaire@newhoodoo.org', contact_frequency: 90 },
-  { firstname: 'Kadmin', lastname: 'Dimi', title: 'Sleeve Dealer', company: 'Black Market Ops', email: 'dimi.kadmin@blackmarket.net', contact_frequency: 90 },
+  { firstname: 'Taiken', lastname: 'Kovar', title: 'Wayfinder', company: 'Citadel', email: 'taiken.kovar@wayfinders.net', twitter: '@last_wayfinder', birthday: '2100-03-15', contact_frequency: 7 },
+  { firstname: 'Laurent', lastname: 'Bancross', title: 'Highborn Patriarch', company: 'Bancross Holdings', email: 'laurent@bancross.corp', linkedin: 'laurentbancross', birthday: '1952-11-20', contact_frequency: 30 },
+  { firstname: 'Mira', lastname: 'Bancross', title: 'Social Strategist', company: 'Bancross Holdings', email: 'mira@bancross.corp', birthday: '1968-06-10', contact_frequency: 30 },
+  { firstname: 'Kira', lastname: 'Ortev', title: 'Lieutenant', company: 'Glass City Marshal Service', email: 'k.ortev@gcms.gov', twitter: '@ortev_gcms', birthday: '2126-09-03', contact_frequency: 7 },
+  { firstname: 'Kaelis', lastname: 'Faulk', title: 'Dissident Organizer', company: 'Drift Collective', email: 'kaelis@driftnet.org', birthday: '2060-01-01', contact_frequency: 90 },
+  { firstname: 'Vernon', lastname: 'Ellik', title: 'Former Operative', company: 'Independent', email: 'vernon.ellik@mail.com', birthday: '2118-05-22', contact_frequency: 14 },
+  { firstname: 'Ava', lastname: 'Ellik', title: 'Systems Researcher', company: 'Ellik Advisory', email: 'ava.ellik@mail.com', birthday: '2120-08-14', contact_frequency: 14 },
+  { firstname: 'Liza', lastname: 'Ellik', title: 'Student', company: 'Glass City University', email: 'liza.ellik@gcu.edu', birthday: '2140-12-01', contact_frequency: 30 },
+  { firstname: 'Raelin', lastname: 'Kawara', title: 'Crime Broker', company: 'Halo Spire', email: 'raelin@halospire.com', linkedin: 'raelinkawara', birthday: '2102-07-19', contact_frequency: 90 },
+  { firstname: 'Quill', title: 'AI Hotel Manager', company: 'The Rook Hotel', email: 'quill@rookhotel.ai', twitter: '@therookhotel', contact_frequency: 7 },
+  { firstname: 'Drell', title: 'Bounty Runner', company: 'Freelance', email: 'drell@bounty.net', contact_frequency: 30 },
+  { firstname: 'Dimitr', lastname: 'Kadev', title: 'Mercenary', company: 'Kadev Security', email: 'dimitr@kadev.sec', birthday: '2105-02-28', contact_frequency: 90 },
+  { firstname: 'Havoc', title: 'Arena Promoter', company: 'Riot Dome', email: 'havoc@riotdome.com', contact_frequency: 90 },
+  { firstname: 'Jarek', title: 'Citadel Operative', company: 'Citadel', email: 'jarek@citadel.mil', contact_frequency: 30 },
+  { firstname: 'Hideki', lastname: 'Tanaro', title: 'Syndicate Boss', company: 'Tanaro Syndicate', email: 'hideki@tanaro.org', birthday: '1980-04-15', contact_frequency: 90 },
+  { firstname: 'Danika', lastname: 'Harrow', title: 'Governor', company: 'Charter Administration', email: 'danika.harrow@charter.gov', linkedin: 'danikaharrow', birthday: '2100-10-08', contact_frequency: 30 },
+  { firstname: 'Konrad', lastname: 'Harrow', title: 'Founder', company: 'Halcyon Reach', email: 'konrad@halcyonreach.com', birthday: '2020-03-30', contact_frequency: 365 },
+  { firstname: 'Unit', lastname: '301', title: 'Archaeologist', company: 'Charter Ruins Bureau', email: 'unit301@crb.gov', contact_frequency: 30 },
+  { firstname: 'Myra', title: 'Clone Specialist', company: 'Synaptech', email: 'myra@synaptech.com', contact_frequency: 30 },
+  { firstname: 'Samir', lastname: 'Abboud', title: 'Detective', company: 'Glass City Marshal Service', email: 's.abboud@gcms.gov', birthday: '2128-01-17', contact_frequency: 14 },
+  { firstname: 'Oumou', lastname: 'Prescott', title: 'Attorney', company: 'Prescott & Vale', email: 'o.prescott@prescottvale.com', linkedin: 'oumooprescott', birthday: '2110-07-22', contact_frequency: 30 },
+  { firstname: 'Isaac', lastname: 'Carrera', title: 'Commander', company: 'Charter Security', email: 'i.carrera@charter.mil', birthday: '2080-11-05', contact_frequency: 90 },
+  { firstname: 'Nadia', lastname: 'Makita', title: 'Bioshell Designer', company: 'Synaptech', email: 'n.makita@synaptech.com', birthday: '2115-04-12', contact_frequency: 30 },
+  { firstname: 'Yuken', lastname: 'Kovar', title: 'Elder Brother', company: 'Citadel', email: 'yuken.kovar@citadel.mil', birthday: '2098-08-09', contact_frequency: 90 },
+  { firstname: 'Ivo', title: 'Intrusion Broker', company: 'Undernet Collective', email: 'ivo@darkgrid.onion', twitter: '@ivo_null', contact_frequency: 14 },
+  { firstname: 'Mica', title: 'Organic Repair Specialist', company: 'Glass City Clinic', email: 'mica@odspec.com', contact_frequency: 30 },
+  { firstname: 'Hemi', title: 'AI Concierge', company: 'Resort Logic', email: 'hemi@resortlogic.ai', contact_frequency: 30 },
+  { firstname: 'Leung', title: 'Syndicate Enforcer', company: 'Wei Clinic Circle', email: 'leung@weiclinic.com', contact_frequency: 90 },
+  { firstname: 'Oshima', title: 'Interrogation Specialist', company: 'Citadel', email: 'oshima@citadel.mil', contact_frequency: 90 },
+  { firstname: 'Rei', title: 'Shell Broker', company: 'Grey Market Exchange', email: 'rei@shellexchange.net', contact_frequency: 30 },
+  { firstname: 'Tanaka', title: 'Charter Agent', company: 'Union Charter', email: 'tanaka@unioncharter.gov', contact_frequency: 30 },
+  { firstname: 'Vera', lastname: 'Vida', title: 'Wayfinder Trainer', company: 'Drift Collective', email: 'vera.vida@wayfinders.net', birthday: '2070-02-14', contact_frequency: 14 },
+  { firstname: 'Jalen', lastname: 'DeSoto', title: 'Wayfinder', company: 'Drift Collective', email: 'jalen.desoto@wayfinders.net', birthday: '2095-06-30', contact_frequency: 30 },
+  { firstname: 'Semaire', title: 'Ritualist Hacker', company: 'New Hoodoo Net', email: 'semaire@newhoodoo.org', contact_frequency: 90 },
+  { firstname: 'Dima', lastname: 'Kadev', title: 'Shell Dealer', company: 'Shadow Market Ops', email: 'dima.kadev@shadowmarket.net', contact_frequency: 90 },
   { firstname: 'Ivan', lastname: 'Kemp', title: 'Security Consultant', company: 'Kemp Security LLC', email: 'ivan@kempsec.com', birthday: '2112-09-25', contact_frequency: 30 },
-  { firstname: 'Martha', lastname: 'Ortega', title: 'Retired Officer', company: 'Bay City Police Department', email: 'm.ortega@bcpd.gov', birthday: '2098-03-17', contact_frequency: 30 },
-  { firstname: 'Elias', lastname: 'Ryker', title: 'Detective (On Ice)', company: 'Bay City Police Department', email: 'e.ryker@bcpd.gov', birthday: '2120-11-11', contact_frequency: 365 },
-  { firstname: 'Priya', lastname: 'Singh', title: 'Neural Mapper', company: 'Psychasec', email: 'p.singh@psychasec.com', birthday: '2118-01-09', contact_frequency: 14 },
-  { firstname: 'Colton', lastname: 'Briggs', title: 'Protectorate Officer', company: 'UN Protectorate', email: 'c.briggs@unprot.gov', birthday: '2105-07-04', contact_frequency: 30 },
-  { firstname: 'Sun', lastname: 'Wai', title: 'Weapons Engineer', company: 'Khumalo Munitions', email: 'sun.wai@khumalo.com', birthday: '2110-08-18', contact_frequency: 30 },
-  { firstname: 'Anil', lastname: 'Sharda', title: 'DHF Technician', company: 'Psychasec', email: 'a.sharda@psychasec.com', birthday: '2122-12-05', contact_frequency: 14 },
-  { firstname: 'Keiko', lastname: 'Hasegawa', title: 'Cortical Stack Analyst', company: 'Bay City Forensics Lab', email: 'k.hasegawa@bcfl.gov', birthday: '2125-05-20', contact_frequency: 14 },
+  { firstname: 'Marta', lastname: 'Ortez', title: 'Retired Officer', company: 'Glass City Marshal Service', email: 'm.ortez@gcms.gov', birthday: '2098-03-17', contact_frequency: 30 },
+  { firstname: 'Elian', lastname: 'Riker', title: 'Detective (On Ice)', company: 'Glass City Marshal Service', email: 'e.riker@gcms.gov', birthday: '2120-11-11', contact_frequency: 365 },
+  { firstname: 'Priya', lastname: 'Singh', title: 'Neural Mapper', company: 'Synaptech', email: 'p.singh@synaptech.com', birthday: '2118-01-09', contact_frequency: 14 },
+  { firstname: 'Colton', lastname: 'Briggs', title: 'Charter Officer', company: 'Union Charter', email: 'c.briggs@unioncharter.gov', birthday: '2105-07-04', contact_frequency: 30 },
+  { firstname: 'Sun', lastname: 'Wai', title: 'Weapons Engineer', company: 'Khumalo Systems', email: 'sun.wai@khumalo.com', birthday: '2110-08-18', contact_frequency: 30 },
+  { firstname: 'Anil', lastname: 'Sharda', title: 'Relay Technician', company: 'Synaptech', email: 'a.sharda@synaptech.com', birthday: '2122-12-05', contact_frequency: 14 },
+  { firstname: 'Keiko', lastname: 'Hasegawa', title: 'Memory Core Analyst', company: 'Glass City Forensics Lab', email: 'k.hasegawa@gcfl.gov', birthday: '2125-05-20', contact_frequency: 14 },
   { firstname: 'Marco', lastname: 'Vasquez', title: 'Arms Dealer', company: 'Vasquez Armory', email: 'marco@vasquezarms.com', birthday: '2108-10-31', contact_frequency: 90 },
-  { firstname: 'Dolores', lastname: 'Cruz', title: 'Resleeving Counselor', company: 'Bay City Health Services', email: 'd.cruz@bchs.gov', birthday: '2115-04-02', contact_frequency: 30 },
+  { firstname: 'Dolores', lastname: 'Cruz', title: 'Reshelling Counselor', company: 'Glass City Health Services', email: 'd.cruz@gchs.gov', birthday: '2115-04-02', contact_frequency: 30 },
   { firstname: 'Rashid', lastname: 'Johal', title: 'Virtual Architect', company: 'Construct Labs', email: 'r.johal@constructlabs.com', birthday: '2113-06-21', contact_frequency: 14 },
-  { firstname: 'Yuri', lastname: 'Graznik', title: 'Stack Recovery Specialist', company: 'Freelance', email: 'yuri.graznik@mail.com', birthday: '2107-03-08', contact_frequency: 30 },
-  { firstname: 'Elena', lastname: 'Soseki', title: 'Journalist', company: 'Bay City Herald', email: 'e.soseki@bcherald.com', twitter: '@elenasoseki', birthday: '2119-09-14', contact_frequency: 14 },
-  { firstname: 'Xander', lastname: 'Liu', title: 'Meth Bodyguard', company: 'Bancroft Industries', email: 'x.liu@bancroft.corp', birthday: '2116-02-28', contact_frequency: 30 },
-  { firstname: 'Natsume', lastname: 'Okafor', title: 'Cybernetics Surgeon', company: 'Bay City Med Center', email: 'n.okafor@bcmc.org', birthday: '2111-07-07', contact_frequency: 30 },
+  { firstname: 'Yuri', lastname: 'Graznik', title: 'Memory Recovery Specialist', company: 'Freelance', email: 'yuri.graznik@mail.com', birthday: '2107-03-08', contact_frequency: 30 },
+  { firstname: 'Elena', lastname: 'Soseki', title: 'Journalist', company: 'Glass City Herald', email: 'e.soseki@gcherald.com', twitter: '@elenasoseki', birthday: '2119-09-14', contact_frequency: 14 },
+  { firstname: 'Xander', lastname: 'Liu', title: 'Highborn Bodyguard', company: 'Bancross Holdings', email: 'x.liu@bancross.corp', birthday: '2116-02-28', contact_frequency: 30 },
+  { firstname: 'Natsume', lastname: 'Okafor', title: 'Cybernetics Surgeon', company: 'Glass City Med Center', email: 'n.okafor@gcmc.org', birthday: '2111-07-07', contact_frequency: 30 },
   { firstname: 'Felix', lastname: 'Morrow', title: 'Data Broker', company: 'Morrow Information Services', email: 'felix@morrowinfo.com', twitter: '@felixmorrow', birthday: '2109-12-25', contact_frequency: 14 },
-  { firstname: 'Cassandra', lastname: 'Wen', title: 'Neurachem Specialist', company: 'Khumalo Biotech', email: 'c.wen@khumalobio.com', birthday: '2117-10-16', contact_frequency: 30 },
-  { firstname: 'Grigori', lastname: 'Novak', title: 'Stack Smuggler', company: 'Independent', email: 'grigori@darkstack.net', birthday: '2103-08-03', contact_frequency: 90 },
+  { firstname: 'Cassandra', lastname: 'Wen', title: 'Neurochem Specialist', company: 'Khumalo Biotech', email: 'c.wen@khumalobio.com', birthday: '2117-10-16', contact_frequency: 30 },
+  { firstname: 'Grigori', lastname: 'Novak', title: 'Memory Core Smuggler', company: 'Independent', email: 'grigori@darkgrid.net', birthday: '2103-08-03', contact_frequency: 90 },
 ];
 
 // ---------------------------------------------------------------------------
-// Cybersecurity events (15 real conferences, no duplicates)
+// Original cybersecurity-flavored events (15, no duplicates)
 // ---------------------------------------------------------------------------
 interface SeedEvent {
   name: string;
@@ -89,137 +89,137 @@ interface SeedEvent {
 
 const events: SeedEvent[] = [
   {
-    name: 'DEF CON 34',
+    name: 'Null Sector Summit 2026',
     event_date: '2026-08-06',
     end_date: '2026-08-09',
-    description: 'One of the largest and most notable hacker conventions in the world, featuring talks, workshops, and CTF competitions.',
-    location: 'Las Vegas Convention Center',
+    description: 'Large-scale offensive security gathering with workshops, labs, and a city-wide capture-the-flag circuit.',
+    location: 'South Basin Expo Hall',
     city: 'Las Vegas',
     country: 'USA',
   },
   {
-    name: 'Black Hat USA 2026',
+    name: 'Black Ice Summit 2026',
     event_date: '2026-08-01',
     end_date: '2026-08-06',
-    description: 'Premier cybersecurity conference with technical training sessions and cutting-edge research briefings.',
-    location: 'Mandalay Bay Convention Center',
+    description: 'Premium security event focused on advanced training tracks and research-heavy briefings.',
+    location: 'Obsidian Bay Conference Hall',
     city: 'Las Vegas',
     country: 'USA',
   },
   {
-    name: 'RSA Conference 2026',
+    name: 'CipherState Expo 2026',
     event_date: '2026-04-27',
     end_date: '2026-04-30',
-    description: 'The world\'s leading information security conference featuring keynotes, track sessions, and an expo.',
-    location: 'Moscone Center',
+    description: 'Enterprise security expo with strategy keynotes, practitioner tracks, and vendor showcases.',
+    location: 'Harborlight Center',
     city: 'San Francisco',
     country: 'USA',
   },
   {
-    name: 'CCC - Chaos Communication Congress',
+    name: 'Signal Chaos Congress 2026',
     event_date: '2026-12-27',
     end_date: '2026-12-30',
-    description: 'Annual meeting of the international hacker scene organized by the Chaos Computer Club.',
-    location: 'Congress Center Hamburg',
+    description: 'Annual hacker gathering centered on protocol abuse, privacy tooling, and hands-on hardware mischief.',
+    location: 'North Port Congress Hall',
     city: 'Hamburg',
     country: 'Germany',
   },
   {
-    name: 'ShmooCon 2026',
+    name: 'ShellCon East 2026',
     event_date: '2026-03-13',
     end_date: '2026-03-15',
-    description: 'East coast hacker convention focusing on technology exploitation, reverse engineering, and security.',
-    location: 'Washington Hilton',
+    description: 'East coast hacker convention focused on reverse engineering, exploit chains, and defensive tradecraft.',
+    location: 'Capital Meridian Hotel',
     city: 'Washington DC',
     country: 'USA',
   },
   {
-    name: 'BSides San Francisco 2026',
+    name: 'Sideband Bay 2026',
     event_date: '2026-04-25',
     end_date: '2026-04-26',
-    description: 'Community-driven security conference providing a venue for discussion and hands-on learning.',
-    location: 'City View at Metreon',
+    description: 'Community-run conference built around hallway tracks, practical demos, and volunteer-led workshops.',
+    location: 'City View Pavilion',
     city: 'San Francisco',
     country: 'USA',
   },
   {
-    name: 'CanSecWest 2026',
+    name: 'VectorSec West 2026',
     event_date: '2026-05-11',
     end_date: '2026-05-13',
-    description: 'Applied digital security conference featuring Pwn2Own, the world\'s most prestigious exploit contest.',
-    location: 'Sheraton Wall Centre',
+    description: 'Applied security conference featuring a flagship exploit contest and deep-dive research talks.',
+    location: 'Harborline Convention Suites',
     city: 'Vancouver',
     country: 'Canada',
   },
   {
-    name: 'HITB SecConf Amsterdam',
+    name: 'HexBox Amsterdam 2026',
     event_date: '2026-06-08',
     end_date: '2026-06-12',
-    description: 'Hack In The Box security conference with deep-knowledge technical talks and hands-on training.',
-    location: 'De Beurs van Berlage',
+    description: 'Technical conference with intensive training days and late-night research sessions.',
+    location: 'Canal Exchange Hall',
     city: 'Amsterdam',
     country: 'Netherlands',
   },
   {
-    name: 'Offensive Con 2026',
+    name: 'Adversary Days 2026',
     event_date: '2026-02-13',
     end_date: '2026-02-14',
-    description: 'International security conference focusing on offensive security and exploit development techniques.',
-    location: 'Estrel Congress Center',
+    description: 'International event focused on offensive security, exploit development, and post-exploitation workflow design.',
+    location: 'Eastline Congress Hub',
     city: 'Berlin',
     country: 'Germany',
   },
   {
-    name: 'GrrCON 2026',
+    name: 'GridGuard 2026',
     event_date: '2026-10-08',
     end_date: '2026-10-09',
-    description: 'Midwest information security conference and hacker convention with talks, workshops, and CTF.',
-    location: 'DeVos Place Convention Center',
+    description: 'Midwest infosec convention with practical talks, maker demos, workshops, and a weekend CTF.',
+    location: 'Riverfront Convention Center',
     city: 'Grand Rapids',
     country: 'USA',
   },
   {
-    name: 'Wild West Hackin\' Fest 2026',
+    name: 'Frontier Hackcamp 2026',
     event_date: '2026-10-21',
     end_date: '2026-10-23',
-    description: 'Cybersecurity conference combining Deadwood heritage with cutting-edge security training and talks.',
-    location: 'Deadwood Mountain Grand',
+    description: 'Security camp blending small-town atmosphere with high-end training and offensive research talks.',
+    location: 'Frontier Ridge Lodge',
     city: 'Deadwood',
     country: 'USA',
   },
   {
-    name: 'Troopers 2026',
+    name: 'Sentinel Summit 2026',
     event_date: '2026-06-22',
     end_date: '2026-06-26',
-    description: 'International IT security conference featuring in-depth talks on attack and defense techniques.',
-    location: 'Heidelberg Print Media Academy',
+    description: 'International conference with in-depth sessions on attack paths, defense engineering, and response playbooks.',
+    location: 'Heidelberg Innovation Forum',
     city: 'Heidelberg',
     country: 'Germany',
   },
   {
-    name: 'REcon Montreal 2026',
+    name: 'ReForge Montreal 2026',
     event_date: '2026-06-05',
     end_date: '2026-06-07',
-    description: 'Conference focused on reverse engineering and advanced exploitation techniques.',
-    location: 'Palais des congres de Montreal',
+    description: 'Boutique conference dedicated to reverse engineering, program analysis, and exploit refinement.',
+    location: 'Montreal Exchange Center',
     city: 'Montreal',
     country: 'Canada',
   },
   {
-    name: 'Nullcon Goa 2026',
+    name: 'ZeroTrace Goa 2026',
     event_date: '2026-09-18',
     end_date: '2026-09-19',
-    description: 'International security conference providing a platform for exchanging information on latest attack vectors and threats.',
-    location: 'Holiday Inn Resort',
+    description: 'International security conference for sharing emerging attack vectors, tooling, and threat intel.',
+    location: 'Coastal Meridian Resort',
     city: 'Goa',
     country: 'India',
   },
   {
-    name: 'Hardwear.io 2026',
+    name: 'Hardline Device Lab 2026',
     event_date: '2026-11-05',
     end_date: '2026-11-06',
-    description: 'Hardware security conference and training event focusing on embedded and IoT security.',
-    location: 'Beurs van Berlage',
+    description: 'Hardware-focused security event covering embedded systems, firmware analysis, and IoT attack surfaces.',
+    location: 'West Dock Assembly Hall',
     city: 'The Hague',
     country: 'Netherlands',
   },
@@ -229,64 +229,64 @@ const events: SeedEvent[] = [
 // Tags and attributes
 // ---------------------------------------------------------------------------
 const tags = [
-  { name: 'Envoy', color: '#7C3AED' },
-  { name: 'Meth', color: '#F59E0B' },
-  { name: 'CTAC', color: '#EF4444' },
+  { name: 'Wayfinder', color: '#7C3AED' },
+  { name: 'Highborn', color: '#F59E0B' },
+  { name: 'Citadel', color: '#EF4444' },
   { name: 'Law Enforcement', color: '#3B82F6' },
   { name: 'Criminal', color: '#6B7280' },
   { name: 'AI Entity', color: '#10B981' },
-  { name: 'Psychasec', color: '#EC4899' },
-  { name: 'Quellist', color: '#8B5CF6' },
-  { name: 'Protectorate', color: '#F97316' },
+  { name: 'Synaptech', color: '#EC4899' },
+  { name: 'Drift', color: '#8B5CF6' },
+  { name: 'Charter', color: '#F97316' },
   { name: 'Freelancer', color: '#14B8A6' },
   { name: 'Speaker', color: '#06B6D4' },
   { name: 'Researcher', color: '#84CC16' },
 ];
 
 const attributes = [
-  'Enhanced Neurachem',
-  'Combat Sleeve',
-  'Virtual Specialist',
-  'Stack Certified',
-  'Diplomatic Immunity',
-  'Multi-Sleeve Licensed',
-  'Needlecast Rated',
+  'Enhanced Neurochem',
+  'Combat Chassis',
+  'Simspace Specialist',
+  'Memory Core Certified',
+  'Diplomatic Clearance',
+  'Multi-Body Licensed',
+  'Relaycast Rated',
   'Weapons Permit',
 ];
 
 // Tag assignments: contact index -> tag indices
 const tagAssignments: Record<number, number[]> = {
-  0: [0, 7],        // Kovacs: Envoy, Quellist
-  1: [1],           // Bancroft: Meth
-  2: [1],           // Miriam: Meth
-  3: [3],           // Ortega: Law Enforcement
-  4: [0, 7],        // Quell: Envoy, Quellist
+  0: [0, 7],        // Kovar: Wayfinder, Drift
+  1: [1],           // Bancross: Highborn
+  2: [1],           // Mira: Highborn
+  3: [3],           // Ortev: Law Enforcement
+  4: [0, 7],        // Kaelis: Wayfinder, Drift
   5: [9],           // Vernon: Freelancer
   6: [11],          // Ava: Researcher
-  8: [4],           // Reileen: Criminal
-  9: [5],           // Poe: AI
-  10: [9, 4],       // Trepp: Freelancer, Criminal
-  11: [4, 2],       // Kadmin: Criminal, CTAC
-  13: [2],          // Jaeger: CTAC
-  14: [4],          // Tanaseda: Criminal
-  15: [8],          // Danica: Protectorate
-  16: [1, 8],       // Konrad: Meth, Protectorate
-  17: [8],          // Dig 301: Protectorate
-  18: [6],          // Myka: Psychasec
+  8: [4],           // Raelin: Criminal
+  9: [5],           // Quill: AI
+  10: [9, 4],       // Drell: Freelancer, Criminal
+  11: [4, 2],       // Kadev: Criminal, Citadel
+  13: [2],          // Jarek: Citadel
+  14: [4],          // Tanaro: Criminal
+  15: [8],          // Danika: Charter
+  16: [1, 8],       // Konrad: Highborn, Charter
+  17: [8],          // Unit 301: Charter
+  18: [6],          // Myra: Synaptech
   19: [3],          // Abboud: Law Enforcement
   20: [9],          // Prescott: Freelancer
-  21: [2, 8],       // Carrera: CTAC, Protectorate
-  22: [6],          // Makita: Psychasec
-  23: [0, 2],       // Yukito: Envoy, CTAC
-  24: [4, 9],       // Iffy: Criminal, Freelancer
-  26: [5],          // Hemingway: AI
-  28: [2],          // Oshima: CTAC
-  30: [8],          // Tanaka: Protectorate
-  31: [0, 7],       // Vidaura: Envoy, Quellist
-  32: [0, 7],       // deSoto: Envoy, Quellist
-  37: [3],          // Ryker: Law Enforcement
-  38: [6, 11],      // Singh: Psychasec, Researcher
-  41: [6],          // Sharda: Psychasec
+  21: [2, 8],       // Carrera: Citadel, Charter
+  22: [6],          // Makita: Synaptech
+  23: [0, 2],       // Yuken: Wayfinder, Citadel
+  24: [4, 9],       // Ivo: Criminal, Freelancer
+  26: [5],          // Hemi: AI
+  28: [2],          // Oshima: Citadel
+  30: [8],          // Tanaka: Charter
+  31: [0, 7],       // Vida: Wayfinder, Drift
+  32: [0, 7],       // DeSoto: Wayfinder, Drift
+  37: [3],          // Riker: Law Enforcement
+  38: [6, 11],      // Singh: Synaptech, Researcher
+  41: [6],          // Sharda: Synaptech
   42: [3, 11],      // Hasegawa: Law Enforcement, Researcher
   47: [10, 11],     // Soseki: Speaker, Researcher
   50: [11],         // Morrow: Researcher
@@ -295,19 +295,19 @@ const tagAssignments: Record<number, number[]> = {
 
 // Attribute assignments: contact index -> attribute indices
 const attributeAssignments: Record<number, number[]> = {
-  0: [0, 1, 6],     // Kovacs
-  3: [1, 7],         // Ortega
-  4: [0, 6],         // Quell
+  0: [0, 1, 6],      // Kovar
+  3: [1, 7],         // Ortev
+  4: [0, 6],         // Kaelis
   5: [1],            // Vernon
-  9: [2],            // Poe
-  11: [1, 7],        // Kadmin
-  13: [0, 1],        // Jaeger
+  9: [2],            // Quill
+  11: [1, 7],        // Kadev
+  13: [0, 1],        // Jarek
   21: [0, 1, 7],     // Carrera
   22: [3, 5],        // Makita
-  23: [0, 1],        // Yukito
-  24: [2],           // Iffy
+  23: [0, 1],        // Yuken
+  24: [2],           // Ivo
   28: [0, 1],        // Oshima
-  31: [0, 6],        // Vidaura
+  31: [0, 6],        // Vida
   38: [3],           // Singh
   41: [3],           // Sharda
   42: [3],           // Hasegawa
@@ -315,55 +315,55 @@ const attributeAssignments: Record<number, number[]> = {
 };
 
 // ---------------------------------------------------------------------------
-// Note templates (varied cybersecurity / Altered Carbon themed)
+// Note templates (varied cybersecurity / original cyberpunk themed)
 // ---------------------------------------------------------------------------
 const noteTemplates = [
-  'Discussed cortical stack encryption vulnerabilities at the last meetup. Needs follow-up on quantum-resistant algorithms.',
-  'Shared insights on DHF (Digital Human Freight) interception techniques. Concerned about needlecast security.',
-  'Recommended investigating the new zero-day affecting Psychasec resleeving terminals.',
-  'Met at the hotel lobby. Talked about recent stack theft incidents in Bay City.',
-  'Provided useful contacts in the Protectorate intelligence community for our threat assessment.',
-  'Mentioned a new exploit targeting virtual interrogation environments. Could affect our construct defenses.',
-  'Has been working on improved biometric authentication for sleeve verification systems.',
-  'Shared a whitepaper on post-quantum cryptography applications in stack data protection.',
-  'Briefed on the latest malware targeting AI hotel management systems. Poe should be informed.',
-  'Discussed the ethics of real-death as a security countermeasure. Strong opinions on both sides.',
-  'Flagged suspicious network activity around Head in the Clouds. May be related to illegal sleeve trafficking.',
-  'Working on a vulnerability assessment of Bay City PD\'s evidence stack storage systems.',
-  'Offered to present at the next conference on social engineering techniques targeting Meths.',
-  'Mentioned that CTAC has been deploying new surveillance tech. Needs investigation.',
-  'Provided intel on Yakuza-linked cyberattacks against Protectorate supply chains.',
-  'Developing a new intrusion detection system specifically for needlecast relay stations.',
-  'Shared research on side-channel attacks against cortical stack backup facilities.',
-  'Met for coffee. Discussed the implications of the new UN Protectorate cybersecurity directive.',
-  'Has concerns about the security of cross-world DHF transmissions. Valid threat model.',
-  'Reviewed their penetration test report on Psychasec\'s customer portal. Several critical findings.',
-  'Working on forensic analysis tools for corrupted cortical stack data recovery.',
-  'Discussed the growing threat of deepfake sleeves and identity verification challenges.',
-  'Provided a demo of their new stack-based two-factor authentication prototype.',
-  'Shared threat intelligence about a new ransomware variant targeting resleeving clinics.',
-  'Talked about implementing zero-trust architecture for Meth compound security systems.',
-  'Recommended attending their workshop on reverse-engineering Envoy combat intuition software.',
-  'Discussed supply chain attacks targeting cortical stack manufacturing facilities.',
-  'Has been tracking a threat actor group linked to illegal virtual torture environments.',
-  'Shared findings from their audit of the Bay City judicial system\'s stack evidence chain.',
-  'Working on a proposal for standardized encryption of DHF transmissions across settled worlds.',
-  'Mentioned the need for better incident response procedures for stack tampering cases.',
-  'Provided analysis of the Rawling virus and its potential weaponization against stack backups.',
-  'Discussed Red Hat team exercises simulating Quellist-style infrastructure attacks.',
-  'Interested in collaborating on a paper about privacy implications of cortical stack surveillance.',
-  'Flagged a phishing campaign targeting Psychasec employees using fake resleeving appointment links.',
-  'Shared an exploit chain affecting Khumalo military-grade neurachem implants.',
-  'Working on improving the security of AI personality constructs against data poisoning attacks.',
-  'Discussed the legal and ethical framework for offensive cyber operations in sleeve-jacking cases.',
+  'Discussed memory-core encryption gaps at the last meetup. Needs follow-up on quantum-resistant algorithms.',
+  'Shared insights on long-haul mindcast interception techniques. Concerned about relaycast security.',
+  'Recommended investigating the new zero-day affecting Synaptech reshelling terminals.',
+  'Met at the hotel lobby. Talked about recent memory-core theft incidents in Glass City.',
+  'Provided useful contacts in the Charter intelligence network for our threat assessment.',
+  'Mentioned a new exploit targeting virtual interrogation suites. Could affect our construct defenses.',
+  'Has been working on improved biometric authentication for bioshell verification systems.',
+  'Shared a whitepaper on post-quantum cryptography for memory-core data protection.',
+  'Briefed on the latest malware targeting AI hospitality systems. Quill should be informed.',
+  'Discussed the ethics of permanent lockout as a security countermeasure. Strong opinions on both sides.',
+  'Flagged suspicious network activity around Halo Spire. May be tied to illegal shell trafficking.',
+  'Working on a vulnerability assessment of Glass City evidence-vault storage systems.',
+  'Offered to present at the next conference on social engineering techniques targeting highborn enclaves.',
+  'Mentioned that Citadel has been deploying new surveillance tech. Needs investigation.',
+  'Provided intel on syndicate-linked cyberattacks against Charter supply chains.',
+  'Developing a new intrusion detection system specifically for relaycast stations.',
+  'Shared research on side-channel attacks against memory-core backup facilities.',
+  'Met for coffee. Discussed the implications of the new Union Charter cybersecurity directive.',
+  'Has concerns about the security of cross-orbit mindcast transmissions. Valid threat model.',
+  'Reviewed their penetration test report on Synaptech\'s customer portal. Several critical findings.',
+  'Working on forensic analysis tools for corrupted memory-core data recovery.',
+  'Discussed the growing threat of deepfake bioshells and identity verification challenges.',
+  'Provided a demo of their new memory-core two-factor authentication prototype.',
+  'Shared threat intelligence about a new ransomware variant targeting reshell clinics.',
+  'Talked about implementing zero-trust architecture for highborn compound security systems.',
+  'Recommended attending their workshop on reverse-engineering Wayfinder combat prediction software.',
+  'Discussed supply chain attacks targeting memory-core manufacturing facilities.',
+  'Has been tracking a threat actor group linked to illegal virtual detention environments.',
+  'Shared findings from their audit of the Glass City judicial system\'s evidence chain.',
+  'Working on a proposal for standardized encryption of mindcast transmissions across the belt.',
+  'Mentioned the need for better incident response procedures for memory-core tampering cases.',
+  'Provided analysis of the Grayline worm and its potential weaponization against backup arrays.',
+  'Discussed red-team exercises simulating Drift-style infrastructure attacks.',
+  'Interested in collaborating on a paper about privacy implications of memory-core surveillance.',
+  'Flagged a phishing campaign targeting Synaptech staff using fake reshell appointment links.',
+  'Shared an exploit chain affecting Khumalo military-grade neurochem implants.',
+  'Working on improving the security of AI personality constructs against data-poisoning attacks.',
+  'Discussed the legal and ethical framework for offensive cyber operations in shell-jacking cases.',
   'Provided data on the increasing frequency of virtual construct breakouts in detention facilities.',
-  'Developing countermeasures against needle-cast man-in-the-middle attacks.',
-  'Reviewed the security architecture for the new Harlan\'s World orbital defense network.',
+  'Developing countermeasures against relaycast man-in-the-middle attacks.',
+  'Reviewed the security architecture for Halcyon Reach\'s orbital defense network.',
   'Met at a conference mixer. Exchanged views on the future of digital consciousness security.',
-  'Shared concerns about backdoors in commercial cortical stack firmware.',
-  'Interested in contributing to our open-source stack integrity verification tool.',
-  'Discussed the potential for quantum computing to break current stack encryption standards.',
-  'Has a new technique for detecting cloned cortical stacks using behavioral biometrics.',
+  'Shared concerns about backdoors in commercial memory-core firmware.',
+  'Interested in contributing to our open-source core-integrity verification tool.',
+  'Discussed the potential for quantum computing to break current memory-core encryption standards.',
+  'Has a new technique for detecting cloned memory-cores using behavioral biometrics.',
 ];
 
 // ---------------------------------------------------------------------------
@@ -389,7 +389,7 @@ function randomDate(startYear: number, endYear: number): string {
 // ---------------------------------------------------------------------------
 
 /**
- * Seed the database with Altered Carbon demo data.
+ * Seed the database with original cyberpunk demo data.
  * Can be called programmatically (e.g. from demo bootstrap) or via the
  * standalone script wrapper below.
  */
@@ -550,7 +550,7 @@ export function seedDatabase(db: Database.Database, userId: number): void {
   seed();
 
   console.log(`\nSeed completed successfully!`);
-  console.log(`  ${contacts.length} contacts (Altered Carbon universe)`);
+  console.log(`  ${contacts.length} original cyberpunk demo contacts`);
   console.log(`  ${events.length} cybersecurity events`);
   console.log(`  ${tags.length} tags`);
   console.log(`  ${attributes.length} attributes`);

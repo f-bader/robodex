@@ -9,7 +9,7 @@ import logger from '../utils/logger';
  * Called on server startup when DEMO_MODE=true. This function:
  * 1. Creates a demo user if none exists
  * 2. Configures LLM settings so AI features appear ready to use
- * 3. Seeds the database with Altered Carbon demo data
+ * 3. Seeds the database with original cyberpunk demo data
  * 4. Pre-generates insight summaries and a few contact summaries
  *
  * Safe to call multiple times -- skips steps that are already done.
@@ -111,7 +111,7 @@ async function pregenerateSummaries(userId: number): Promise<void> {
     const name = [contact.firstname, contact.lastname].filter(Boolean).join(' ');
     const facts = [
       `${name} is a well-connected figure in the cybersecurity community with deep technical expertise.`,
-      `Has been actively engaged in discussions about cortical stack security and emerging threats.`,
+      `Has been actively engaged in discussions about memory-core security and emerging threats.`,
       `Maintaining regular contact could provide valuable intelligence on evolving security landscapes.`,
     ];
 
@@ -144,11 +144,11 @@ async function pregenerateInsights(userId: number): Promise<void> {
   const insights: { period: string; summary: string }[] = [
     {
       period: '30d',
-      summary: 'It has been a busy month for your network! You have added several new contacts from the Altered Carbon universe and documented your interactions through detailed notes. The cybersecurity events coming up should give you plenty of opportunities to strengthen these connections.',
+      summary: 'It has been a busy month for your network. You have added several cyberpunk-flavored demo contacts and documented your interactions through detailed notes. The upcoming security events should give you plenty of opportunities to strengthen those connections.',
     },
     {
       period: '3m',
-      summary: 'Over the last 3 months, your CRM has really filled out. With over 50 contacts spanning organizations from CTAC to Psychasec, your network covers a wide range of the security landscape. Your note-taking game is strong -- keep it up to maintain those relationship details.',
+      summary: 'Over the last 3 months, your CRM has really filled out. With over 50 contacts spanning organizations from Citadel to Synaptech, your network covers a wide range of the security landscape. Your note-taking game is strong -- keep it up to maintain those relationship details.',
     },
     {
       period: '6m',

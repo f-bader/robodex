@@ -85,7 +85,7 @@ export default function EventNameAutocomplete({
         onFocus={() => setShowSuggestions(true)}
         onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
         required
-        placeholder="e.g., Black Hat USA 2026"
+        placeholder="e.g., Black Ice Summit 2026"
         helperText={query.length > 0 && query.length < 3 ? 'Type at least 3 characters to search WhereMyMVPs.' : undefined}
       />
 
