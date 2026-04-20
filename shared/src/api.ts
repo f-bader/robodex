@@ -3,6 +3,9 @@ import type {
   ContactWithRelations,
   EventWithContacts,
   Contact,
+  NetworkEdge,
+  NetworkNode,
+  NetworkNodeType,
 } from './types';
 
 // Authentication
@@ -373,6 +376,21 @@ export interface SuggestContactsResponse {
   suggestions: SuggestedContact[];
   llm_provider: string;
   llm_model: string;
+}
+
+// Network Graph
+export interface GetNetworkGraphParams {
+  q?: string;
+  limit?: number;
+  types?: NetworkNodeType[];
+}
+
+export interface NetworkGraphResponse {
+  nodes: NetworkNode[];
+  edges: NetworkEdge[];
+  query: string;
+  total_contacts: number;
+  included_types: NetworkNodeType[];
 }
 
 // Import

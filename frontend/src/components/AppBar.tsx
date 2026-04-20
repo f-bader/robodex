@@ -6,6 +6,7 @@ import { useState } from 'react';
 const desktopNavItems = [
   { path: '/', label: 'Home' },
   { path: '/contacts', label: 'Contacts' },
+  { path: '/network', label: 'Network' },
   { path: '/events', label: 'Events' },
   { path: '/insights', label: 'Insights' },
   { path: '/settings', label: 'Settings' },

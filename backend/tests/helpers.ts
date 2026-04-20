@@ -24,6 +24,7 @@ import {
   photoRoutes,
   eventRoutes,
   dashboardRoutes,
+  networkRoutes,
   recycleBinRoutes,
   insightRoutes,
 } from '../src/routes/feature.routes';
@@ -106,6 +107,7 @@ export function createTestApp(options: TestAppOptions = {}): TestContext {
   app.use('/api/attributes', attributeRoutes);
   app.use('/api/events', eventRoutes);
   app.use('/api/dashboard', dashboardRoutes);
+  app.use('/api/network', networkRoutes);
   app.use('/api/recycle-bin', recycleBinRoutes);
   app.use('/api/insights', insightRoutes);
   app.use('/api/settings', settingsRoutes);

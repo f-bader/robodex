@@ -10,6 +10,8 @@ import type {
   Backup,
   InsightSummary,
   InsightPeriod,
+  GetNetworkGraphParams,
+  NetworkGraphResponse,
 } from '@robodex/shared';
 
 // Dashboard API
@@ -119,6 +121,20 @@ export const insightsApi = {
   regenerateSummary: async (period: InsightPeriod): Promise<InsightSummary> => {
     const { data } = await apiClient.post(`/insights/summaries/${period}`);
     return data.summary;
+  },
+};
+
+// Network graph API
+export const networkApi = {
+  getGraph: async (params: GetNetworkGraphParams = {}): Promise<NetworkGraphResponse> => {
+    const { data } = await apiClient.get('/network', {
+      params: {
+        q: params.q,
+        limit: params.limit,
+        types: params.types?.join(','),
+      },
+    });
+    return data;
   },
 };
 

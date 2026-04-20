@@ -15,7 +15,7 @@ import { CronService } from './services/cron.service';
 import { bootstrapDemo } from './scripts/demo-bootstrap';
 import authRoutes from './routes/auth.routes';
 import contactRoutes from './routes/contact.routes';
-import { tagRoutes, attributeRoutes, noteRoutes, contactRelationRoutes, photoRoutes, eventRoutes, dashboardRoutes, recycleBinRoutes, insightRoutes } from './routes/feature.routes';
+import { tagRoutes, attributeRoutes, noteRoutes, contactRelationRoutes, photoRoutes, eventRoutes, dashboardRoutes, networkRoutes, recycleBinRoutes, insightRoutes } from './routes/feature.routes';
 import { backupRoutes, settingsRoutes } from './routes/admin.routes';
 
 const app = express();
@@ -83,6 +83,7 @@ app.use('/api/tags', tagRoutes);
 app.use('/api/attributes', attributeRoutes);
 app.use('/api/events', eventRoutes);
 app.use('/api/dashboard', dashboardRoutes);
+app.use('/api/network', networkRoutes);
 app.use('/api/recycle-bin', recycleBinRoutes);
 app.use('/api/insights', insightRoutes);
 app.use('/api/settings', settingsRoutes);

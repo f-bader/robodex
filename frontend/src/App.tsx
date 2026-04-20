@@ -14,6 +14,7 @@ import EventsPage from '@/pages/EventsPage';
 import EventDetailPage from '@/pages/EventDetailPage';
 import InsightsPage from '@/pages/InsightsPage';
 import ImportContactsPage from '@/pages/ImportContactsPage';
+import NetworkPage from '@/pages/NetworkPage';
 import DemoBanner from '@/components/DemoBanner';
 
 const AUTH_BYPASS = import.meta.env.VITE_AUTH_BYPASS === 'true';
@@ -139,6 +140,14 @@ function App() {
               element={
                 <ProtectedRoute>
                   <SettingsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/network"
+              element={
+                <ProtectedRoute>
+                  <NetworkPage />
                 </ProtectedRoute>
               }
             />
