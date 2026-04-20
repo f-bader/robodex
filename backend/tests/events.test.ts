@@ -32,8 +32,8 @@ const conferenceResponse = {
   '@odata.count': 2,
   value: [
     {
-      id: 'conf-blackhat-usa-2026',
-      name: 'Black Hat USA 2026',
+      id: 'conf-black-ice-summit-2026',
+      name: 'Black Ice Summit 2026',
       location: 'Las Vegas',
       country: 'USA',
       startDate: '2026-08-01',
@@ -41,8 +41,8 @@ const conferenceResponse = {
       description: 'Security conference',
     },
     {
-      id: 'conf-shmoocon-2026',
-      name: 'ShmooCon 2026',
+      id: 'conf-shellcon-east-2026',
+      name: 'ShellCon East 2026',
       location: 'Washington',
       country: 'USA',
       startDate: '2026-01-16',
@@ -150,12 +150,12 @@ describe('Events API', () => {
     it('returns 409 for duplicate names with same start date after normalization', async () => {
       await request(ctx.app)
         .post('/api/events')
-        .send({ name: 'Troopers 2026', event_date: '2026-06-22' })
+        .send({ name: 'Sentinel Summit 2026', event_date: '2026-06-22' })
         .expect(201);
 
       const res = await request(ctx.app)
         .post('/api/events')
-        .send({ name: 'T R O O P E R S - 2026', event_date: '2026-06-22' });
+        .send({ name: 'S E N T I N E L   S U M M I T - 2026', event_date: '2026-06-22' });
 
       expect(res.status).toBe(409);
       expect(res.body.error).toContain('same name and start date');
@@ -256,7 +256,7 @@ describe('Events API', () => {
     it('returns 409 when update would create a normalized duplicate on same start date', async () => {
       const first = await request(ctx.app)
         .post('/api/events')
-        .send({ name: 'BlueHat IL', event_date: '2026-06-23' })
+        .send({ name: 'SignalRidge IL', event_date: '2026-06-23' })
         .expect(201);
 
       const second = await request(ctx.app)
@@ -266,7 +266,7 @@ describe('Events API', () => {
 
       const res = await request(ctx.app)
         .put(`/api/events/${second.body.event.id}`)
-        .send({ name: 'Blue Hat - IL' });
+        .send({ name: 'Signal Ridge - IL' });
 
       expect(first.body.event.id).not.toBe(second.body.event.id);
       expect(res.status).toBe(409);
@@ -417,7 +417,7 @@ describe('Events API', () => {
       const res = await request(ctx.app).get('/api/events/external/search').query({ q: 'black' });
       expect(res.status).toBe(200);
       expect(res.body.conferences).toHaveLength(2);
-      expect(res.body.conferences[0].name).toBe('Black Hat USA 2026');
+      expect(res.body.conferences[0].name).toBe('Black Ice Summit 2026');
 
       const db = getDatabase();
       const row = db.prepare('SELECT wmm_token_encrypted, wmm_token_token_id FROM settings WHERE user_id = 1').get() as { wmm_token_encrypted: string; wmm_token_token_id: string };
@@ -428,7 +428,7 @@ describe('Events API', () => {
     it('imports conferences and skips exact duplicates by name and start date', async () => {
       await request(ctx.app)
         .post('/api/events')
-        .send({ name: 'Black Hat USA 2026', event_date: '2026-08-01' })
+        .send({ name: 'Black Ice Summit 2026', event_date: '2026-08-01' })
         .expect(201);
 
       const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
@@ -456,7 +456,7 @@ describe('Events API', () => {
       expect(res.body.skipped).toBe(1);
 
       const eventsRes = await request(ctx.app).get('/api/events');
-      const imported = eventsRes.body.find((event: { name: string }) => event.name === 'ShmooCon 2026');
+      const imported = eventsRes.body.find((event: { name: string }) => event.name === 'ShellCon East 2026');
       expect(imported).toBeDefined();
       expect(imported.city).toBe('Washington');
       expect(imported.country).toBe('USA');
@@ -465,7 +465,7 @@ describe('Events API', () => {
     it('previews only importable conferences and reports skipped duplicates', async () => {
       await request(ctx.app)
         .post('/api/events')
-        .send({ name: 'BSides Leeds 2026', event_date: '2026-06-13' })
+        .send({ name: 'Sideband Leeds 2026', event_date: '2026-06-13' })
         .expect(201);
 
       const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
@@ -481,8 +481,8 @@ describe('Events API', () => {
             '@odata.count': 2,
             value: [
               {
-                id: 'conf-bsides-leeds-2026',
-                name: 'BSides Leeds 2026',
+                id: 'conf-sideband-leeds-2026',
+                name: 'Sideband Leeds 2026',
                 location: 'Leeds',
                 country: 'UK',
                 startDate: '2026-06-13',
@@ -490,8 +490,8 @@ describe('Events API', () => {
                 description: 'Regional security conference',
               },
               {
-                id: 'conf-bsides-vancouver-2026',
-                name: 'BSides Vancouver 2026',
+                id: 'conf-sideband-vancouver-2026',
+                name: 'Sideband Vancouver 2026',
                 location: 'Vancouver',
                 country: 'Canada',
                 startDate: '2026-05-31',
@@ -514,7 +514,7 @@ describe('Events API', () => {
       expect(res.body.total).toBe(2);
       expect(res.body.skipped).toBe(1);
       expect(res.body.importable).toHaveLength(1);
-      expect(res.body.importable[0].name).toBe('BSides Vancouver 2026');
+      expect(res.body.importable[0].name).toBe('Sideband Vancouver 2026');
     });
 
     it('imports only the selected conference IDs', async () => {
@@ -532,8 +532,8 @@ describe('Events API', () => {
             value: [
               ...conferenceResponse.value,
               {
-                id: 'conf-secureworld-houston-2026',
-                name: 'SecureWorld Houston 2026',
+                id: 'conf-securesphere-houston-2026',
+                name: 'SecureSphere Houston 2026',
                 location: 'Houston',
                 country: 'USA',
                 startDate: '2026-04-30',
@@ -553,24 +553,24 @@ describe('Events API', () => {
 
       const res = await request(ctx.app)
         .post('/api/events/import-wheremymvps')
-        .send({ conferenceIds: ['conf-secureworld-houston-2026'] });
+        .send({ conferenceIds: ['conf-securesphere-houston-2026'] });
 
       expect(res.status).toBe(201);
       expect(res.body.total).toBe(1);
       expect(res.body.imported).toBe(1);
       expect(res.body.skipped).toBe(0);
       expect(res.body.events).toHaveLength(1);
-      expect(res.body.events[0].name).toBe('SecureWorld Houston 2026');
+      expect(res.body.events[0].name).toBe('SecureSphere Houston 2026');
 
       const eventsRes = await request(ctx.app).get('/api/events');
-      expect(eventsRes.body.some((event: { name: string }) => event.name === 'SecureWorld Houston 2026')).toBe(true);
-      expect(res.body.events.some((event: { name: string }) => event.name === 'ShmooCon 2026')).toBe(false);
+      expect(eventsRes.body.some((event: { name: string }) => event.name === 'SecureSphere Houston 2026')).toBe(true);
+      expect(res.body.events.some((event: { name: string }) => event.name === 'ShellCon East 2026')).toBe(false);
     });
 
     it('skips duplicates case-insensitively and ignores whitespace and special chars', async () => {
       await request(ctx.app)
         .post('/api/events')
-        .send({ name: 'W I L D   W E S T  H A C K I N  F E S T  2026', event_date: '2026-10-07' })
+        .send({ name: 'F R O N T I E R   H A C K C A M P  2026', event_date: '2026-10-07' })
         .expect(201);
 
       const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
@@ -586,8 +586,8 @@ describe('Events API', () => {
             '@odata.count': 1,
             value: [
               {
-                id: 'conf-wild-west-2026',
-                name: 'Wild West Hackin Fest 2026',
+                id: 'conf-frontier-hackcamp-2026',
+                name: 'Frontier Hackcamp 2026',
                 location: 'Deadwood',
                 country: 'USA',
                 startDate: '2026-10-07',
@@ -615,7 +615,7 @@ describe('Events API', () => {
         event.event_date === '2026-10-07'
       ));
       expect(sameDateEvents).toHaveLength(1);
-      expect(eventsRes.body.some((event: { name: string }) => event.name === 'Wild West Hackin Fest 2026')).toBe(false);
+      expect(eventsRes.body.some((event: { name: string }) => event.name === 'Frontier Hackcamp 2026')).toBe(false);
     });
   });
 });

@@ -1174,13 +1174,13 @@ Search conferences from the wheremymvps.at API for event creation autofill. Requ
 {
   "conferences": [
     {
-      "id": "conf-blackhat-usa-2026",
-      "name": "Black Hat USA 2026",
+      "id": "conf-black-ice-summit-2026",
+      "name": "Black Ice Summit 2026",
       "location": "Las Vegas",
       "country": "USA",
       "startDate": "2026-08-01",
       "endDate": "2026-08-06",
-      "description": "The most technical and relevant information security event series in the world."
+      "description": "Premium security event focused on advanced training tracks and research-heavy briefings."
     }
   ]
 }
@@ -1199,13 +1199,13 @@ Preview which conferences from the wheremymvps.at API are eligible for import. O
 {
   "importable": [
     {
-      "id": "conf-blackhat-asia-2026",
-      "name": "Black Hat Asia 2026",
+      "id": "conf-black-ice-asia-2026",
+      "name": "Black Ice Asia 2026",
       "location": "Singapore",
       "country": "Singapore",
       "startDate": "2026-04-21",
       "endDate": "2026-04-24",
-      "description": "Black Hat Asia returns to Marina Bay Sands in Singapore."
+      "description": "Black Ice Asia returns with four days of advanced security talks and training."
     }
   ],
   "skipped": 8,
@@ -1223,7 +1223,7 @@ Import selected conferences from the wheremymvps.at API into local events. Exist
 **Request:**
 ```json
 {
-  "conferenceIds": ["conf-blackhat-asia-2026", "conf-secureworld-houston-2026"]
+  "conferenceIds": ["conf-black-ice-asia-2026", "conf-securesphere-houston-2026"]
 }
 ```
 
@@ -1239,10 +1239,10 @@ Import selected conferences from the wheremymvps.at API into local events. Exist
     {
       "id": 101,
       "user_id": 1,
-      "name": "Black Hat Asia 2026",
+      "name": "Black Ice Asia 2026",
       "event_date": "2026-04-21",
       "end_date": "2026-04-24",
-      "description": "Black Hat Asia returns to Marina Bay Sands in Singapore.",
+      "description": "Black Ice Asia returns with four days of advanced security talks and training.",
       "city": "Singapore",
       "country": "Singapore",
       "contacts": []

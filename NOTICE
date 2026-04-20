@@ -1,0 +1,13 @@
+Robodex
+Copyright (C) 2026 Fabian Bader
+
+This project is distributed under the GNU General Public License, version 3.
+See the `LICENSE` file for the full license text.
+
+This repository also includes references to and dependencies on third-party
+software, names, logos, trademarks, and other materials that remain subject
+to their own licenses and rights. The GPL license for this repository does
+not grant trademark rights in third-party names or logos.
+
+See `THIRD_PARTY_NOTICES.md` for additional attribution, dependency, and
+compliance notes.

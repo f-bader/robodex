@@ -162,21 +162,21 @@ export class DemoLLMService {
 
   /**
    * Generate fake contact suggestions for an event.
-   * Returns a small list of Altered Carbon characters as suggested speakers.
+   * Returns a small list of seeded demo contacts as suggested speakers.
    */
   private static fakeContactSuggestions(userPrompt: string): LLMResponse {
     const eventMatch = userPrompt.match(/Event:\s*(.+)/);
     const eventName = eventMatch ? eventMatch[1].trim() : '';
 
-    // Return a few plausible suggestions from the seeded Altered Carbon characters
+    // Return a few plausible suggestions from the seeded demo contacts.
     const suggestions = [
       { name: 'Elena Soseki', role: 'speaker' },
       { name: 'Priya Singh', role: 'speaker' },
       { name: 'Rashid Johal', role: 'speaker' },
     ];
 
-    // For well-known security conferences, include more
-    const isWellKnown = /def\s*con|black\s*hat|rsa|ccc|shmoocon/i.test(eventName);
+    // For big flagship-style conferences, include more
+    const isWellKnown = /null\s*sector|black\s*ice|cipherstate|signal\s*chaos|shellcon/i.test(eventName);
     if (isWellKnown) {
       suggestions.push(
         { name: 'Keiko Hasegawa', role: 'speaker' },

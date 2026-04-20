@@ -144,11 +144,15 @@ import type { Contact } from '@robodex/shared';
 4. Always import shared types from `@robodex/shared`, never duplicate
 5. No emojis in code or commits unless explicitly requested
 6. Update `API_DOCUMENTATION.md` when adding/modifying endpoints
-7. Use Conventional Commits for branch history and PRs merged to `main` because Docker releases are versioned automatically from conventional commit history (`feat:` -> minor, `fix:` and similar -> patch, `BREAKING CHANGE` / `!` -> major)
+7. Update `LICENSE`, `NOTICE`, and `THIRD_PARTY_NOTICES.md` when release licensing, bundled asset provenance, or third-party attribution requirements change
+8. Use Conventional Commits for branch history and PRs merged to `main` because Docker releases are versioned automatically from conventional commit history (`feat:` -> minor, `fix:` and similar -> patch, `BREAKING CHANGE` / `!` -> major)
 
 ## Key Files
 
 - `API_DOCUMENTATION.md` - Complete API spec
+- `LICENSE` - Repository license text
+- `NOTICE` - Project-level licensing and trademark notice
+- `THIRD_PARTY_NOTICES.md` - Third-party attribution, license, and provenance notes
 - `shared/src/types.ts` - Domain model interfaces
 - `shared/src/api.ts` - API request/response contracts
 - `backend/src/migrations/migrate.ts` - Database migrations
