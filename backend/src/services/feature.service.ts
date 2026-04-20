@@ -2,6 +2,7 @@ import { getDatabase } from '../models/database';
 import config from '../config';
 import { LLMService } from './llm.service';
 import type { LLMConfig } from './llm.service';
+import type { NetworkEdge, NetworkGraphResponse, NetworkNode, NetworkNodeType } from '@robodex/shared';
 import logger from '../utils/logger';
 import { decryptOptionalSecret } from '../utils/secret-crypto';
 
@@ -11,6 +12,28 @@ function normalizeEventName(name: string): string {
     .toLowerCase()
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]+/g, '');
+}
+
+function getNetworkNodeId(type: NetworkNodeType, value: number | string): string {
+  return `${type}:${String(value)}`;
+}
+
+function getFullName(firstname: string, lastname?: string | null): string {
+  return `${firstname} ${lastname || ''}`.trim();
+}
+
+function getCompanyKey(company: string): string {
+  return company.trim().toLowerCase();
+}
+
+function makePlaceholders(count: number): string {
+  return Array(count).fill('?').join(', ');
+}
+
+interface NetworkGraphOptions {
+  query?: string;
+  limit?: number;
+  types?: NetworkNodeType[];
 }
 
 export class DuplicateEventError extends Error {
@@ -487,6 +510,241 @@ Rules:
       llm_model: llmConfig.model,
       generated_at: new Date().toISOString(),
     };
+  }
+}
+
+export class NetworkService {
+  static readonly DEFAULT_LIMIT = 80;
+  static readonly MAX_LIMIT = 200;
+  static readonly ALLOWED_TYPES: NetworkNodeType[] = ['contact', 'tag', 'event', 'company'];
+
+  static getGraph(userId: number, options: NetworkGraphOptions = {}): NetworkGraphResponse {
+    const db = getDatabase();
+    const query = options.query?.trim() || '';
+    const includedTypes = this.normalizeTypes(options.types);
+    const limit = this.normalizeLimit(options.limit);
+    const searchTerm = `%${query.toLowerCase()}%`;
+
+    const contacts = db.prepare(
+      `SELECT c.id,
+              c.firstname,
+              c.lastname,
+              c.company,
+              c.email,
+              c.photo_path,
+              c.updated_at
+       FROM contacts c
+       WHERE c.user_id = ?
+         AND c.deleted_at IS NULL
+         AND (
+           ? = ''
+           OR lower(c.firstname) LIKE ?
+           OR lower(COALESCE(c.lastname, '')) LIKE ?
+           OR lower(trim(c.firstname || ' ' || COALESCE(c.lastname, ''))) LIKE ?
+           OR lower(COALESCE(c.company, '')) LIKE ?
+           OR lower(COALESCE(c.email, '')) LIKE ?
+           OR EXISTS (
+             SELECT 1
+             FROM contact_tags ct
+             JOIN tags t ON t.id = ct.tag_id
+             WHERE ct.contact_id = c.id
+               AND t.user_id = ?
+               AND lower(t.name) LIKE ?
+           )
+           OR EXISTS (
+             SELECT 1
+             FROM contact_events ce
+             JOIN events e ON e.id = ce.event_id
+             WHERE ce.contact_id = c.id
+               AND e.user_id = ?
+               AND lower(e.name) LIKE ?
+           )
+         )
+       ORDER BY c.updated_at DESC, c.id DESC
+       LIMIT ?`
+    ).all(
+      userId,
+      query,
+      searchTerm,
+      searchTerm,
+      searchTerm,
+      searchTerm,
+      searchTerm,
+      userId,
+      searchTerm,
+      userId,
+      searchTerm,
+      limit,
+    ) as Array<{
+      id: number;
+      firstname: string;
+      lastname?: string | null;
+      company?: string | null;
+      email?: string | null;
+      photo_path?: string | null;
+      updated_at: string;
+    }>;
+
+    if (contacts.length === 0) {
+      return {
+        nodes: [],
+        edges: [],
+        query,
+        total_contacts: 0,
+        included_types: includedTypes,
+      };
+    }
+
+    const contactIds = contacts.map((contact) => contact.id);
+    const placeholders = makePlaceholders(contactIds.length);
+    const nodes = new Map<string, NetworkNode>();
+    const edges = new Map<string, NetworkEdge>();
+
+    for (const contact of contacts) {
+      const contactNodeId = getNetworkNodeId('contact', contact.id);
+      nodes.set(contactNodeId, {
+        id: contactNodeId,
+        type: 'contact',
+        label: getFullName(contact.firstname, contact.lastname),
+        secondary_label: contact.company || contact.email || undefined,
+        photo_path: contact.photo_path || undefined,
+        contact_id: contact.id,
+      });
+    }
+
+    if (includedTypes.includes('tag')) {
+      const tagRows = db.prepare(
+        `SELECT ct.contact_id,
+                t.id AS tag_id,
+                t.name,
+                t.color
+         FROM contact_tags ct
+         JOIN tags t ON t.id = ct.tag_id
+         WHERE t.user_id = ?
+           AND ct.contact_id IN (${placeholders})
+         ORDER BY t.name ASC`
+      ).all(userId, ...contactIds) as Array<{
+        contact_id: number;
+        tag_id: number;
+        name: string;
+        color?: string | null;
+      }>;
+
+      for (const row of tagRows) {
+        const contactNodeId = getNetworkNodeId('contact', row.contact_id);
+        const tagNodeId = getNetworkNodeId('tag', row.tag_id);
+        nodes.set(tagNodeId, {
+          id: tagNodeId,
+          type: 'tag',
+          label: row.name,
+          color: row.color || undefined,
+          tag_id: row.tag_id,
+        });
+        edges.set(`${contactNodeId}:${tagNodeId}`, {
+          id: `${contactNodeId}:${tagNodeId}`,
+          source: contactNodeId,
+          target: tagNodeId,
+          type: 'contact_tag',
+        });
+      }
+    }
+
+    if (includedTypes.includes('event')) {
+      const eventRows = db.prepare(
+        `SELECT ce.contact_id,
+                e.id AS event_id,
+                e.name,
+                e.event_date,
+                ce.role
+         FROM contact_events ce
+         JOIN events e ON e.id = ce.event_id
+         WHERE e.user_id = ?
+           AND ce.contact_id IN (${placeholders})
+         ORDER BY e.event_date DESC NULLS LAST, e.name ASC`
+      ).all(userId, ...contactIds) as Array<{
+        contact_id: number;
+        event_id: number;
+        name: string;
+        event_date?: string | null;
+        role?: string | null;
+      }>;
+
+      for (const row of eventRows) {
+        const contactNodeId = getNetworkNodeId('contact', row.contact_id);
+        const eventNodeId = getNetworkNodeId('event', row.event_id);
+        nodes.set(eventNodeId, {
+          id: eventNodeId,
+          type: 'event',
+          label: row.name,
+          secondary_label: row.event_date || undefined,
+          event_id: row.event_id,
+        });
+        edges.set(`${contactNodeId}:${eventNodeId}`, {
+          id: `${contactNodeId}:${eventNodeId}`,
+          source: contactNodeId,
+          target: eventNodeId,
+          type: 'contact_event',
+          label: row.role || undefined,
+        });
+      }
+    }
+
+    if (includedTypes.includes('company')) {
+      for (const contact of contacts) {
+        const company = contact.company?.trim();
+        if (!company) {
+          continue;
+        }
+
+        const contactNodeId = getNetworkNodeId('contact', contact.id);
+        const companyNodeId = getNetworkNodeId('company', getCompanyKey(company));
+        nodes.set(companyNodeId, {
+          id: companyNodeId,
+          type: 'company',
+          label: company,
+          company_name: company,
+        });
+        edges.set(`${contactNodeId}:${companyNodeId}`, {
+          id: `${contactNodeId}:${companyNodeId}`,
+          source: contactNodeId,
+          target: companyNodeId,
+          type: 'contact_company',
+        });
+      }
+    }
+
+    return {
+      nodes: Array.from(nodes.values()),
+      edges: Array.from(edges.values()),
+      query,
+      total_contacts: contacts.length,
+      included_types: includedTypes,
+    };
+  }
+
+  static isValidType(value: string): value is NetworkNodeType {
+    return this.ALLOWED_TYPES.includes(value as NetworkNodeType);
+  }
+
+  private static normalizeTypes(types?: NetworkNodeType[]): NetworkNodeType[] {
+    const values = types && types.length > 0 ? types : this.ALLOWED_TYPES;
+    const included = new Set<NetworkNodeType>(['contact']);
+
+    for (const value of values) {
+      if (this.isValidType(value)) {
+        included.add(value);
+      }
+    }
+
+    return this.ALLOWED_TYPES.filter((type) => included.has(type));
+  }
+
+  private static normalizeLimit(limit?: number): number {
+    if (!limit || Number.isNaN(limit)) {
+      return this.DEFAULT_LIMIT;
+    }
+
+    return Math.min(Math.max(Math.trunc(limit), 1), this.MAX_LIMIT);
   }
 }
 

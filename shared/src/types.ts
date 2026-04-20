@@ -166,6 +166,32 @@ export const EVENT_ROLE_PRESETS = [
   'volunteer',
 ] as const;
 
+// Network Graph Types
+export type NetworkNodeType = 'contact' | 'tag' | 'event' | 'company';
+
+export type NetworkEdgeType = 'contact_tag' | 'contact_event' | 'contact_company';
+
+export interface NetworkNode {
+  id: string;
+  type: NetworkNodeType;
+  label: string;
+  secondary_label?: string;
+  color?: string;
+  photo_path?: string;
+  contact_id?: number;
+  tag_id?: number;
+  event_id?: number;
+  company_name?: string;
+}
+
+export interface NetworkEdge {
+  id: string;
+  source: string;
+  target: string;
+  type: NetworkEdgeType;
+  label?: string;
+}
+
 // Settings Types
 export interface Settings {
   user_id: number;

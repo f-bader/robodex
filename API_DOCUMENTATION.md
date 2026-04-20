@@ -1424,6 +1424,81 @@ Get dashboard data including reminders, birthdays, stats, and recent contacts.
 
 ---
 
+## Network Endpoint
+
+### GET /network
+Get a graph slice of contacts and their linked tags, events, and derived company nodes for the interactive network explorer.
+
+**Query Parameters:**
+- `q` (optional): search string matched against contact names, companies, emails, tag names, and event names
+- `limit` (optional): max number of matching contacts to include, default `80`, max `200`
+- `types` (optional): comma-separated node types to include. Supported values: `contact`, `tag`, `event`, `company`
+
+**Response:**
+```json
+{
+  "nodes": [
+    {
+      "id": "contact:12",
+      "type": "contact",
+      "label": "Grace Hopper",
+      "secondary_label": "Analytical Engines",
+      "contact_id": 12
+    },
+    {
+      "id": "tag:5",
+      "type": "tag",
+      "label": "VIP",
+      "color": "#123456",
+      "tag_id": 5
+    },
+    {
+      "id": "event:3",
+      "type": "event",
+      "label": "Build Stuff Conf",
+      "secondary_label": "2026-04-20",
+      "event_id": 3
+    },
+    {
+      "id": "company:analytical engines",
+      "type": "company",
+      "label": "Analytical Engines",
+      "company_name": "Analytical Engines"
+    }
+  ],
+  "edges": [
+    {
+      "id": "contact:12:tag:5",
+      "source": "contact:12",
+      "target": "tag:5",
+      "type": "contact_tag"
+    },
+    {
+      "id": "contact:12:event:3",
+      "source": "contact:12",
+      "target": "event:3",
+      "type": "contact_event",
+      "label": "speaker"
+    },
+    {
+      "id": "contact:12:company:analytical engines",
+      "source": "contact:12",
+      "target": "company:analytical engines",
+      "type": "contact_company"
+    }
+  ],
+  "query": "vip",
+  "total_contacts": 2,
+  "included_types": ["contact", "tag", "event", "company"]
+}
+```
+
+**Notes:**
+- Company nodes are derived from distinct non-empty `contact.company` values.
+- Contacts are always included as anchor nodes even when `types` filters out other relationships.
+
+---
+
 ## Recycle Bin Endpoints
 
 ### GET /recycle-bin

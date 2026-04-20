@@ -22,7 +22,7 @@ import {
   EditIcon, DeleteIcon, SaveIcon, PlusIcon,
   MailIcon, LinkIcon, NoteIcon, CakeIcon, ClockIcon,
   BuildingIcon, PersonIcon, EventIcon, PhotoIcon,
-  InsightsIcon, RefreshIcon, SparklesIcon,
+  InsightsIcon, RefreshIcon, SparklesIcon, NetworkIcon,
 } from '@/components/ui/icons';
 import type { CreateContactRequest, UpdateContactRequest, EventWithRole, ContactResponse } from '@robodex/shared';
 import { EVENT_ROLE_PRESETS } from '@robodex/shared';
@@ -77,6 +77,34 @@ export default function ContactDetailPage() {
   const [selectedEventId, setSelectedEventId] = useState<string>('');
   const [selectedEventRole, setSelectedEventRole] = useState('attendee');
   const [customEventRole, setCustomEventRole] = useState('');
+
+  const getContactNetworkHref = (): string | null => {
+    if (!contact?.id) {
+      return null;
+    }
+
+    const label = `${contact.firstname} ${contact.lastname || ''}`.trim();
+    const params = new URLSearchParams({
+      q: label,
+      focus: `contact:${contact.id}`,
+    });
+
+    return `/network?${params.toString()}`;
+  };
+
+  const getCompanyNetworkHref = (): string | null => {
+    const company = contact?.company?.trim();
+    if (!company) {
+      return null;
+    }
+
+    const params = new URLSearchParams({
+      q: company,
+      focus: `company:${company.toLowerCase()}`,
+    });
+
+    return `/network?${params.toString()}`;
+  };
 
   const { data: contact, isLoading } = useQuery({
     queryKey: ['contact', id],
@@ -457,19 +485,36 @@ export default function ContactDetailPage() {
                   </div>
                 ) : (
                   <>
-                    <h2 className="text-2xl font-medium text-on-surface">
-                      {contact?.firstname} {contact?.lastname}
-                    </h2>
+                    <div className="flex items-center justify-center sm:justify-start gap-2">
+                      <h2 className="text-2xl font-medium text-on-surface">
+                        {contact?.firstname} {contact?.lastname}
+                      </h2>
+                      {getContactNetworkHref() && (
+                        <button
+                          type="button"
+                          onClick={() => navigate(getContactNetworkHref() || '/network')}
+                          className="flex items-center justify-center w-8 h-8 rounded-full text-on-surface-variant hover:text-primary hover:bg-primary/8 transition-colors cursor-pointer"
+                          aria-label="Open in network"
+                          title="Open in network"
+                        >
+                          <NetworkIcon size={18} />
+                        </button>
+                      )}
+                    </div>
                     {contact?.title && (
                       <p className="text-on-surface-variant text-sm mt-0.5 justify-center sm:justify-start">
                         {contact.title}
                       </p>
                     )}
                     {contact?.company && (
-                      <p className="text-on-surface-variant flex items-center gap-1.5 justify-center sm:justify-start mt-1">
+                      <button
+                        type="button"
+                        onClick={() => navigate(getCompanyNetworkHref() || '/network')}
+                        className="text-on-surface-variant flex items-center gap-1.5 justify-center sm:justify-start mt-1 hover:text-primary transition-colors cursor-pointer"
+                      >
                         <BuildingIcon size={16} />
                         {contact.company}
-                      </p>
+                      </button>
                     )}
                     {contact?.email && (
                       <a

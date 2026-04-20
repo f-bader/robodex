@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { TagController, AttributeController, NoteController, EventController, DashboardController, RecycleBinController, SummaryController, InsightController } from '../controllers/feature.controllers';
+import { TagController, AttributeController, NoteController, EventController, DashboardController, RecycleBinController, SummaryController, InsightController, NetworkController } from '../controllers/feature.controllers';
 import { PhotoController } from '../controllers/photo.controller';
 import { authenticateRequest } from '../middleware/auth';
 import { aiLimiter, importLimiter, photoUploadLimiter } from '../middleware/rate-limit';
@@ -71,6 +71,11 @@ export const dashboardRoutes = Router();
 dashboardRoutes.use(authenticateRequest);
 dashboardRoutes.get('/', DashboardController.getDashboard);
 dashboardRoutes.post('/fun-facts', aiLimiter, DashboardController.getFunFacts);
+
+// Network routes
+export const networkRoutes = Router();
+networkRoutes.use(authenticateRequest);
+networkRoutes.get('/', NetworkController.getGraph);
 
 // Recycle bin routes
 export const recycleBinRoutes = Router();

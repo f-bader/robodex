@@ -6,6 +6,8 @@ A personal CRM (Contact Relationship Manager) for keeping track of your network.
 
 - Contact management with tags, attributes, notes, photos, and recycle bin restore
 - Event tracking with contact linking and bulk import
+- Interactive network explorer for contacts, tags, events, and companies with zoom, drag-and-drop, and expandable graph workspace
+- Deep links from contact details into the network graph, including company-based exploration
 - WhereMyMVPs.at conference search, preview, and import integration
 - Full-text search across contacts, tags, attributes, and notes
 - AI-powered summaries and contact suggestions via OpenAI, Anthropic, or Ollama

@@ -8,7 +8,7 @@ import Avatar from '@/components/ui/Avatar';
 import Chip from '@/components/ui/Chip';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Menu, MenuItem } from '@/components/ui/Menu';
-import { SearchIcon, PlusIcon, PeopleIcon, EventIcon, RefreshIcon, CakeIcon, ClockIcon, TagIcon, NoteIcon, InsightsIcon, SettingsIcon, LogOutIcon, MoreVertIcon } from '@/components/ui/icons';
+import { SearchIcon, PlusIcon, PeopleIcon, NetworkIcon, EventIcon, RefreshIcon, CakeIcon, ClockIcon, TagIcon, NoteIcon, InsightsIcon, SettingsIcon, LogOutIcon, MoreVertIcon } from '@/components/ui/icons';
 import type { ContactWithRelations } from '@robodex/shared';
 
 function formatDate(dateStr: string | null | undefined): string {
@@ -213,29 +213,29 @@ export default function HomePage() {
               icon={<PlusIcon size={16} />}
             />
             <Chip
-              label="Add Event"
-              variant="outlined"
-              onClick={() => navigate('/events/new')}
-              icon={<PlusIcon size={16} />}
-            />
-            <Chip
               label="All Contacts"
               variant="outlined"
               onClick={() => navigate('/contacts')}
               icon={<PeopleIcon size={16} />}
             />
-              <Chip
-                label="Events"
-                variant="outlined"
-                onClick={() => navigate('/events')}
-                icon={<EventIcon size={16} />}
-              />
-              <Chip
-                label="Insights"
-                variant="outlined"
-                onClick={() => navigate('/insights')}
-                icon={<InsightsIcon size={16} />}
-              />
+            <Chip
+              label="Network"
+              variant="outlined"
+              onClick={() => navigate('/network')}
+              icon={<NetworkIcon size={16} />}
+            />
+            <Chip
+              label="Events"
+              variant="outlined"
+              onClick={() => navigate('/events')}
+              icon={<EventIcon size={16} />}
+            />
+            <Chip
+              label="Insights"
+              variant="outlined"
+              onClick={() => navigate('/insights')}
+              icon={<InsightsIcon size={16} />}
+            />
           </div>
         </div>
 

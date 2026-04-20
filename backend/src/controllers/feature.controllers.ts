@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
+import type { NetworkNodeType } from '@robodex/shared';
 import { TagService, AttributeService, NoteService } from '../services/common.service';
-import { EventService, DashboardService, RecycleBinService, DuplicateEventError } from '../services/feature.service';
+import { EventService, DashboardService, RecycleBinService, DuplicateEventError, NetworkService } from '../services/feature.service';
 import { EventAIService } from '../services/event-ai.service';
 import { WhereMyMvpsError, WhereMyMvpsService } from '../services/wheremymvps.service';
 import { SummaryService } from '../services/summary.service';
@@ -548,6 +549,36 @@ export class DashboardController {
       }
       logger.error('Generate fun facts error:', error);
       res.status(500).json({ error: 'Failed to generate fun facts' });
+    }
+  }
+}
+
+// Network Controller
+export class NetworkController {
+  static async getGraph(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+
+      const query = typeof req.query.q === 'string' ? req.query.q : '';
+      const rawLimit = typeof req.query.limit === 'string' ? Number(req.query.limit) : undefined;
+      const rawTypes = typeof req.query.types === 'string'
+        ? req.query.types.split(',').map((value) => value.trim()).filter(Boolean)
+        : [];
+
+      if (rawTypes.some((value) => !NetworkService.isValidType(value))) {
+        return res.status(400).json({ error: 'Invalid network type filter' });
+      }
+
+      const graph = NetworkService.getGraph(req.user.userId, {
+        query,
+        limit: rawLimit,
+        types: rawTypes as NetworkNodeType[],
+      });
+
+      res.json(graph);
+    } catch (error) {
+      logger.error('Get network graph error:', error);
+      res.status(500).json({ error: 'Failed to get network graph' });
     }
   }
 }
