@@ -2,6 +2,7 @@ import cron from 'node-cron';
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
+import * as tar from 'tar';
 import config from '../config';
 import logger from '../utils/logger';
 import { getDatabase, closeDatabase, resetDatabase } from '../models/database';
@@ -10,6 +11,21 @@ import { InsightService } from './insight.service';
 import { runMigrations } from '../migrations/migrate';
 import nodemailer from 'nodemailer';
 
+const SQLITE_MAGIC_HEADER = Buffer.from('SQLite format 3\0', 'utf8');
+const GZIP_MAGIC_HEADER = Buffer.from([0x1f, 0x8b]);
+const BACKUP_NAME_PREFIX = 'robodex-backup';
+const AUTO_BACKUP_NAME_PREFIX = 'robodex-autobackup';
+const SAFE_ARCHIVE_ENTRY_TYPES = new Set([
+  'Directory',
+  'ExtendedHeader',
+  'File',
+  'GlobalExtendedHeader',
+  'NextFileHasLongPath',
+  'OldExtendedHeader',
+  'OldFile',
+  'OldGnuLongPath',
+]);
+
 function escapeHtml(value: string): string {
   return value
     .replace(/&/g, '&amp;')
@@ -17,6 +33,13 @@ function escapeHtml(value: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+function isManagedBackupName(filename: string): boolean {
+  return (
+    filename.startsWith(`${BACKUP_NAME_PREFIX}-`) ||
+    filename.startsWith(`${AUTO_BACKUP_NAME_PREFIX}-`)
+  );
 }
 
 export class CronService {
@@ -83,11 +106,11 @@ export class CronService {
   /**
    * Perform automated backup
    */
-  static performBackup() {
+  static performBackup(namePrefix: string = BACKUP_NAME_PREFIX) {
     try {
       const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
       const backupDir = path.join(__dirname, '../../../backups');
-      const backupName = `robodex-backup-${timestamp}`;
+      const backupName = `${namePrefix}-${timestamp}`;
       const backupPath = path.join(backupDir, backupName);
 
       // Ensure backup directory exists
@@ -137,9 +160,11 @@ export class CronService {
       // Clean old backups (keep last 7)
       const backups = fs
         .readdirSync(backupDir)
-        .filter((f) => f.startsWith('robodex-backup-'))
-        .sort()
-        .reverse();
+        .filter((f) => isManagedBackupName(f))
+        .sort(
+          (a, b) =>
+            fs.statSync(path.join(backupDir, b)).mtimeMs - fs.statSync(path.join(backupDir, a)).mtimeMs
+        );
 
       backups.slice(7).forEach((oldBackup) => {
         const oldPath = path.join(backupDir, oldBackup);
@@ -272,6 +297,142 @@ export class CronService {
 }
 
 export class BackupService {
+  private static getBackupDir(): string {
+    return path.join(__dirname, '../../../backups');
+  }
+
+  private static assertSafeArchiveEntry(entryPath: string, entryType: string, linkPath?: string): void {
+    const normalizedPath = entryPath.replace(/\\/g, '/');
+    const normalizedLinkPath = linkPath?.replace(/\\/g, '/');
+
+    if (path.posix.isAbsolute(normalizedPath) || /^[A-Za-z]:\//.test(normalizedPath)) {
+      throw new Error('Backup archive contains an absolute path');
+    }
+
+    const relativePath = path.posix.normalize(normalizedPath);
+    if (relativePath === '..' || relativePath.startsWith('../') || relativePath.split('/').includes('..')) {
+      throw new Error('Backup archive contains path traversal');
+    }
+
+    if (!SAFE_ARCHIVE_ENTRY_TYPES.has(entryType)) {
+      throw new Error('Backup archive contains unsupported entry types');
+    }
+
+    if (normalizedLinkPath) {
+      throw new Error('Backup archive contains links');
+    }
+  }
+
+  private static getTarFilter() {
+    return (entryPath: string, entry: fs.Stats | { type?: string; linkpath?: string }): boolean => {
+      if (!('type' in entry) || typeof entry.type !== 'string') {
+        throw new Error('Backup archive entry metadata missing');
+      }
+
+      this.assertSafeArchiveEntry(entryPath, entry.type, entry.linkpath);
+      return true;
+    };
+  }
+
+  private static validateExtractedTree(rootPath: string): void {
+    const rootRealPath = fs.realpathSync(rootPath);
+
+    const walk = (currentPath: string) => {
+      const stats = fs.lstatSync(currentPath);
+
+      if (stats.isSymbolicLink()) {
+        throw new Error('Backup archive contains symbolic links');
+      }
+
+      const currentRealPath = fs.realpathSync(currentPath);
+      const relativePath = path.relative(rootRealPath, currentRealPath);
+      if (relativePath.startsWith('..') || path.isAbsolute(relativePath)) {
+        throw new Error('Backup archive escaped the restore sandbox');
+      }
+
+      if (!stats.isDirectory()) {
+        return;
+      }
+
+      for (const childName of fs.readdirSync(currentPath)) {
+        walk(path.join(currentPath, childName));
+      }
+    };
+
+    walk(rootPath);
+  }
+
+  private static validateGzipMagic(filePath: string): void {
+    const file = fs.openSync(filePath, 'r');
+
+    try {
+      const header = Buffer.alloc(GZIP_MAGIC_HEADER.length);
+      const bytesRead = fs.readSync(file, header, 0, header.length, 0);
+
+      if (bytesRead !== GZIP_MAGIC_HEADER.length || !header.equals(GZIP_MAGIC_HEADER)) {
+        throw new Error('Backup file is not a valid gzip archive');
+      }
+    } finally {
+      fs.closeSync(file);
+    }
+  }
+
+  private static validateArchive(filePath: string): void {
+    this.validateGzipMagic(filePath);
+
+    tar.t({
+      file: filePath,
+      strict: true,
+      sync: true,
+      onwarn: (_code, message) => {
+        throw new Error(message);
+      },
+      filter: this.getTarFilter(),
+    });
+  }
+
+  private static resolveExtractedBackupDir(tempDir: string): string {
+    const directDbPath = path.join(tempDir, 'robodex.db');
+    if (fs.existsSync(directDbPath)) {
+      return tempDir;
+    }
+
+    const candidateDirs = fs.readdirSync(tempDir)
+      .map((entry) => path.join(tempDir, entry))
+      .filter((entryPath) => fs.lstatSync(entryPath).isDirectory())
+      .filter((entryPath) => fs.existsSync(path.join(entryPath, 'robodex.db')));
+
+    if (candidateDirs.length === 1) {
+      return candidateDirs[0];
+    }
+
+    if (candidateDirs.length > 1) {
+      throw new Error('Backup archive has multiple backup roots');
+    }
+
+    throw new Error('Backup does not contain a database file');
+  }
+
+  private static validateSqliteDatabaseFile(filePath: string): void {
+    const stats = fs.lstatSync(filePath);
+    if (!stats.isFile()) {
+      throw new Error('Backup database must be a regular file');
+    }
+
+    const file = fs.openSync(filePath, 'r');
+
+    try {
+      const header = Buffer.alloc(SQLITE_MAGIC_HEADER.length);
+      const bytesRead = fs.readSync(file, header, 0, header.length, 0);
+
+      if (bytesRead !== SQLITE_MAGIC_HEADER.length || !header.equals(SQLITE_MAGIC_HEADER)) {
+        throw new Error('Backup does not contain a valid SQLite database');
+      }
+    } finally {
+      fs.closeSync(file);
+    }
+  }
+
   /**
    * List available backups
    */
@@ -321,7 +482,7 @@ export class BackupService {
 
     if (!backup) return null;
 
-    const backupPath = path.join(__dirname, '../../../backups', backup.filename);
+    const backupPath = path.join(this.getBackupDir(), backup.filename);
     return fs.existsSync(backupPath) ? backupPath : null;
   }
 
@@ -344,7 +505,18 @@ export class BackupService {
       return { success: false, error: 'Invalid filename' };
     }
 
-    const backupDir = path.join(__dirname, '../../../backups');
+    try {
+      this.validateArchive(filePath);
+    } catch (error) {
+      if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+      logger.warn('Rejected invalid backup upload', {
+        originalName,
+        reason: error instanceof Error ? error.message : 'Unknown archive validation error',
+      });
+      return { success: false, error: 'Invalid backup archive' };
+    }
+
+    const backupDir = this.getBackupDir();
     if (!fs.existsSync(backupDir)) {
       fs.mkdirSync(backupDir, { recursive: true });
     }
@@ -385,14 +557,14 @@ export class BackupService {
    * - Removes rows whose files no longer exist on disk.
    */
   static reconcileBackups(): void {
-    const backupDir = path.join(__dirname, '../../../backups');
+    const backupDir = this.getBackupDir();
     if (!fs.existsSync(backupDir)) return;
 
     const db = getDatabase();
 
     // Files on disk
     const filesOnDisk = new Set(
-      fs.readdirSync(backupDir).filter((f) => f.startsWith('robodex-backup-') || f.endsWith('.tar.gz'))
+      fs.readdirSync(backupDir).filter((f) => isManagedBackupName(f) || f.endsWith('.tar.gz'))
     );
 
     // Rows in DB
@@ -465,20 +637,21 @@ export class BackupService {
       let extractedDir: string;
 
       if (isArchive) {
-        // Extract tar.gz first, before performBackup() can delete the file
-        execFileSync('tar', ['-xzf', backupFilePath, '-C', tempDir]);
+        // Extract into a temp directory after validating each entry stays within it.
+        tar.x({
+          file: backupFilePath,
+          cwd: tempDir,
+          strict: true,
+          sync: true,
+          preservePaths: false,
+          onwarn: (_code, message) => {
+            throw new Error(message);
+          },
+          filter: this.getTarFilter(),
+        });
 
-        // Find the extracted directory (should be the backup name without .tar.gz)
-        const extracted = fs.readdirSync(tempDir);
-        if (extracted.length === 0) {
-          throw new Error('Backup archive is empty');
-        }
-        extractedDir = path.join(tempDir, extracted[0]);
-
-        // If the extracted item is not a directory, it may be the db file directly
-        if (!fs.lstatSync(extractedDir).isDirectory()) {
-          extractedDir = tempDir;
-        }
+        this.validateExtractedTree(tempDir);
+        extractedDir = this.resolveExtractedBackupDir(tempDir);
       } else {
         // Directory backup (Windows) -- copy the directory
         extractedDir = backupFilePath;
@@ -489,11 +662,12 @@ export class BackupService {
       if (!fs.existsSync(restoredDbPath)) {
         throw new Error('Backup does not contain a database file');
       }
+      this.validateSqliteDatabaseFile(restoredDbPath);
 
       // Create a pre-restore backup automatically (after extraction so the
       // backup cleanup in performBackup cannot delete the file we need)
       try {
-        CronService.performBackup();
+        CronService.performBackup(AUTO_BACKUP_NAME_PREFIX);
         logger.info('Pre-restore backup created');
       } catch (err) {
         logger.warn('Failed to create pre-restore backup, proceeding anyway:', err);
@@ -543,6 +717,11 @@ export class BackupService {
       }
 
       const message = err instanceof Error ? err.message : 'Unknown error during restore';
+      logger.warn('Rejected backup restore', {
+        backupId,
+        filename: backup.filename,
+        reason: message,
+      });
       logger.error('Backup restore failed:', err);
       return { success: false, error: message };
     } finally {
