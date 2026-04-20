@@ -160,6 +160,61 @@ export class EventService {
     return result.changes > 0;
   }
 
+  static copyEvent(userId: number, eventId: number) {
+    const db = getDatabase();
+    const sourceEvent = db.prepare(
+      `SELECT id, name, description, location, city, country
+       FROM events
+       WHERE id = ? AND user_id = ?`
+    ).get(eventId, userId) as {
+      id: number;
+      name: string;
+      description?: string | null;
+      location?: string | null;
+      city?: string | null;
+      country?: string | null;
+    } | undefined;
+
+    if (!sourceEvent) {
+      return null;
+    }
+
+    return db.transaction(() => {
+      const insertResult = db.prepare(
+        `INSERT INTO events (user_id, name, event_date, end_date, description, location, city, country)
+         VALUES (?, ?, NULL, NULL, ?, ?, ?, ?)`
+      ).run(
+        userId,
+        `${sourceEvent.name} (Copy)`,
+        sourceEvent.description || null,
+        sourceEvent.location || null,
+        sourceEvent.city || null,
+        sourceEvent.country || null,
+      );
+
+      const newEventId = Number(insertResult.lastInsertRowid);
+      const organizers = db.prepare(
+        `SELECT ce.contact_id
+         FROM contact_events ce
+         JOIN contacts c ON c.id = ce.contact_id
+         WHERE ce.event_id = ?
+           AND ce.role = ?
+           AND c.user_id = ?
+           AND c.deleted_at IS NULL`
+      ).all(eventId, 'organizer', userId) as Array<{ contact_id: number }>;
+
+      const insertContactEvent = db.prepare(
+        'INSERT INTO contact_events (event_id, contact_id, role) VALUES (?, ?, ?)'
+      );
+
+      for (const organizer of organizers) {
+        insertContactEvent.run(newEventId, organizer.contact_id, 'organizer');
+      }
+
+      return newEventId;
+    })();
+  }
+
   static linkContactToEvent(userId: number, eventId: number, contactId: number, role: string) {
     const db = getDatabase();
     // Verify both event and contact belong to user

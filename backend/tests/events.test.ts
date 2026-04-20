@@ -372,6 +372,77 @@ describe('Events API', () => {
     });
   });
 
+  describe('POST /api/events/:id/copy', () => {
+    it('copies an event without dates and only keeps organizers', async () => {
+      const organizer = await createContact(ctx.app, {
+        firstname: 'Olivia',
+        lastname: 'Organizer',
+        email: 'olivia.organizer@example.com',
+      });
+      const speaker = await createContact(ctx.app, {
+        firstname: 'Sam',
+        lastname: 'Speaker',
+        email: 'sam.speaker@example.com',
+      });
+      const attendee = await createContact(ctx.app, {
+        firstname: 'Alex',
+        lastname: 'Attendee',
+        email: 'alex.attendee@example.com',
+      });
+
+      const createRes = await request(ctx.app)
+        .post('/api/events')
+        .send({
+          name: 'Original Event',
+          event_date: '2026-09-15',
+          end_date: '2026-09-16',
+          description: 'Original description',
+          location: 'Grand Hall',
+          city: 'Berlin',
+          country: 'Germany',
+        })
+        .expect(201);
+
+      const sourceEventId = createRes.body.event.id;
+
+      await request(ctx.app)
+        .post(`/api/events/${sourceEventId}/contacts`)
+        .send({ contact_id: organizer.id, role: 'organizer' })
+        .expect(200);
+
+      await request(ctx.app)
+        .post(`/api/events/${sourceEventId}/contacts`)
+        .send({ contact_id: speaker.id, role: 'speaker' })
+        .expect(200);
+
+      await request(ctx.app)
+        .post(`/api/events/${sourceEventId}/contacts`)
+        .send({ contact_id: attendee.id, role: 'attendee' })
+        .expect(200);
+
+      const res = await request(ctx.app)
+        .post(`/api/events/${sourceEventId}/copy`)
+        .expect(201);
+
+      expect(res.body.event.id).not.toBe(sourceEventId);
+      expect(res.body.event.name).toBe('Original Event (Copy)');
+      expect(res.body.event.description).toBe('Original description');
+      expect(res.body.event.location).toBe('Grand Hall');
+      expect(res.body.event.city).toBe('Berlin');
+      expect(res.body.event.country).toBe('Germany');
+      expect(res.body.event.event_date).toBeNull();
+      expect(res.body.event.end_date).toBeNull();
+      expect(res.body.event.contacts).toHaveLength(1);
+      expect(res.body.event.contacts[0].firstname).toBe('Olivia');
+      expect(res.body.event.contacts[0].role).toBe('organizer');
+    });
+
+    it('returns 404 when copying a non-existent event', async () => {
+      const res = await request(ctx.app).post('/api/events/99999/copy');
+      expect(res.status).toBe(404);
+    });
+  });
+
   describe('WhereMyMVPs conference integration', () => {
     beforeAll(() => {
       const db = getDatabase();

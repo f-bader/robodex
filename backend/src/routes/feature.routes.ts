@@ -58,6 +58,7 @@ eventRoutes.get('/external/search', v.searchWhereMyMvpsConferences, validateRequ
 eventRoutes.get('/import-wheremymvps/preview', EventController.previewWhereMyMvpsImport);
 eventRoutes.post('/import-wheremymvps', importLimiter, v.importWhereMyMvpsConferences, validateRequest, EventController.importWhereMyMvps);
 eventRoutes.get('/:id', EventController.getEvent);
+eventRoutes.post('/:id/copy', EventController.copyEvent);
 eventRoutes.put('/:id', v.updateEvent, validateRequest, EventController.updateEvent);
 eventRoutes.delete('/:id', EventController.deleteEvent);
 eventRoutes.post('/:id/contacts', v.linkContact, validateRequest, EventController.linkContact);

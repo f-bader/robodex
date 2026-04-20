@@ -1217,6 +1217,39 @@ Preview which conferences from the wheremymvps.at API are eligible for import. O
 - `409` — Token missing or invalid
 - `502` — Upstream API failed
 
+### POST /events/:id/copy
+Create a new draft event from an existing event. The new event appends ` (Copy)` to the source event title, keeps the source event's description, location, city, and country, clears both dates, and only copies linked contacts whose role is exactly `organizer`.
+
+**Response (201):**
+```json
+{
+  "event": {
+    "id": 101,
+    "user_id": 1,
+    "name": "Copy Source Event (Copy)",
+    "event_date": null,
+    "end_date": null,
+    "description": "Source description",
+    "location": "Main Venue",
+    "city": "Amsterdam",
+    "country": "Netherlands",
+    "contacts": [
+      {
+        "id": 44,
+        "firstname": "Olivia",
+        "lastname": "Organizer",
+        "role": "organizer",
+        "contact_event_id": 88
+      }
+    ]
+  }
+}
+```
+
+**Error responses:**
+- `404` — Event not found
+- `500` — Copy failed
+
 ### POST /events/import-wheremymvps
 Import selected conferences from the wheremymvps.at API into local events. Existing events are skipped when both normalized event name and start date already match.
 

@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { eventApi, settingsApi, contactApi } from '@/lib/api';
 import Layout from '@/components/Layout';
 import AppBar from '@/components/AppBar';
@@ -17,18 +17,18 @@ import ContactAutocomplete from '@/components/ContactAutocomplete';
 import EventNameAutocomplete from '@/components/EventNameAutocomplete';
 import SuggestContactsPanel from '@/components/SuggestContactsPanel';
 import WhereMyMvpsTokenDialog from '@/components/WhereMyMvpsTokenDialog';
-import { EditIcon, DeleteIcon, PlusIcon, PeopleIcon, CloseIcon, SaveIcon, EventIcon, MapPinIcon, SparklesIcon } from '@/components/ui/icons';
+import { EditIcon, DeleteIcon, PlusIcon, PeopleIcon, CloseIcon, SaveIcon, EventIcon, MapPinIcon, SparklesIcon, CopyIcon } from '@/components/ui/icons';
 import type { CreateEventRequest, UpdateEventRequest, WhereMyMvpsConference } from '@robodex/shared';
 import { EVENT_ROLE_PRESETS } from '@robodex/shared';
 
 export default function EventDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const location = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const isNew = id === 'new';
-
-  const [isEditing, setIsEditing] = useState(isNew);
-  const [formData, setFormData] = useState<Partial<CreateEventRequest>>({
+  const startEditing = Boolean((location.state as { startEditing?: boolean } | null)?.startEditing);
+  const emptyFormData: Partial<CreateEventRequest> = {
     name: '',
     event_date: '',
     end_date: '',
@@ -36,8 +36,10 @@ export default function EventDetailPage() {
     location: '',
     city: '',
     country: '',
-  });
-  const [formLoaded, setFormLoaded] = useState(false);
+  };
+
+  const [isEditing, setIsEditing] = useState(isNew || startEditing);
+  const [formData, setFormData] = useState<Partial<CreateEventRequest>>(emptyFormData);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [unlinkDialog, setUnlinkDialog] = useState<{ contactEventId: number; name: string } | null>(null);
 
@@ -72,9 +74,20 @@ export default function EventDetailPage() {
     enabled: !isNew,
   });
 
-  // Initialize form data from event
-  if (event && !formLoaded) {
-    setFormLoaded(true);
+  useEffect(() => {
+    if (isNew) {
+      setFormData(emptyFormData);
+    }
+  }, [id, isNew]);
+
+  useEffect(() => {
+    if (isNew || startEditing) {
+      setIsEditing(true);
+    }
+  }, [id, isNew, startEditing]);
+
+  useEffect(() => {
+    if (!event) return;
     setFormData({
       name: event.name,
       event_date: event.event_date || '',
@@ -84,7 +97,7 @@ export default function EventDetailPage() {
       city: event.city || '',
       country: event.country || '',
     });
-  }
+  }, [event]);
 
   // Mutations
   const createMutation = useMutation({
@@ -130,6 +143,23 @@ export default function EventDetailPage() {
     },
     onError: () => {
       showSnackbar({ message: 'Failed to delete event', type: 'error' });
+    },
+  });
+
+  const copyMutation = useMutation({
+    mutationFn: () => eventApi.copy(id!),
+    onSuccess: (copiedEvent) => {
+      queryClient.invalidateQueries({ queryKey: ['events'] });
+      queryClient.invalidateQueries({ queryKey: ['event', copiedEvent.id.toString()] });
+      navigate(`/events/${copiedEvent.id}`, { state: { startEditing: true } });
+      showSnackbar({ message: 'Event copied. Set the new dates before saving.', type: 'success' });
+    },
+    onError: (error: unknown) => {
+      const axiosError = error as { response?: { data?: { error?: string } } };
+      showSnackbar({
+        message: axiosError.response?.data?.error || 'Failed to copy event',
+        type: 'error',
+      });
     },
   });
 
@@ -391,15 +421,26 @@ export default function EventDetailPage() {
               </>
             ) : (
               !isNew && (
-                <Button
-                  variant="text"
-                  size="sm"
-                  className="text-error"
-                  onClick={() => setDeleteDialogOpen(true)}
-                >
-                  <DeleteIcon size={16} />
-                  Delete
-                </Button>
+                <>
+                  <Button
+                    variant="text"
+                    size="sm"
+                    onClick={() => copyMutation.mutate()}
+                    disabled={copyMutation.isPending}
+                  >
+                    <CopyIcon size={16} />
+                    {copyMutation.isPending ? 'Copying...' : 'Copy'}
+                  </Button>
+                  <Button
+                    variant="text"
+                    size="sm"
+                    className="text-error"
+                    onClick={() => setDeleteDialogOpen(true)}
+                  >
+                    <DeleteIcon size={16} />
+                    Delete
+                  </Button>
+                </>
               )
             )}
           </div>
@@ -545,7 +586,7 @@ export default function EventDetailPage() {
         )}
 
         {/* Linked Contacts (only for existing events) */}
-        {!isNew && (
+        {!isNew && !isEditing && (
           <Card variant="outlined">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
