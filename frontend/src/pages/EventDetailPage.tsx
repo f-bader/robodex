@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { eventApi, settingsApi, contactApi } from '@/lib/api';
@@ -21,25 +21,64 @@ import { EditIcon, DeleteIcon, PlusIcon, PeopleIcon, CloseIcon, SaveIcon, EventI
 import type { CreateEventRequest, UpdateEventRequest, WhereMyMvpsConference } from '@robodex/shared';
 import { EVENT_ROLE_PRESETS } from '@robodex/shared';
 
+const EMPTY_EVENT_FORM_DATA: Partial<CreateEventRequest> = {
+  name: '',
+  event_date: '',
+  end_date: '',
+  description: '',
+  location: '',
+  city: '',
+  country: '',
+};
+
+function getEventFormData(event: {
+  name: string;
+  event_date?: string | null;
+  end_date?: string | null;
+  description?: string | null;
+  location?: string | null;
+  city?: string | null;
+  country?: string | null;
+}): Partial<CreateEventRequest> {
+  return {
+    name: event.name,
+    event_date: event.event_date || '',
+    end_date: event.end_date || '',
+    description: event.description || '',
+    location: event.location || '',
+    city: event.city || '',
+    country: event.country || '',
+  };
+}
+
 export default function EventDetailPage() {
   const { id } = useParams<{ id: string }>();
   const location = useLocation();
+
+  return <EventDetailPageContent key={`${id || 'missing'}:${location.key}`} id={id} startEditing={Boolean((location.state as { startEditing?: boolean } | null)?.startEditing)} />;
+}
+
+interface EventDetailPageContentProps {
+  id?: string;
+  startEditing: boolean;
+}
+
+function EventDetailPageContent({ id, startEditing }: EventDetailPageContentProps) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const isNew = id === 'new';
-  const startEditing = Boolean((location.state as { startEditing?: boolean } | null)?.startEditing);
-  const emptyFormData: Partial<CreateEventRequest> = {
-    name: '',
-    event_date: '',
-    end_date: '',
-    description: '',
-    location: '',
-    city: '',
-    country: '',
-  };
+
+  // Fetch event data
+  const { data: event, isLoading } = useQuery({
+    queryKey: ['event', id],
+    queryFn: () => eventApi.getById(id!),
+    enabled: !isNew,
+  });
 
   const [isEditing, setIsEditing] = useState(isNew || startEditing);
-  const [formData, setFormData] = useState<Partial<CreateEventRequest>>(emptyFormData);
+  const [formData, setFormData] = useState<Partial<CreateEventRequest>>(
+    () => (isNew ? EMPTY_EVENT_FORM_DATA : event ? getEventFormData(event) : EMPTY_EVENT_FORM_DATA)
+  );
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [unlinkDialog, setUnlinkDialog] = useState<{ contactEventId: number; name: string } | null>(null);
 
@@ -66,38 +105,6 @@ export default function EventDetailPage() {
       country: conference.country || prev.country,
     }));
   };
-
-  // Fetch event data
-  const { data: event, isLoading } = useQuery({
-    queryKey: ['event', id],
-    queryFn: () => eventApi.getById(id!),
-    enabled: !isNew,
-  });
-
-  useEffect(() => {
-    if (isNew) {
-      setFormData(emptyFormData);
-    }
-  }, [id, isNew]);
-
-  useEffect(() => {
-    if (isNew || startEditing) {
-      setIsEditing(true);
-    }
-  }, [id, isNew, startEditing]);
-
-  useEffect(() => {
-    if (!event) return;
-    setFormData({
-      name: event.name,
-      event_date: event.event_date || '',
-      end_date: event.end_date || '',
-      description: event.description || '',
-      location: event.location || '',
-      city: event.city || '',
-      country: event.country || '',
-    });
-  }, [event]);
 
   // Mutations
   const createMutation = useMutation({
@@ -150,7 +157,7 @@ export default function EventDetailPage() {
     mutationFn: () => eventApi.copy(id!),
     onSuccess: (copiedEvent) => {
       queryClient.invalidateQueries({ queryKey: ['events'] });
-      queryClient.invalidateQueries({ queryKey: ['event', copiedEvent.id.toString()] });
+      queryClient.setQueryData(['event', copiedEvent.id.toString()], copiedEvent);
       navigate(`/events/${copiedEvent.id}`, { state: { startEditing: true } });
       showSnackbar({ message: 'Event copied. Set the new dates before saving.', type: 'success' });
     },
@@ -399,15 +406,7 @@ export default function EventDetailPage() {
                     onClick={() => {
                       setIsEditing(false);
                       if (event) {
-                        setFormData({
-                          name: event.name,
-                          event_date: event.event_date || '',
-                          end_date: event.end_date || '',
-                          description: event.description || '',
-                          location: event.location || '',
-                          city: event.city || '',
-                          country: event.country || '',
-                        });
+                        setFormData(getEventFormData(event));
                       }
                     }}
                   >
@@ -794,7 +793,12 @@ export default function EventDetailPage() {
           icon={<EditIcon />}
           variant="primary"
           className="fixed right-4 bottom-20 lg:bottom-6 z-20"
-          onClick={() => setIsEditing(true)}
+          onClick={() => {
+            if (event) {
+              setFormData(getEventFormData(event));
+            }
+            setIsEditing(true);
+          }}
         />
       )}
 
