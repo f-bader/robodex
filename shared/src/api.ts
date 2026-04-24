@@ -125,6 +125,7 @@ export interface CreateContactRequest {
   linkedin?: string;
   bsky?: string;
   mastodon?: string;
+  microsoft_mvp_profile?: string;
   last_contact?: string;
   contact_frequency?: number | null;
   birthday?: string;

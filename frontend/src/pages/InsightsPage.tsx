@@ -141,6 +141,7 @@ function computeSocialData(contacts: ContactWithRelations[]) {
     { key: 'twitter' as const, label: 'Twitter / X' },
     { key: 'bsky' as const, label: 'Bluesky' },
     { key: 'mastodon' as const, label: 'Mastodon' },
+    { key: 'microsoft_mvp_profile' as const, label: 'Microsoft MVP' },
   ];
   return fields.map(({ key, label }) => ({
     platform: label,

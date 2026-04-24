@@ -51,6 +51,7 @@ describe('Contacts API', () => {
           linkedin: 'bobsmith',
           bsky: 'bob.bsky.social',
           mastodon: '@bob@mastodon.social',
+          microsoft_mvp_profile: '2881ad4f-04c6-ec11-a7b5-0022482d3c49',
           last_contact: '2025-01-15',
           contact_frequency: 30,
           birthday: '1990-06-15',
@@ -62,6 +63,7 @@ describe('Contacts API', () => {
       expect(res.body.contact.company).toBe('Acme Corp');
       expect(res.body.contact.email).toBe('bob@acme.com');
       expect(res.body.contact.twitter).toBe('@bob');
+      expect(res.body.contact.microsoft_mvp_profile).toBe('2881ad4f-04c6-ec11-a7b5-0022482d3c49');
       expect(res.body.contact.contact_frequency).toBe(30);
       expect(res.body.contact.birthday).toBe('1990-06-15');
     });
@@ -172,12 +174,18 @@ describe('Contacts API', () => {
 
       const res = await request(ctx.app)
         .put(`/api/contacts/${alice.id}`)
-        .send({ lastname: 'Anderson', title: 'CTO', company: 'Tech Co' });
+        .send({
+          lastname: 'Anderson',
+          title: 'CTO',
+          company: 'Tech Co',
+          microsoft_mvp_profile: 'https://mvp.microsoft.com/en-US/MVP/profile/2881ad4f-04c6-ec11-a7b5-0022482d3c49',
+        });
       expect(res.status).toBe(200);
       expect(res.body.firstname).toBe('Alice');
       expect(res.body.lastname).toBe('Anderson');
       expect(res.body.title).toBe('CTO');
       expect(res.body.company).toBe('Tech Co');
+      expect(res.body.microsoft_mvp_profile).toBe('https://mvp.microsoft.com/en-US/MVP/profile/2881ad4f-04c6-ec11-a7b5-0022482d3c49');
     });
 
     it('updates tag_ids (replaces existing)', async () => {

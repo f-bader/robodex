@@ -59,6 +59,10 @@ export const createContact = [
     .optional({ values: 'null' })
     .isString()
     .isLength({ max: MAX_SHORT }),
+  body('microsoft_mvp_profile')
+    .optional({ values: 'null' })
+    .isString()
+    .isLength({ max: MAX_SHORT }),
   optionalDateField(body, 'last_contact'),
   body('contact_frequency')
     .optional({ values: 'null' })
@@ -113,6 +117,10 @@ export const updateContact = [
     .isString()
     .isLength({ max: MAX_SHORT }),
   body('mastodon')
+    .optional({ values: 'null' })
+    .isString()
+    .isLength({ max: MAX_SHORT }),
+  body('microsoft_mvp_profile')
     .optional({ values: 'null' })
     .isString()
     .isLength({ max: MAX_SHORT }),

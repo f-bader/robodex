@@ -50,6 +50,7 @@ export interface Contact {
   linkedin?: string;
   bsky?: string;
   mastodon?: string;
+  microsoft_mvp_profile?: string;
   last_contact?: string; // ISO date
   contact_frequency?: number; // days
   birthday?: string; // ISO date

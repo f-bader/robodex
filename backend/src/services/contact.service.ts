@@ -35,8 +35,8 @@ export class ContactService {
       const today = new Date().toISOString().split('T')[0];
       const result = db
         .prepare(
-          `INSERT INTO contacts (user_id, firstname, lastname, title, company, email, twitter, linkedin, bsky, mastodon, last_contact, contact_frequency, birthday, photo_path)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          `INSERT INTO contacts (user_id, firstname, lastname, title, company, email, twitter, linkedin, bsky, mastodon, microsoft_mvp_profile, last_contact, contact_frequency, birthday, photo_path)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
         .run(
           transactionUserId,
@@ -49,6 +49,7 @@ export class ContactService {
           transactionData.linkedin || null,
           transactionData.bsky || null,
           transactionData.mastodon || null,
+          transactionData.microsoft_mvp_profile || null,
           transactionData.last_contact || today,
           transactionData.contact_frequency || null,
           transactionData.birthday || null,
@@ -138,6 +139,7 @@ export class ContactService {
       if (transactionData.linkedin !== undefined) { fields.push('linkedin = ?'); values.push(transactionData.linkedin); }
       if (transactionData.bsky !== undefined) { fields.push('bsky = ?'); values.push(transactionData.bsky); }
       if (transactionData.mastodon !== undefined) { fields.push('mastodon = ?'); values.push(transactionData.mastodon); }
+      if (transactionData.microsoft_mvp_profile !== undefined) { fields.push('microsoft_mvp_profile = ?'); values.push(transactionData.microsoft_mvp_profile); }
       if (transactionData.last_contact !== undefined) {
         const today = new Date().toISOString().split('T')[0];
         fields.push('last_contact = ?'); values.push(transactionData.last_contact || today);
