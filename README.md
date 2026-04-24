@@ -19,6 +19,10 @@ A personal CRM (Contact Relationship Manager) for keeping track of your network.
 - Database backup, restore, and upload
 - Import contacts from CSV
 
+## Demo
+
+![A video of the core features of robodex](docs/screenshots/robodex.gif)
+
 ## Tech Stack
 
 - **Backend:** Node.js, Express, TypeScript, SQLite (better-sqlite3)
@@ -162,10 +166,10 @@ That's it. Caddy obtains a TLS certificate automatically. Your app is live at `h
 
 Three named volumes store persistent data:
 
-| Volume | Container Path | Contents |
-|--------|---------------|----------|
-| `robodex-data` | `/app/data` | SQLite database |
-| `robodex-uploads` | `/app/uploads` | Contact photos |
+| Volume            | Container Path | Contents         |
+| ----------------- | -------------- | ---------------- |
+| `robodex-data`    | `/app/data`    | SQLite database  |
+| `robodex-uploads` | `/app/uploads` | Contact photos   |
 | `robodex-backups` | `/app/backups` | Database backups |
 
 ### 6. Verify
@@ -522,48 +526,48 @@ You should also back up:
 
 ### Required
 
-| Variable | Description |
-|----------|-------------|
-| `JWT_SECRET` | Secret key for signing JWT tokens. Generate with `openssl rand -base64 32`. |
+| Variable                | Description                                                                                  |
+| ----------------------- | -------------------------------------------------------------------------------------------- |
+| `JWT_SECRET`            | Secret key for signing JWT tokens. Generate with `openssl rand -base64 32`.                  |
 | `SECRET_ENCRYPTION_KEY` | Encryption key used to protect stored integration secrets/settings. Use a long random value. |
 
 ### Recommended for Production
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `NODE_ENV` | `development` | Set to `production` for security headers, HSTS, CSP, and static file serving. |
-| `RP_ID` | `localhost` | WebAuthn Relying Party ID. Set to your domain (e.g. `crm.example.com`). |
-| `ORIGIN` | `http://localhost:3000` | WebAuthn origin. Set to your full URL (e.g. `https://crm.example.com`). |
-| `FRONTEND_URL` | `http://localhost:5173` | Allowed CORS origin. Set to your full URL (e.g. `https://crm.example.com`). |
-| `TRUST_PROXY` | `false` | Set to `true` when running behind a reverse proxy (Caddy, nginx). |
-| `IP_HASH_HMAC_KEY` | `JWT_SECRET` | Optional dedicated key for hashing session IP bindings. Set to a different long random value for better isolation. |
+| Variable           | Default                 | Description                                                                                                        |
+| ------------------ | ----------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `NODE_ENV`         | `development`           | Set to `production` for security headers, HSTS, CSP, and static file serving.                                      |
+| `RP_ID`            | `localhost`             | WebAuthn Relying Party ID. Set to your domain (e.g. `crm.example.com`).                                            |
+| `ORIGIN`           | `http://localhost:3000` | WebAuthn origin. Set to your full URL (e.g. `https://crm.example.com`).                                            |
+| `FRONTEND_URL`     | `http://localhost:5173` | Allowed CORS origin. Set to your full URL (e.g. `https://crm.example.com`).                                        |
+| `TRUST_PROXY`      | `false`                 | Set to `true` when running behind a reverse proxy (Caddy, nginx).                                                  |
+| `IP_HASH_HMAC_KEY` | `JWT_SECRET`            | Optional dedicated key for hashing session IP bindings. Set to a different long random value for better isolation. |
 
 ### Optional
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `PORT` | `3000` | Port the backend listens on. |
-| `DATABASE_PATH` | `./data/robodex.db` | Path to the SQLite database file. |
-| `UPLOAD_MAX_SIZE` | `5242880` | Maximum upload size in bytes (default 5 MB). |
-| `LOG_LEVEL` | `info` | Logging level (`error`, `warn`, `info`, `debug`). |
-| `SMTP_HOST` | -- | SMTP server hostname for email notifications. |
-| `SMTP_PORT` | -- | SMTP server port. |
-| `SMTP_USER` | -- | SMTP username. |
-| `SMTP_PASSWORD` | -- | SMTP password. |
-| `SMTP_FROM` | -- | Sender address for emails. |
-| `EMAIL_NOTIFICATIONS_ENABLED` | `false` | Enable email notifications (requires SMTP config). |
-| `DEMO_MODE` | `false` | Enables demo mode with simulated AI responses and sample data. Not allowed in production. |
-| `AUTH_BYPASS` | `false` | Bypass authentication for local development/tests only. Allowed only in development/test environments. |
-| `WHEREMYMVPS_API_URL` | `https://wheremymvps.at/api/v1` | Base URL for WhereMyMVPs integration. |
-| `WHEREMYMVPS_API_TOKEN` | -- | Optional demo token used for WhereMyMVPs conference integration. |
-| `WHEREMYMVPS_TOKEN_ENCRYPTION_KEY` | -- | Deprecated fallback for secret encryption. Use `SECRET_ENCRYPTION_KEY` instead. |
-| `ALLOW_PRODUCTION_SEED` | `false` | Safety override for running the seed script in production environments. |
+| Variable                           | Default                         | Description                                                                                            |
+| ---------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `PORT`                             | `3000`                          | Port the backend listens on.                                                                           |
+| `DATABASE_PATH`                    | `./data/robodex.db`             | Path to the SQLite database file.                                                                      |
+| `UPLOAD_MAX_SIZE`                  | `5242880`                       | Maximum upload size in bytes (default 5 MB).                                                           |
+| `LOG_LEVEL`                        | `info`                          | Logging level (`error`, `warn`, `info`, `debug`).                                                      |
+| `SMTP_HOST`                        | --                              | SMTP server hostname for email notifications.                                                          |
+| `SMTP_PORT`                        | --                              | SMTP server port.                                                                                      |
+| `SMTP_USER`                        | --                              | SMTP username.                                                                                         |
+| `SMTP_PASSWORD`                    | --                              | SMTP password.                                                                                         |
+| `SMTP_FROM`                        | --                              | Sender address for emails.                                                                             |
+| `EMAIL_NOTIFICATIONS_ENABLED`      | `false`                         | Enable email notifications (requires SMTP config).                                                     |
+| `DEMO_MODE`                        | `false`                         | Enables demo mode with simulated AI responses and sample data. Not allowed in production.              |
+| `AUTH_BYPASS`                      | `false`                         | Bypass authentication for local development/tests only. Allowed only in development/test environments. |
+| `WHEREMYMVPS_API_URL`              | `https://wheremymvps.at/api/v1` | Base URL for WhereMyMVPs integration.                                                                  |
+| `WHEREMYMVPS_API_TOKEN`            | --                              | Optional demo token used for WhereMyMVPs conference integration.                                       |
+| `WHEREMYMVPS_TOKEN_ENCRYPTION_KEY` | --                              | Deprecated fallback for secret encryption. Use `SECRET_ENCRYPTION_KEY` instead.                        |
+| `ALLOW_PRODUCTION_SEED`            | `false`                         | Safety override for running the seed script in production environments.                                |
 
 ### Frontend (optional)
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `VITE_API_URL` | `/api` | Frontend API base URL. Leave unset in development to use Vite proxy. |
+| Variable           | Default | Description                                                           |
+| ------------------ | ------- | --------------------------------------------------------------------- |
+| `VITE_API_URL`     | `/api`  | Frontend API base URL. Leave unset in development to use Vite proxy.  |
 | `VITE_AUTH_BYPASS` | `false` | Enables frontend auth bypass mode for local development/testing only. |
 
 ---
