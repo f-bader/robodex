@@ -30,6 +30,7 @@ export function runMigrations(): void {
     { name: '007_add_insight_summaries', up: migration_007_add_insight_summaries },
     { name: '008_add_wheremymvps_settings', up: migration_008_add_wheremymvps_settings },
     { name: '009_encrypt_stored_settings_secrets', up: migration_009_encrypt_stored_settings_secrets },
+    { name: '010_add_microsoft_mvp_profile', up: migration_010_add_microsoft_mvp_profile },
   ];
 
   for (const migration of migrations) {
@@ -104,6 +105,7 @@ function migration_001_initial_schema(db: any): void {
       linkedin TEXT,
       bsky TEXT,
       mastodon TEXT,
+      microsoft_mvp_profile TEXT,
       last_contact DATE,
       contact_frequency INTEGER,
       birthday DATE,
@@ -406,4 +408,12 @@ function migration_009_encrypt_stored_settings_secrets(db: any): void {
   });
 
   migrateSecrets(rows);
+}
+
+// Migration 010: Add Microsoft MVP profile column to contacts
+function migration_010_add_microsoft_mvp_profile(db: any): void {
+  const contactCols = db.prepare("PRAGMA table_info(contacts)").all() as { name: string }[];
+  if (!contactCols.some((col: { name: string }) => col.name === 'microsoft_mvp_profile')) {
+    db.exec('ALTER TABLE contacts ADD COLUMN microsoft_mvp_profile TEXT;');
+  }
 }

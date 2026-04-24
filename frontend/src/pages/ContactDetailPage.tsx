@@ -37,6 +37,165 @@ const CONTACT_FREQUENCY_PRESETS = [
 
 type ContactFrequencyMode = 'preset' | 'custom' | 'none';
 
+type SocialLinkPlatform = 'twitter' | 'linkedin' | 'bsky' | 'mastodon' | 'microsoft_mvp_profile';
+
+interface SocialLinkData {
+  href: string;
+  displayValue: string;
+}
+
+function getContactDisplayName(firstname?: string, lastname?: string): string {
+  return `${firstname || ''} ${lastname || ''}`.trim();
+}
+
+function parsePotentialUrl(value: string): URL | null {
+  try {
+    return new URL(value);
+  } catch {
+    if (!/^[a-z0-9.-]+\.[a-z]{2,}([/:?#]|$)/i.test(value)) {
+      return null;
+    }
+
+    try {
+      return new URL(`https://${value}`);
+    } catch {
+      return null;
+    }
+  }
+}
+
+function decodePathPart(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+function buildProfileUrl(origin: string, pathname: string): string {
+  const url = new URL(origin);
+  url.pathname = pathname;
+  url.search = '';
+  url.hash = '';
+  return url.toString();
+}
+
+function normalizeTwitterProfile(value: string): SocialLinkData | null {
+  const parsedUrl = parsePotentialUrl(value);
+  const candidate = parsedUrl
+    ? decodePathPart(parsedUrl.pathname.split('/').filter(Boolean)[0] || '')
+    : value;
+  const username = candidate.trim().replace(/^@+/, '').replace(/^\/+/, '').split(/[/?#]/)[0];
+
+  if (!username || /\s/.test(username)) {
+    return null;
+  }
+
+  const href = buildProfileUrl('https://x.com', `/${encodeURIComponent(username)}`);
+  return { href, displayValue: `@${username}` };
+}
+
+function normalizeLinkedInProfile(value: string, displayName?: string): SocialLinkData | null {
+  const parsedUrl = parsePotentialUrl(value);
+  const slug = parsedUrl
+    ? (() => {
+      const parts = parsedUrl.pathname.split('/').filter(Boolean);
+      const profileIndex = parts.findIndex((part) => part.toLowerCase() === 'in');
+      return decodePathPart(profileIndex >= 0 ? parts[profileIndex + 1] || '' : parts[0] || '');
+    })()
+    : value.trim().replace(/^\/+/, '').replace(/^in\//i, '').split(/[/?#]/)[0];
+
+  if (!slug || /\s|\//.test(slug)) {
+    return null;
+  }
+
+  const href = buildProfileUrl('https://www.linkedin.com', `/in/${encodeURIComponent(slug)}`);
+  return { href, displayValue: displayName || slug };
+}
+
+function normalizeBlueskyProfile(value: string): SocialLinkData | null {
+  const parsedUrl = parsePotentialUrl(value);
+  const candidate = parsedUrl
+    ? decodePathPart(parsedUrl.pathname.split('/').filter(Boolean)[1] || '')
+    : value;
+  const handle = candidate.trim().replace(/^@+/, '').split(/[/?#]/)[0];
+
+  if (!handle || /\s|\//.test(handle)) {
+    return null;
+  }
+
+  const href = buildProfileUrl('https://bsky.app', `/profile/${encodeURIComponent(handle)}`);
+  return { href, displayValue: `@${handle}` };
+}
+
+function normalizeMastodonProfile(value: string): SocialLinkData | null {
+  const parsedUrl = parsePotentialUrl(value);
+
+  if (parsedUrl) {
+    const path = parsedUrl.pathname.replace(/\/+$/, '');
+    if (path.startsWith('/@') || path.startsWith('/users/')) {
+      const href = buildProfileUrl(parsedUrl.origin, path);
+      const pathParts = path.split('/').filter(Boolean);
+      const displayValue = path.startsWith('/@')
+        ? decodePathPart(path.slice(2))
+        : `${decodePathPart(pathParts[1] || '')}@${parsedUrl.hostname}`;
+      return {
+        href,
+        displayValue: displayValue.startsWith('@') ? displayValue : `@${displayValue}`,
+      };
+    }
+  }
+
+  const match = value.trim().match(/^@?([^@\s/]+)@([^@\s/]+)$/);
+  if (!match) {
+    return null;
+  }
+
+  const [, username, instance] = match;
+  const href = buildProfileUrl(`https://${instance}`, `/@${encodeURIComponent(username)}`);
+  return { href, displayValue: `@${username}@${instance}` };
+}
+
+function normalizeMicrosoftMvpProfile(value: string, displayName?: string): SocialLinkData | null {
+  const parsedUrl = parsePotentialUrl(value);
+  const profileId = parsedUrl
+    ? (() => {
+      const parts = parsedUrl.pathname.split('/').filter(Boolean);
+      const profileIndex = parts.findIndex((part) => part.toLowerCase() === 'profile');
+      return decodePathPart(profileIndex >= 0 ? parts[profileIndex + 1] || '' : parts[parts.length - 1] || '');
+    })()
+    : value.trim().replace(/^\/+/, '').replace(/^([a-z]{2}-[a-z]{2}\/)?mvp\/profile\//i, '').replace(/^profile\//i, '');
+
+  if (!profileId || /\s|\//.test(profileId)) {
+    return null;
+  }
+
+  const href = buildProfileUrl('https://mvp.microsoft.com', `/en-US/MVP/profile/${encodeURIComponent(profileId)}`);
+  return { href, displayValue: displayName || profileId };
+}
+
+function getSocialLinkData(platform: SocialLinkPlatform, value: string, displayName?: string): SocialLinkData | null {
+  const trimmedValue = value.trim();
+  if (!trimmedValue) {
+    return null;
+  }
+
+  switch (platform) {
+    case 'twitter':
+      return normalizeTwitterProfile(trimmedValue);
+    case 'linkedin':
+      return normalizeLinkedInProfile(trimmedValue, displayName);
+    case 'bsky':
+      return normalizeBlueskyProfile(trimmedValue);
+    case 'mastodon':
+      return normalizeMastodonProfile(trimmedValue);
+    case 'microsoft_mvp_profile':
+      return normalizeMicrosoftMvpProfile(trimmedValue, displayName);
+    default:
+      return null;
+  }
+}
+
 export default function ContactDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -56,6 +215,7 @@ export default function ContactDetailPage() {
     linkedin: '',
     bsky: '',
     mastodon: '',
+    microsoft_mvp_profile: '',
     last_contact: '',
     contact_frequency: null,
     birthday: '',
@@ -277,6 +437,7 @@ export default function ContactDetailPage() {
         linkedin: contact.linkedin || '',
         bsky: contact.bsky || '',
         mastodon: contact.mastodon || '',
+        microsoft_mvp_profile: contact.microsoft_mvp_profile || '',
         last_contact: contact.last_contact || '',
         contact_frequency: contactFrequency,
         birthday: contact.birthday || '',
@@ -348,6 +509,7 @@ export default function ContactDetailPage() {
         linkedin: contact.linkedin || '',
         bsky: contact.bsky || '',
         mastodon: contact.mastodon || '',
+        microsoft_mvp_profile: contact.microsoft_mvp_profile || '',
         last_contact: contact.last_contact || '',
         contact_frequency: contactFrequency,
         birthday: contact.birthday || '',
@@ -373,6 +535,7 @@ export default function ContactDetailPage() {
   };
 
   const photoUrl = photoPreview || (contact?.photo_path ? getPhotoUrl(contact.photo_path) : null);
+  const contactDisplayName = getContactDisplayName(contact?.firstname, contact?.lastname);
 
   if (isLoading) {
     return (
@@ -582,20 +745,22 @@ export default function ContactDetailPage() {
                   <TextField label="LinkedIn" value={formData.linkedin} onChange={(e) => setFormData({ ...formData, linkedin: (e.target as HTMLInputElement).value })} placeholder="username" startIcon={<LinkIcon />} />
                   <TextField label="Bluesky" value={formData.bsky} onChange={(e) => setFormData({ ...formData, bsky: (e.target as HTMLInputElement).value })} placeholder="@user.bsky.social" startIcon={<LinkIcon />} />
                   <TextField label="Mastodon" value={formData.mastodon} onChange={(e) => setFormData({ ...formData, mastodon: (e.target as HTMLInputElement).value })} placeholder="@user@instance" startIcon={<LinkIcon />} />
+                  <TextField label="Microsoft MVP" value={formData.microsoft_mvp_profile} onChange={(e) => setFormData({ ...formData, microsoft_mvp_profile: (e.target as HTMLInputElement).value })} placeholder="profile URL or profile ID" startIcon={<LinkIcon />} />
                 </CardContent>
               </Card>
             ) : (
-              (contact?.twitter || contact?.linkedin || contact?.bsky || contact?.mastodon) && (
+              (contact?.twitter || contact?.linkedin || contact?.bsky || contact?.mastodon || contact?.microsoft_mvp_profile) && (
                 <Card variant="outlined" elevation={0}>
                   <CardHeader className="pb-1">
                     <CardTitle className="text-sm uppercase tracking-wide text-on-surface-variant font-medium">Social</CardTitle>
                   </CardHeader>
                   <CardContent>
                     <div className="space-y-2">
-                      {contact?.twitter && <InfoRow icon={<LinkIcon size={16} />} label="Twitter" value={contact.twitter} />}
-                      {contact?.linkedin && <InfoRow icon={<LinkIcon size={16} />} label="LinkedIn" value={contact.linkedin} />}
-                      {contact?.bsky && <InfoRow icon={<LinkIcon size={16} />} label="Bluesky" value={contact.bsky} />}
-                      {contact?.mastodon && <InfoRow icon={<LinkIcon size={16} />} label="Mastodon" value={contact.mastodon} />}
+                      {contact?.twitter && <InfoRow icon={<LinkIcon size={16} />} label="Twitter" value={contact.twitter} link={getSocialLinkData('twitter', contact.twitter)} />}
+                      {contact?.linkedin && <InfoRow icon={<LinkIcon size={16} />} label="LinkedIn" value={contact.linkedin} link={getSocialLinkData('linkedin', contact.linkedin, contactDisplayName)} />}
+                      {contact?.bsky && <InfoRow icon={<LinkIcon size={16} />} label="Bluesky" value={contact.bsky} link={getSocialLinkData('bsky', contact.bsky)} />}
+                      {contact?.mastodon && <InfoRow icon={<LinkIcon size={16} />} label="Mastodon" value={contact.mastodon} link={getSocialLinkData('mastodon', contact.mastodon)} />}
+                      {contact?.microsoft_mvp_profile && <InfoRow icon={<LinkIcon size={16} />} label="Microsoft MVP" value={contact.microsoft_mvp_profile} link={getSocialLinkData('microsoft_mvp_profile', contact.microsoft_mvp_profile, contactDisplayName)} />}
                     </div>
                   </CardContent>
                 </Card>
@@ -1109,12 +1274,33 @@ export default function ContactDetailPage() {
   );
 }
 
-function InfoRow({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
+function InfoRow({
+  icon,
+  label,
+  value,
+  link,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: string;
+  link?: SocialLinkData | null;
+}) {
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-start gap-2">
       <span className="text-on-surface-variant">{icon}</span>
-      <span className="text-xs text-on-surface-variant w-16">{label}</span>
-      <span className="text-sm text-on-surface">{value}</span>
+      <span className="text-xs text-on-surface-variant w-24 shrink-0 pt-0.5">{label}</span>
+      {link ? (
+        <a
+          href={link.href}
+          target="_blank"
+          rel="noreferrer"
+          className="text-sm text-primary hover:underline break-all"
+        >
+          {link.displayValue}
+        </a>
+      ) : (
+        <span className="text-sm text-on-surface break-all">{value}</span>
+      )}
     </div>
   );
 }
