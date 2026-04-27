@@ -56,7 +56,7 @@
     "@types/node-cron": "^3.0.11",
     "@types/nodemailer": "^8.0.0",
     "@types/supertest": "^7.2.0",
-    "@types/tar": "^6.1.13",
+    "@types/tar": "^7.0.87",
     "nodemon": "^3.0.2",
     "supertest": "^7.2.2",
     "tsx": "^4.7.0",
